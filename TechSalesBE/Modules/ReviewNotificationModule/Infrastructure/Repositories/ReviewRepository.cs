@@ -82,6 +82,17 @@ internal sealed class ReviewRepository : IReviewRepository
         return affected == 1;
     }
 
+    public async Task<bool> TryUpdateStatusAsync(Review review, ReviewStatus? expectedStatus,
+        CancellationToken cancellationToken)
+    {
+        int affected = await _db.Reviews
+            .Where(row => row.Id == review.Id && row.Status == expectedStatus)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(row => row.Status, review.Status)
+                .SetProperty(row => row.UpdatedAt, review.UpdatedAt), cancellationToken);
+        return affected == 1;
+    }
+
     public async Task<ProductReviewPage> GetPublicPageAsync(Guid productId, Guid? viewerId, int pageNumber,
         int pageSize, CancellationToken cancellationToken)
     {

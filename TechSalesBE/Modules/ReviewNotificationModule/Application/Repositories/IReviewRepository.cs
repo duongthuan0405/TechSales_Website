@@ -13,6 +13,8 @@ internal interface IReviewRepository
 
     Task<bool> TryUpdateVisibleContentAsync(Review review, CancellationToken cancellationToken);
 
+    Task<bool> TryUpdateStatusAsync(Review review, ReviewStatus? expectedStatus, CancellationToken cancellationToken);
+
     Task<ProductReviewPage> GetPublicPageAsync(Guid productId, Guid? viewerId, int pageNumber, int pageSize,
         CancellationToken cancellationToken);
 
