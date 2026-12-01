@@ -3,7 +3,7 @@ using ReviewNotificationModule.Contracts;
 using ReviewNotificationModule.Domain.Rules;
 using ReviewNotificationModule.Infrastructure.Persistence;
 
-namespace ReviewNotificationModule.Infrastructure;
+namespace ReviewNotificationModule.Infrastructure.Services;
 
 internal sealed class ProductRatings : IProductRatings
 {
