@@ -11,6 +11,10 @@ internal interface IReviewRepository
 
     Task<Review?> FindAsync(Guid reviewId, CancellationToken cancellationToken);
 
+    Task<Review?> FindForResponseAsync(Guid reviewId, CancellationToken cancellationToken);
+
+    void AddResponse(ReviewResponse response);
+
     Task<bool> TryUpdateVisibleContentAsync(Review review, CancellationToken cancellationToken);
 
     Task<bool> TryUpdateStatusAsync(Review review, ReviewStatus? expectedStatus, CancellationToken cancellationToken);

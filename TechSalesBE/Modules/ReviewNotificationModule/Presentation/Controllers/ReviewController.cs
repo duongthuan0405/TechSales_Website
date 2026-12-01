@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using ReviewNotificationModule.Application.Constants;
 using ReviewNotificationModule.Application.Messages;
 using ReviewNotificationModule.Application.UseCases.Reviews.CreateReview;
+using ReviewNotificationModule.Application.UseCases.Reviews.CreateReviewResponse;
 using ReviewNotificationModule.Application.UseCases.Reviews.DeleteReview;
 using ReviewNotificationModule.Application.UseCases.Reviews.GetProductReviews;
 using ReviewNotificationModule.Application.UseCases.Reviews.GetReviewsForManagement;
@@ -137,5 +138,23 @@ public sealed class ReviewController : ControllerBase
         DeleteReview_UCInput input = new DeleteReview_UCInput(reviewId);
         DeleteReview_UCOutput output = await _sender.Send(input, cancellationToken);
         return Ok(new ApiSuccessResponse<DeleteReview_UCOutput>(output, DeleteReviewMessages.Deleted));
+    }
+
+    [HttpPost("{reviewId:guid}/responses")]
+    [Authorize(Roles = RoleAccess.ReviewManagers)]
+    [ProducesResponseType(typeof(ApiSuccessResponse<CreateReviewResponse_UCOutput>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateReviewResponse([FromRoute] Guid reviewId,
+        [FromBody] CreateReviewResponseRequest request, CancellationToken cancellationToken)
+    {
+        CreateReviewResponse_UCInput input = new CreateReviewResponse_UCInput(reviewId, this.GetActorId(), request.Content);
+        CreateReviewResponse_UCOutput output = await _sender.Send(input, cancellationToken);
+        ApiSuccessResponse<CreateReviewResponse_UCOutput> response =
+            new ApiSuccessResponse<CreateReviewResponse_UCOutput>(output, CreateReviewResponseMessages.Created);
+        return StatusCode(StatusCodes.Status201Created, response);
     }
 }

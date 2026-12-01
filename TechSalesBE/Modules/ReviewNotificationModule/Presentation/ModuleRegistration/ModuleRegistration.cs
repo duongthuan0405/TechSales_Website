@@ -18,6 +18,7 @@ public static class ModuleRegistration
     {
         services.AddReviewNotificationPersistence(configuration);
         services.AddScoped<IReviewRepository, ReviewRepository>();
+        services.AddScoped<IReviewUnitOfWork, ReviewUnitOfWork>();
         services.AddMediatR(options => options.RegisterServicesFromAssembly(typeof(ModuleRegistration).Assembly));
         services.AddValidatorsFromAssembly(typeof(ModuleRegistration).Assembly, includeInternalTypes: true);
         services.TryAddEnumerable(ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>)));

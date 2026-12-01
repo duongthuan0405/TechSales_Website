@@ -71,6 +71,34 @@ internal sealed class ReviewRepository : IReviewRepository
         return RestoreReview(row);
     }
 
+    public async Task<Review?> FindForResponseAsync(Guid reviewId, CancellationToken cancellationToken)
+    {
+        if (!_db.Database.IsNpgsql())
+        {
+            return await FindAsync(reviewId, cancellationToken);
+        }
+
+        // Keep the parent status stable until the response transaction completes.
+        List<ReviewDbModel> rows = await _db.Reviews.FromSqlInterpolated($"""
+            SELECT * FROM review_notification."Review" WHERE "Id" = {reviewId} FOR SHARE
+            """).AsNoTracking().ToListAsync(cancellationToken);
+        ReviewDbModel? row = rows.SingleOrDefault();
+        return row == null ? null : RestoreReview(row);
+    }
+
+    public void AddResponse(ReviewResponse response)
+    {
+        _db.ReviewResponses.Add(new ReviewResponseDbModel
+        {
+            Id = response.Id,
+            ReviewId = response.ReviewId,
+            UserId = response.UserId,
+            Content = response.Content,
+            CreatedAt = response.CreatedAt,
+            UpdatedAt = response.UpdatedAt
+        });
+    }
+
     public async Task<bool> TryUpdateVisibleContentAsync(Review review, CancellationToken cancellationToken)
     {
         int affected = await _db.Reviews
