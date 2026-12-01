@@ -199,6 +199,7 @@ public sealed class CreateReviewTestApp : IAsyncLifetime
     internal Task<object?> SeedReviewAsync(Guid user, Guid product, string? status) => ScalarAsync("""
         INSERT INTO review_notification."Review" ("Id", "UserId", "ProductId", "Rating", "Status")
         VALUES ($1, $2, $3, 2, NULLIF($4, ''))
+        RETURNING "Id"
         """, Guid.NewGuid(), user, product, status ?? string.Empty);
 
     internal async Task<object?> ScalarAsync(string sql, params object[] parameters)
@@ -212,17 +213,20 @@ public sealed class CreateReviewTestApp : IAsyncLifetime
         return await command.ExecuteScalarAsync();
     }
 
-    internal async Task WaitForTwoInsertsAsync()
+    internal Task WaitForTwoInsertsAsync() => WaitForBlockedQueryAsync("""INSERT INTO review_notification."Review" """, 2);
+
+    internal async Task WaitForBlockedQueryAsync(string queryFragment, int minimumWaiting = 1)
     {
         await using NpgsqlConnection db = await OpenAsync();
         await using var command = new NpgsqlCommand("""
             SELECT COUNT(*) FROM pg_stat_activity
             WHERE datname = current_database() AND application_name = $1
-                AND wait_event_type = 'Lock' AND query LIKE 'INSERT INTO review_notification.%'
+                AND wait_event_type = 'Lock' AND strpos(query, $2) > 0
             """, db);
         command.Parameters.Add(new NpgsqlParameter { Value = ApplicationName });
+        command.Parameters.Add(new NpgsqlParameter { Value = queryFragment });
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        while ((long)(await command.ExecuteScalarAsync(timeout.Token))! < 2)
+        while ((long)(await command.ExecuteScalarAsync(timeout.Token))! < minimumWaiting)
         {
             await Task.Delay(20, timeout.Token);
         }
@@ -232,6 +236,24 @@ public sealed class CreateReviewTestApp : IAsyncLifetime
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/reviews");
         request.Content = body as HttpContent ?? JsonContent.Create(body);
+        return await SendAsync(request, token);
+    }
+
+    internal async Task<ReviewHttpResult> CreateReviewResponseAsync(Guid reviewId, string token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/reviews/{reviewId}/responses");
+        request.Content = JsonContent.Create(new { content = "Thank you." });
+        return await SendAsync(request, token);
+    }
+
+    internal async Task<ReviewHttpResult> DeleteReviewAsync(Guid reviewId, string token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/reviews/{reviewId}");
+        return await SendAsync(request, token);
+    }
+
+    private async Task<ReviewHttpResult> SendAsync(HttpRequestMessage request, string? token)
+    {
         if (token != null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
