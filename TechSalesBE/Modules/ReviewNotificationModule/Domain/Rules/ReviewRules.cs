@@ -7,6 +7,8 @@ namespace ReviewNotificationModule.Domain.Rules;
 
 internal static class ReviewRules
 {
+    public const ReviewStatus PublicStatus = ReviewStatus.VISIBLE;
+
     public static bool IsValidId(Guid id) => id != Guid.Empty;
 
     public static bool IsValidRating(int rating) =>

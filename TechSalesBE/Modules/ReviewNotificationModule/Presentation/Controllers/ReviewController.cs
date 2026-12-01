@@ -4,8 +4,10 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using ReviewNotificationModule.Application.Constants;
 using ReviewNotificationModule.Application.Messages;
 using ReviewNotificationModule.Application.UseCases.Reviews.CreateReview;
+using ReviewNotificationModule.Application.UseCases.Reviews.GetProductReviews;
 using ReviewNotificationModule.Presentation.Authorization;
 using ReviewNotificationModule.Presentation.DTOs;
 
@@ -36,5 +38,23 @@ public sealed class ReviewController : ControllerBase
         ApiSuccessResponse<CreateReview_UCOutput> response =
             new ApiSuccessResponse<CreateReview_UCOutput>(output, CreateReviewMessages.Created);
         return StatusCode(StatusCodes.Status201Created, response);
+    }
+
+    [HttpGet("product/{productId:guid}")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(ApiSuccessResponse<GetProductReviews_UCOutput>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetProductReviews([FromRoute] Guid productId, CancellationToken cancellationToken,
+        [FromQuery] int pageNumber = ReviewPagination.DefaultPageNumber, [FromQuery] int pageSize = ReviewPagination.DefaultPageSize)
+    {
+        Guid? viewerId = null;
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            viewerId = this.GetActorId();
+        }
+
+        GetProductReviews_UCInput input = new GetProductReviews_UCInput(productId, viewerId, pageNumber, pageSize);
+        GetProductReviews_UCOutput output = await _sender.Send(input, cancellationToken);
+        return Ok(new ApiSuccessResponse<GetProductReviews_UCOutput>(output, GetProductReviewsMessages.Retrieved));
     }
 }
