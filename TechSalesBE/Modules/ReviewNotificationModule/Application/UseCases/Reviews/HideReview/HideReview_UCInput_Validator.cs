@@ -8,6 +8,6 @@ internal sealed class HideReview_UCInput_Validator : AbstractValidator<HideRevie
 {
     public HideReview_UCInput_Validator()
     {
-        RuleFor(input => input.ReviewId).Must(ReviewRules.IsValidId).WithMessage(HideReviewMessages.InvalidReviewId);
+        RuleFor(input => input.ReviewId).Must(ReviewRules.IsValidId).WithMessage(ReviewStatusMessages.InvalidReviewId);
     }
 }

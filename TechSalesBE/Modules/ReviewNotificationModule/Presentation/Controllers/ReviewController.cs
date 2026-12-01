@@ -10,6 +10,7 @@ using ReviewNotificationModule.Application.UseCases.Reviews.CreateReview;
 using ReviewNotificationModule.Application.UseCases.Reviews.GetProductReviews;
 using ReviewNotificationModule.Application.UseCases.Reviews.GetReviewsForManagement;
 using ReviewNotificationModule.Application.UseCases.Reviews.HideReview;
+using ReviewNotificationModule.Application.UseCases.Reviews.ShowReview;
 using ReviewNotificationModule.Application.UseCases.Reviews.UpdateMyReview;
 using ReviewNotificationModule.Presentation.Authorization;
 using ReviewNotificationModule.Presentation.DTOs;
@@ -105,5 +106,20 @@ public sealed class ReviewController : ControllerBase
         HideReview_UCInput input = new HideReview_UCInput(reviewId);
         HideReview_UCOutput output = await _sender.Send(input, cancellationToken);
         return Ok(new ApiSuccessResponse<HideReview_UCOutput>(output, HideReviewMessages.Hidden));
+    }
+
+    [HttpPut("{reviewId:guid}/show")]
+    [Authorize(Roles = RoleAccess.ReviewManagers)]
+    [ProducesResponseType(typeof(ApiSuccessResponse<ShowReview_UCOutput>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ShowReview([FromRoute] Guid reviewId, CancellationToken cancellationToken)
+    {
+        ShowReview_UCInput input = new ShowReview_UCInput(reviewId);
+        ShowReview_UCOutput output = await _sender.Send(input, cancellationToken);
+        return Ok(new ApiSuccessResponse<ShowReview_UCOutput>(output, ShowReviewMessages.Shown));
     }
 }
