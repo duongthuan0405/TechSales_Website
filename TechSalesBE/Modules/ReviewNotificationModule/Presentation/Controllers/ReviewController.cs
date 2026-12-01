@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using ReviewNotificationModule.Application.Constants;
 using ReviewNotificationModule.Application.Messages;
 using ReviewNotificationModule.Application.UseCases.Reviews.CreateReview;
+using ReviewNotificationModule.Application.UseCases.Reviews.DeleteReview;
 using ReviewNotificationModule.Application.UseCases.Reviews.GetProductReviews;
 using ReviewNotificationModule.Application.UseCases.Reviews.GetReviewsForManagement;
 using ReviewNotificationModule.Application.UseCases.Reviews.HideReview;
@@ -121,5 +122,20 @@ public sealed class ReviewController : ControllerBase
         ShowReview_UCInput input = new ShowReview_UCInput(reviewId);
         ShowReview_UCOutput output = await _sender.Send(input, cancellationToken);
         return Ok(new ApiSuccessResponse<ShowReview_UCOutput>(output, ShowReviewMessages.Shown));
+    }
+
+    [HttpDelete("{reviewId:guid}")]
+    [Authorize(Roles = RoleAccess.ReviewManagers)]
+    [ProducesResponseType(typeof(ApiSuccessResponse<DeleteReview_UCOutput>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteReview([FromRoute] Guid reviewId, CancellationToken cancellationToken)
+    {
+        DeleteReview_UCInput input = new DeleteReview_UCInput(reviewId);
+        DeleteReview_UCOutput output = await _sender.Send(input, cancellationToken);
+        return Ok(new ApiSuccessResponse<DeleteReview_UCOutput>(output, DeleteReviewMessages.Deleted));
     }
 }
