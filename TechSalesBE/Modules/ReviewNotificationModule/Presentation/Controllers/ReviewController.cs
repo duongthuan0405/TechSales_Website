@@ -8,6 +8,7 @@ using ReviewNotificationModule.Application.Constants;
 using ReviewNotificationModule.Application.Messages;
 using ReviewNotificationModule.Application.UseCases.Reviews.CreateReview;
 using ReviewNotificationModule.Application.UseCases.Reviews.GetProductReviews;
+using ReviewNotificationModule.Application.UseCases.Reviews.UpdateMyReview;
 using ReviewNotificationModule.Presentation.Authorization;
 using ReviewNotificationModule.Presentation.DTOs;
 
@@ -38,6 +39,22 @@ public sealed class ReviewController : ControllerBase
         ApiSuccessResponse<CreateReview_UCOutput> response =
             new ApiSuccessResponse<CreateReview_UCOutput>(output, CreateReviewMessages.Created);
         return StatusCode(StatusCodes.Status201Created, response);
+    }
+
+    [HttpPut("{reviewId:guid}")]
+    [Authorize(Roles = RoleAccess.Customer)]
+    [ProducesResponseType(typeof(ApiSuccessResponse<UpdateMyReview_UCOutput>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateMyReview([FromRoute] Guid reviewId, [FromBody] UpdateMyReviewRequest request,
+        CancellationToken cancellationToken)
+    {
+        UpdateMyReview_UCInput input = new UpdateMyReview_UCInput(this.GetActorId(), reviewId, request.Rating, request.Comment);
+        UpdateMyReview_UCOutput output = await _sender.Send(input, cancellationToken);
+        return Ok(new ApiSuccessResponse<UpdateMyReview_UCOutput>(output, UpdateMyReviewMessages.Updated));
     }
 
     [HttpGet("product/{productId:guid}")]

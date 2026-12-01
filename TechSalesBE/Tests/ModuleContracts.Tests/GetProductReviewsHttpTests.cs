@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.Configuration;
@@ -30,6 +32,7 @@ public sealed class GetProductReviewsHttpTests : IAsyncLifetime
 {
     private const string TokenAudience = "ProductReviewsTests";
     private readonly SqliteConnection _database = new SqliteConnection("Data Source=:memory:");
+    private readonly ReviewModerationInterceptor _moderation = new ReviewModerationInterceptor();
     private readonly SymmetricSecurityKey _signingKey = new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(32));
     private readonly Guid _viewer = Guid.NewGuid();
     private readonly Guid _staff = Guid.NewGuid();
@@ -60,7 +63,8 @@ public sealed class GetProductReviewsHttpTests : IAsyncLifetime
         IntegrationRegistration.RegisterModule(builder.Services);
         builder.Services.RemoveAll<IDbContextOptionsConfiguration<ReviewNotificationDbContext>>();
         builder.Services.AddDbContext<ReviewNotificationDbContext>(options =>
-            options.UseSqlite(_database).ReplaceService<IModelCustomizer, ReviewTestModelCustomizer>());
+            options.UseSqlite(_database).ReplaceService<IModelCustomizer, ReviewTestModelCustomizer>()
+                .AddInterceptors(_moderation));
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
         {
             options.MapInboundClaims = false;
@@ -69,6 +73,7 @@ public sealed class GetProductReviewsHttpTests : IAsyncLifetime
                 ValidIssuer = TokenAudience,
                 ValidAudience = TokenAudience,
                 IssuerSigningKey = _signingKey,
+                RoleClaimType = "role",
                 ValidateIssuerSigningKey = true
             };
         });
@@ -203,6 +208,127 @@ public sealed class GetProductReviewsHttpTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, invalidRoute.StatusCode);
     }
 
+    [Fact]
+    public async Task UpdatesOnlyReviewContentAndRefreshesPublicRatings()
+    {
+        Guid product = Guid.NewGuid();
+        Guid review = Guid.NewGuid();
+        DateTimeOffset createdAt = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        await AddReviewAsync(review, _viewer, product, 2, "VISIBLE", createdAt);
+
+        using HttpResponseMessage response = await UpdateAsync(review, new
+        {
+            rating = 5, comment = (string?)null, userId = _staff, productId = Guid.NewGuid(),
+            status = "DELETED", createdAt = DateTimeOffset.UtcNow, updatedAt = createdAt
+        }, _viewer, "Customer");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Review updated successfully.", body.GetProperty("message").GetString());
+        JsonElement data = body.GetProperty("data");
+        Assert.Equal(review, data.GetProperty("id").GetGuid());
+        Assert.Equal(product, data.GetProperty("productId").GetGuid());
+        Assert.Equal(_viewer, data.GetProperty("userId").GetGuid());
+        Assert.Equal("VISIBLE", data.GetProperty("status").GetString());
+        Assert.Equal(createdAt, data.GetProperty("createdAt").GetDateTimeOffset());
+        Assert.True(data.GetProperty("updatedAt").GetDateTimeOffset() > createdAt);
+
+        JsonElement page = await GetPageAsync(product);
+        Assert.Equal(1, page.GetProperty("totalCount").GetInt32());
+        Assert.Equal(5m, page.GetProperty("averageRating").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, page.GetProperty("items")[0].GetProperty("comment").ValueKind);
+    }
+
+    [Fact]
+    public async Task RejectsUnauthorizedInvalidAndNonVisibleUpdates()
+    {
+        Guid product = Guid.NewGuid();
+        Guid review = Guid.NewGuid();
+        Guid hidden = Guid.NewGuid();
+        Guid deleted = Guid.NewGuid();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        await AddReviewAsync(review, _viewer, product, 2, "VISIBLE", now);
+        await AddReviewAsync(hidden, _viewer, Guid.NewGuid(), 2, "HIDDEN", now);
+        await AddReviewAsync(deleted, _viewer, Guid.NewGuid(), 2, "DELETED", now);
+
+        var valid = new { rating = 5 };
+        (Guid Id, object Body, Guid? Viewer, string Role, HttpStatusCode Status)[] cases =
+        [
+            (review, valid, null, "Customer", HttpStatusCode.Unauthorized),
+            (review, valid, _viewer, "Staff", HttpStatusCode.Forbidden),
+            (review, valid, _staff, "Customer", HttpStatusCode.Forbidden),
+            (Guid.NewGuid(), valid, _viewer, "Customer", HttpStatusCode.NotFound),
+            (hidden, valid, _viewer, "Customer", HttpStatusCode.Conflict),
+            (deleted, valid, _viewer, "Customer", HttpStatusCode.Conflict),
+            (Guid.Empty, valid, _viewer, "Customer", HttpStatusCode.BadRequest),
+            (review, new { rating = 6 }, _viewer, "Customer", HttpStatusCode.BadRequest),
+            (review, new { rating = "5" }, _viewer, "Customer", HttpStatusCode.BadRequest),
+            (review, new { rating = 4, comment = new string('a', 2001) }, _viewer, "Customer", HttpStatusCode.BadRequest)
+        ];
+        foreach (var testCase in cases)
+        {
+            using HttpResponseMessage response = await UpdateAsync(testCase.Id, testCase.Body, testCase.Viewer, testCase.Role);
+            Assert.Equal(testCase.Status, response.StatusCode);
+        }
+
+        JsonElement page = await GetPageAsync(product);
+        Assert.Equal(2m, page.GetProperty("averageRating").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, page.GetProperty("items")[0].GetProperty("updatedAt").ValueKind);
+    }
+
+    [Fact]
+    public async Task RejectsUpdateWhenReviewIsHiddenAfterTheInitialRead()
+    {
+        Guid review = Guid.NewGuid();
+        await AddReviewAsync(review, _viewer, Guid.NewGuid(), 2, "VISIBLE", DateTimeOffset.UtcNow);
+        _moderation.ReviewIdToHide = review;
+
+        using HttpResponseMessage response = await UpdateAsync(review, new { rating = 5, comment = "Updated comment" },
+            _viewer, "Customer");
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        JsonElement error = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("CONFLICT", error.GetProperty("code").GetString());
+        Assert.Equal("The review changed before it could be updated.", error.GetProperty("message").GetString());
+
+        await using SqliteCommand query = _database.CreateCommand();
+        query.CommandText = """
+            SELECT "Status", "Rating", "Comment", "UpdatedAt" FROM "Review" WHERE "Id" = $id
+            """;
+        query.Parameters.AddWithValue("$id", review);
+        await using SqliteDataReader row = await query.ExecuteReaderAsync();
+        Assert.True(await row.ReadAsync());
+        Assert.Equal("HIDDEN", row.GetString(0));
+        Assert.Equal(2, row.GetInt32(1));
+        Assert.Equal("Review comment", row.GetString(2));
+        Assert.True(await row.IsDBNullAsync(3));
+    }
+
+    private async Task<HttpResponseMessage> UpdateAsync(Guid reviewId, object body, Guid? viewerId, string role)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/reviews/{reviewId}");
+        request.Content = JsonContent.Create(body);
+        if (viewerId.HasValue)
+        {
+            request.Headers.Authorization = CreateAuthorization(viewerId.Value, role);
+        }
+
+        return await _client.SendAsync(request);
+    }
+
+    private AuthenticationHeaderValue CreateAuthorization(Guid viewerId, string role)
+    {
+        var token = new SecurityTokenDescriptor
+        {
+            Issuer = TokenAudience,
+            Audience = TokenAudience,
+            Expires = DateTime.UtcNow.AddMinutes(5),
+            Claims = new Dictionary<string, object> { ["sub"] = viewerId.ToString(), ["role"] = role },
+            SigningCredentials = new SigningCredentials(_signingKey, SecurityAlgorithms.HmacSha256)
+        };
+        return new AuthenticationHeaderValue("Bearer", new JsonWebTokenHandler().CreateToken(token));
+    }
+
     public async Task DisposeAsync()
     {
         _client?.Dispose();
@@ -218,15 +344,7 @@ public sealed class GetProductReviewsHttpTests : IAsyncLifetime
         using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/reviews/product/{product}{query}");
         if (viewerId.HasValue)
         {
-            var token = new SecurityTokenDescriptor
-            {
-                Issuer = TokenAudience,
-                Audience = TokenAudience,
-                Expires = DateTime.UtcNow.AddMinutes(5),
-                Claims = new Dictionary<string, object> { ["sub"] = viewerId.Value.ToString() },
-                SigningCredentials = new SigningCredentials(_signingKey, SecurityAlgorithms.HmacSha256)
-            };
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", new JsonWebTokenHandler().CreateToken(token));
+            request.Headers.Authorization = CreateAuthorization(viewerId.Value, "Customer");
         }
         using HttpResponseMessage response = await _client.SendAsync(request);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -260,6 +378,27 @@ public sealed class GetProductReviewsHttpTests : IAsyncLifetime
     {
         DateTimeOffsetToBinaryConverter converter = new DateTimeOffsetToBinaryConverter();
         return (long?)converter.ConvertToProvider(timestamp);
+    }
+
+    private sealed class ReviewModerationInterceptor : DbCommandInterceptor
+    {
+        internal Guid? ReviewIdToHide { get; set; }
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command,
+            CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (!ReviewIdToHide.HasValue || eventData.CommandSource != CommandSource.ExecuteUpdate)
+            {
+                return result;
+            }
+
+            using SqliteCommand moderation = ((SqliteConnection)command.Connection!).CreateCommand();
+            moderation.CommandText = """UPDATE "Review" SET "Status" = 'HIDDEN' WHERE "Id" = $id""";
+            moderation.Parameters.AddWithValue("$id", ReviewIdToHide.Value);
+            ReviewIdToHide = null;
+            await moderation.ExecuteNonQueryAsync(cancellationToken);
+            return result;
+        }
     }
 
     private sealed class ReviewTestModelCustomizer : ModelCustomizer

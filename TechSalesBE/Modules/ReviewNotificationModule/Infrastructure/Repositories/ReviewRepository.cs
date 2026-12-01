@@ -58,6 +58,29 @@ internal sealed class ReviewRepository : IReviewRepository
         }
     }
 
+    public async Task<Review?> FindAsync(Guid reviewId, CancellationToken cancellationToken)
+    {
+        ReviewDbModel? row = await _db.Reviews.AsNoTracking()
+            .SingleOrDefaultAsync(review => review.Id == reviewId, cancellationToken);
+        if (row == null)
+        {
+            return null;
+        }
+
+        return RestoreReview(row);
+    }
+
+    public async Task<bool> TryUpdateVisibleContentAsync(Review review, CancellationToken cancellationToken)
+    {
+        int affected = await _db.Reviews
+            .Where(row => row.Id == review.Id && row.UserId == review.UserId && row.Status == ReviewRules.PublicStatus)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(row => row.Rating, review.Rating)
+                .SetProperty(row => row.Comment, review.Comment)
+                .SetProperty(row => row.UpdatedAt, review.UpdatedAt), cancellationToken);
+        return affected == 1;
+    }
+
     public async Task<ProductReviewPage> GetPublicPageAsync(Guid productId, Guid? viewerId, int pageNumber,
         int pageSize, CancellationToken cancellationToken)
     {
@@ -90,8 +113,7 @@ internal sealed class ReviewRepository : IReviewRepository
 
     private static ProductReviewPage.Item MapPublicReview(ReviewDbModel row)
     {
-        Review review = Review.Restore(row.Id, row.UserId, row.ProductId, row.Rating, row.Comment, row.Status,
-            row.CreatedAt, row.UpdatedAt);
+        Review review = RestoreReview(row);
         List<ReviewResponse> responses = row.Responses
             .OrderByDescending(response => response.CreatedAt.HasValue)
             .ThenBy(response => response.CreatedAt)
@@ -101,4 +123,6 @@ internal sealed class ReviewRepository : IReviewRepository
             .ToList();
         return new ProductReviewPage.Item(review, responses);
     }
+    private static Review RestoreReview(ReviewDbModel row) =>
+        Review.Restore(row.Id, row.UserId, row.ProductId, row.Rating, row.Comment, row.Status, row.CreatedAt, row.UpdatedAt);
 }
