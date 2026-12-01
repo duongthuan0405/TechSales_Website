@@ -8,6 +8,7 @@ using ReviewNotificationModule.Application.Constants;
 using ReviewNotificationModule.Application.Messages;
 using ReviewNotificationModule.Application.UseCases.Reviews.CreateReview;
 using ReviewNotificationModule.Application.UseCases.Reviews.GetProductReviews;
+using ReviewNotificationModule.Application.UseCases.Reviews.GetReviewsForManagement;
 using ReviewNotificationModule.Application.UseCases.Reviews.UpdateMyReview;
 using ReviewNotificationModule.Presentation.Authorization;
 using ReviewNotificationModule.Presentation.DTOs;
@@ -73,5 +74,20 @@ public sealed class ReviewController : ControllerBase
         GetProductReviews_UCInput input = new GetProductReviews_UCInput(productId, viewerId, pageNumber, pageSize);
         GetProductReviews_UCOutput output = await _sender.Send(input, cancellationToken);
         return Ok(new ApiSuccessResponse<GetProductReviews_UCOutput>(output, GetProductReviewsMessages.Retrieved));
+    }
+
+    [HttpGet("management/product/{productId:guid}")]
+    [Authorize(Roles = RoleAccess.ReviewManagers)]
+    [ProducesResponseType(typeof(ApiSuccessResponse<GetReviewsForManagement_UCOutput>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetReviewsForManagement([FromRoute] Guid productId, CancellationToken cancellationToken,
+        [FromQuery] string? status = null, [FromQuery] int? rating = null,
+        [FromQuery] int pageNumber = ReviewPagination.DefaultPageNumber, [FromQuery] int pageSize = ReviewPagination.DefaultPageSize)
+    {
+        GetReviewsForManagement_UCInput input = new GetReviewsForManagement_UCInput(productId, status, rating, pageNumber, pageSize);
+        GetReviewsForManagement_UCOutput output = await _sender.Send(input, cancellationToken);
+        return Ok(new ApiSuccessResponse<GetReviewsForManagement_UCOutput>(output, GetReviewsForManagementMessages.Retrieved));
     }
 }

@@ -10,10 +10,10 @@ internal sealed class GetProductReviews_UCInput_Validator : AbstractValidator<Ge
     public GetProductReviews_UCInput_Validator()
     {
         RuleFor(input => input.ProductId).Must(ReviewRules.IsValidId)
-            .WithMessage(GetProductReviewsMessages.InvalidProductId);
+            .WithMessage(ReviewListMessages.InvalidProductId);
         RuleFor(input => input.PageNumber).InclusiveBetween(1, ReviewPagination.MaximumPageNumber)
-            .WithMessage(GetProductReviewsMessages.InvalidPagination);
+            .WithMessage(ReviewListMessages.InvalidPagination);
         RuleFor(input => input.PageSize).InclusiveBetween(1, ReviewPagination.MaximumPageSize)
-            .WithMessage(GetProductReviewsMessages.InvalidPagination);
+            .WithMessage(ReviewListMessages.InvalidPagination);
     }
 }

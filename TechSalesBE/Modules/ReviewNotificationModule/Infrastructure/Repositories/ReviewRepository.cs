@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using ReviewNotificationModule.Application.Repositories;
 using ReviewNotificationModule.Domain.Entities;
+using ReviewNotificationModule.Domain.Enums;
 using ReviewNotificationModule.Domain.Rules;
 using ReviewNotificationModule.Infrastructure.Persistence;
 using ReviewNotificationModule.Infrastructure.Persistence.Configurations;
@@ -96,22 +97,54 @@ internal sealed class ReviewRepository : IReviewRepository
                 AverageRating = group.Average(review => (decimal)review.Rating)
             })
             .SingleOrDefaultAsync(cancellationToken);
-        List<ReviewDbModel> rows = await visibleReviews
+        List<ProductReviewPage.Item> items = await ReadPageAsync(visibleReviews
             .OrderByDescending(review => review.UserId == viewerId)
             .ThenByDescending(review => review.CreatedAt.HasValue)
             .ThenByDescending(review => review.CreatedAt)
-            .ThenBy(review => review.Id)
+            .ThenBy(review => review.Id), pageNumber, pageSize, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new ProductReviewPage(items, statistics?.TotalCount ?? 0, statistics?.AverageRating ?? 0m);
+    }
+
+    public async Task<(List<ProductReviewPage.Item> Items, int TotalCount)> GetManagementPageAsync(Guid productId,
+        ReviewStatus? status, int? rating, int pageNumber, int pageSize, CancellationToken cancellationToken)
+    {
+        IQueryable<ReviewDbModel> reviews = _db.Reviews.AsNoTracking().Where(review => review.ProductId == productId);
+        if (status.HasValue)
+        {
+            reviews = reviews.Where(review => review.Status == status.Value);
+        }
+
+        if (rating.HasValue)
+        {
+            reviews = reviews.Where(review => review.Rating == rating.Value);
+        }
+
+        await using IDbContextTransaction transaction =
+            await _db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        int totalCount = await reviews.CountAsync(cancellationToken);
+        List<ProductReviewPage.Item> items = await ReadPageAsync(reviews
+            .OrderByDescending(review => review.CreatedAt.HasValue)
+            .ThenByDescending(review => review.CreatedAt)
+            .ThenBy(review => review.Id), pageNumber, pageSize, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return (items, totalCount);
+    }
+
+    private static async Task<List<ProductReviewPage.Item>> ReadPageAsync(IOrderedQueryable<ReviewDbModel> orderedReviews,
+        int pageNumber, int pageSize, CancellationToken cancellationToken)
+    {
+        List<ReviewDbModel> rows = await orderedReviews
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
             .Include(review => review.Responses)
             .ToListAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-
-        List<ProductReviewPage.Item> items = rows.Select(MapPublicReview).ToList();
-        return new ProductReviewPage(items, statistics?.TotalCount ?? 0, statistics?.AverageRating ?? 0m);
+        return rows.Select(MapReview).ToList();
     }
 
-    private static ProductReviewPage.Item MapPublicReview(ReviewDbModel row)
+    private static ProductReviewPage.Item MapReview(ReviewDbModel row)
     {
         Review review = RestoreReview(row);
         List<ReviewResponse> responses = row.Responses

@@ -9,6 +9,9 @@ internal static class ReviewRules
 {
     public const ReviewStatus PublicStatus = ReviewStatus.VISIBLE;
 
+    public static bool IsManagementStatusFilter(string? status) =>
+        status == null || Enum.GetNames<ReviewStatus>().Contains(status, StringComparer.OrdinalIgnoreCase);
+
     public static bool IsValidId(Guid id) => id != Guid.Empty;
 
     public static bool IsValidRating(int rating) =>

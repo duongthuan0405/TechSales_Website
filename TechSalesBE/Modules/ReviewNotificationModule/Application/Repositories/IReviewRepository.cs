@@ -1,4 +1,5 @@
 using ReviewNotificationModule.Domain.Entities;
+using ReviewNotificationModule.Domain.Enums;
 
 namespace ReviewNotificationModule.Application.Repositories;
 
@@ -14,4 +15,7 @@ internal interface IReviewRepository
 
     Task<ProductReviewPage> GetPublicPageAsync(Guid productId, Guid? viewerId, int pageNumber, int pageSize,
         CancellationToken cancellationToken);
+
+    Task<(List<ProductReviewPage.Item> Items, int TotalCount)> GetManagementPageAsync(Guid productId,
+        ReviewStatus? status, int? rating, int pageNumber, int pageSize, CancellationToken cancellationToken);
 }

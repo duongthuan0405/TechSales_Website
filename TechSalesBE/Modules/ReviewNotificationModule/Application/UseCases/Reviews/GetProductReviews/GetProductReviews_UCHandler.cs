@@ -21,17 +21,8 @@ internal sealed class GetProductReviews_UCHandler : IRequestHandler<GetProductRe
     {
         ProductReviewPage page = await _reviews.GetPublicPageAsync(input.ProductId, input.ViewerId, input.PageNumber,
             input.PageSize, cancellationToken);
-        List<GetProductReviews_UCOutput.Item> items = new List<GetProductReviews_UCOutput.Item>(page.Items.Count);
-        if (page.Items.Count > 0)
-        {
-            List<Guid> userIds = page.Items.Select(item => item.Review.UserId)
-                .Concat(page.Items.SelectMany(item => item.Responses.Select(response => response.UserId)))
-                .Distinct()
-                .ToList();
-            List<ReviewUserProfile> profiles = await _users.GetProfilesAsync(userIds, cancellationToken);
-            Dictionary<Guid, ReviewUserProfile> profilesById = profiles.ToDictionary(profile => profile.UserId);
-            items.AddRange(page.Items.Select(item => MapItem(item, profilesById)));
-        }
+        Dictionary<Guid, ReviewUserProfile> profiles = await ReviewPageProfiles.LoadAsync(page.Items, _users, cancellationToken);
+        List<GetProductReviews_UCOutput.Item> items = page.Items.Select(item => MapItem(item, profiles)).ToList();
 
         return new GetProductReviews_UCOutput(items, page.TotalCount, input.PageNumber, input.PageSize, page.AverageRating);
     }
@@ -42,13 +33,13 @@ internal sealed class GetProductReviews_UCHandler : IRequestHandler<GetProductRe
         Review review = item.Review;
         ReviewUserProfile? reviewer = profilesById.GetValueOrDefault(review.UserId);
         var author = new GetProductReviews_UCOutput.AuthorProfile(
-            reviewer?.FullName ?? GetProductReviewsMessages.UnknownReviewer, reviewer?.AvatarUrl);
+            reviewer?.FullName ?? ReviewListMessages.UnknownReviewer, reviewer?.AvatarUrl);
         List<GetProductReviews_UCOutput.Response> responses = new List<GetProductReviews_UCOutput.Response>(item.Responses.Count);
         foreach (ReviewResponse response in item.Responses)
         {
             ReviewUserProfile? responder = profilesById.GetValueOrDefault(response.UserId);
             responses.Add(new GetProductReviews_UCOutput.Response(response.Id, response.ReviewId, response.UserId,
-                responder?.FullName ?? GetProductReviewsMessages.UnknownResponder, responder?.AvatarUrl,
+                responder?.FullName ?? ReviewListMessages.UnknownResponder, responder?.AvatarUrl,
                 response.Content, response.CreatedAt));
         }
 
