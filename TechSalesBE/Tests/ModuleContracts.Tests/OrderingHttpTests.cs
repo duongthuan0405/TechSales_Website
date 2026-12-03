@@ -138,6 +138,13 @@ public sealed class OrderingHttpTests
         using HttpResponseMessage foreign = await app.SendAsync(HttpMethod.Get, $"/api/orders/my/{id}", Guid.NewGuid());
         Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
         Assert.DoesNotContain("SERIAL-A", await foreign.Content.ReadAsStringAsync());
+
+        using HttpResponseMessage management = await app.SendAsync(
+            HttpMethod.Get, $"/api/orders/management/{id}", Guid.NewGuid(), role: "Staff");
+        Assert.Equal(HttpStatusCode.OK, management.StatusCode);
+        JsonElement managementData = await DataAsync(management);
+        Assert.Equal(2, Assert.Single(managementData.GetProperty("items").EnumerateArray())
+            .GetProperty("serialNumbers").GetArrayLength());
     }
 
     [Fact]

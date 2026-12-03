@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using OrderingModule.Application.Messages;
+using OrderingModule.Application.UseCases.Orders.GetOrderByIdForManagement;
 using OrderingModule.Application.UseCases.Orders.GetOrdersForManagement;
 using OrderingModule.Presentation.Authorization;
 using OrderingModule.Presentation.DTOs;
@@ -36,6 +37,21 @@ public sealed class OrderManagementQueryController : ControllerBase
         GetOrdersForManagement_UCOutput output = await _sender.Send(input, cancellationToken);
         ApiSuccessResponse<GetOrdersForManagement_UCOutput> response = new ApiSuccessResponse<GetOrdersForManagement_UCOutput>(
             output, ResponseMessage.OrdersRetrieved);
+        return Ok(response);
+    }
+
+    [HttpGet("{orderId:guid}")]
+    [ProducesResponseType(typeof(ApiSuccessResponse<GetOrderByIdForManagement_UCOutput>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetOrderByIdForManagement(Guid orderId, CancellationToken cancellationToken)
+    {
+        GetOrderByIdForManagement_UCInput input = new GetOrderByIdForManagement_UCInput(orderId);
+        GetOrderByIdForManagement_UCOutput output = await _sender.Send(input, cancellationToken);
+        ApiSuccessResponse<GetOrderByIdForManagement_UCOutput> response = new ApiSuccessResponse<GetOrderByIdForManagement_UCOutput>(
+            output, ResponseMessage.OrderRetrieved);
         return Ok(response);
     }
 }
