@@ -1,5 +1,6 @@
 using AuthModule.Application.Ports;
 using PaymentRefundModule.Application.Ports;
+using OrderingModule.Application.Ports;
 
 namespace TechSalesBE.WebAPI.Integration;
 
@@ -15,6 +16,11 @@ internal static class IntegrationRegistration
         services.AddScoped<CartModule.Application.Ports.ICartProducts, CartProductsAdapter>();
         services.AddScoped<InventoryModule.Application.Ports.IInventoryProducts, InventoryProductsAdapter>();
         services.AddScoped<CatalogModule.Application.Ports.IProductInventory, ProductInventoryAdapter>();
+        // TODO: Các luồng Ordering mới dùng mock tuần này; nối contract provider khi ghép thật.
+        services.AddSingleton<OrderingCheckoutMockData>();
+        services.AddScoped<IOrderingProducts, OrderingProductsAdapter>();
+        services.AddScoped<IOrderingShipping, OrderingShippingAdapter>();
+        services.AddScoped<IOrderingPromotions, OrderingPromotionsAdapter>();
         return services;
     }
 }
