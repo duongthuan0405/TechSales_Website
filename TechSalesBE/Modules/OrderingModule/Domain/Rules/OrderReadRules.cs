@@ -53,4 +53,14 @@ internal static class OrderReadRules
 
         return Enum.Parse<OrderStatus>(status, ignoreCase: true);
     }
+
+    public static bool IsOwnedBy(Guid ownerId, Guid actorId)
+    {
+        return IsValidId(actorId) && ownerId == actorId;
+    }
+
+    public static bool CanCustomerViewSerials(OrderStatus status)
+    {
+        return status == OrderStatus.SHIPPING || status == OrderStatus.DELIVERED;
+    }
 }

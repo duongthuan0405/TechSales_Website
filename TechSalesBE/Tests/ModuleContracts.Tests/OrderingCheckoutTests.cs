@@ -390,6 +390,16 @@ public sealed class OrderingCheckoutTests
             return Task.CompletedTask;
         }
 
+        public Task<Order?> GetByIdAsync(Guid orderId, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(SavedOrder);
+        }
+
+        public Task<List<OrderItem>> GetItemsByOrderIdAsync(Guid orderId, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(SavedOrder?.Items ?? new List<OrderItem>());
+        }
+
         public Task<OrderPage> GetPageAsync(OrderQueryFilter filter, CancellationToken cancellationToken)
         {
             throw new NotSupportedException();

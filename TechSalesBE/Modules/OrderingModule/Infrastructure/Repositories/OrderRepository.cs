@@ -16,6 +16,42 @@ internal sealed class OrderRepository : IOrderRepository
         _dbContext = dbContext;
     }
 
+    public async Task<Order?> GetByIdAsync(Guid orderId, CancellationToken cancellationToken)
+    {
+        OrderDbModel? model = await _dbContext.Orders
+            .AsNoTracking()
+            .SingleOrDefaultAsync(order => order.Id == orderId, cancellationToken);
+        if (model == null)
+        {
+            return null;
+        }
+
+        List<OrderItem> items = await GetItemsByOrderIdAsync(orderId, cancellationToken);
+        return MapToDomain(model, items);
+    }
+
+    public async Task<List<OrderItem>> GetItemsByOrderIdAsync(Guid orderId, CancellationToken cancellationToken)
+    {
+        List<OrderItemDbModel> models = await _dbContext.OrderItems
+            .AsNoTracking()
+            .Where(item => item.OrderId == orderId)
+            .Include(item => item.Units)
+            .OrderBy(item => item.ProductId)
+            .ToListAsync(cancellationToken);
+
+        List<OrderItem> items = new List<OrderItem>();
+        foreach (OrderItemDbModel model in models)
+        {
+            List<string> serialNumbers = model.Units
+                .Select(unit => unit.SerialNumber)
+                .OrderBy(serialNumber => serialNumber, StringComparer.Ordinal)
+                .ToList();
+            items.Add(new OrderItem(model.OrderId, model.ProductId, model.Price, model.Quantity, serialNumbers));
+        }
+
+        return items;
+    }
+
     public async Task<OrderPage> GetPageAsync(OrderQueryFilter filter, CancellationToken cancellationToken)
     {
         if (!OrderReadRules.IsValidPagination(filter.PageNumber, filter.PageSize))

@@ -58,12 +58,98 @@ public sealed class OrderingHttpTests
     }
 
     [Fact]
+    public async Task Preview_is_read_only_and_create_reprices_then_preserves_snapshots_and_the_rest_of_the_cart()
+    {
+        await using OrderingHttpTestApp app = await OrderingHttpTestApp.CreateAsync();
+        object request = new
+        {
+            items = new List<object>
+            {
+                new { productId = OrderingCheckoutMockData.ProductId, quantity = 1 },
+                new { productId = OrderingCheckoutMockData.ProductId, quantity = 1 }
+            },
+            addressId = OrderingCheckoutMockData.AddressId,
+            voucherCode = "SAVE10"
+        };
+        using HttpResponseMessage preview = await app.SendAsync(
+            HttpMethod.Post, "/api/orders/checkout/preview", OrderingCheckoutMockData.CustomerId, request);
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        JsonElement previewData = await DataAsync(preview);
+        Assert.Equal(210_000, previewData.GetProperty("totalAmount").GetInt64());
+        Assert.Single(previewData.GetProperty("items").EnumerateArray());
+        Assert.Equal(0, app.Mocks.ReserveCalls);
+        Assert.Equal(0, app.Mocks.VoucherUseCalls);
+        Assert.Equal(0, app.Mocks.CartUpdateCalls);
+        Assert.Equal(0, await app.WithDatabaseAsync(db => db.Orders.CountAsync()));
+
+        app.Mocks.Products[OrderingCheckoutMockData.ProductId] = new OrderingProduct(
+            OrderingCheckoutMockData.ProductId, 150_000, "ACTIVE");
+        OrderingShippingQuote currentAddress = app.Mocks.Addresses[OrderingCheckoutMockData.AddressId];
+        app.Mocks.Addresses[OrderingCheckoutMockData.AddressId] = currentAddress with
+        {
+            AddressSnapshot = "Địa chỉ mới tại thời điểm tạo đơn"
+        };
+        using HttpResponseMessage created = await app.SendAsync(
+            HttpMethod.Post, "/api/orders", OrderingCheckoutMockData.CustomerId, request);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        JsonElement createdData = await DataAsync(created);
+        Guid id = createdData.GetProperty("orderId").GetGuid();
+        Assert.Equal(300_000, createdData.GetProperty("totalAmount").GetInt64());
+        Assert.Equal(150_000, Assert.Single(createdData.GetProperty("items").EnumerateArray()).GetProperty("price").GetInt64());
+        Assert.Equal(3, app.Mocks.CartQuantities[(OrderingCheckoutMockData.CustomerId, OrderingCheckoutMockData.ProductId)]);
+        Assert.Equal(3, app.Mocks.CartQuantities[(OrderingCheckoutMockData.CustomerId, OrderingCheckoutMockData.SecondProductId)]);
+        Assert.Equal(1, app.Mocks.CartQuantities[(OrderingCheckoutMockData.CustomerId, OrderingCheckoutMockData.InactiveProductId)]);
+        Assert.Equal(2, Assert.Single(app.Mocks.Reservations[id]).Quantity);
+        Assert.Single(app.Mocks.VoucherUses);
+
+        app.Mocks.Products[OrderingCheckoutMockData.ProductId] = new OrderingProduct(
+            OrderingCheckoutMockData.ProductId, 999_999, "INACTIVE");
+        app.Mocks.Addresses[OrderingCheckoutMockData.AddressId] = currentAddress with
+        {
+            AddressSnapshot = "Địa chỉ hiện tại sau khi mua"
+        };
+        using HttpResponseMessage detail = await app.SendAsync(
+            HttpMethod.Get, $"/api/orders/my/{id}", OrderingCheckoutMockData.CustomerId);
+        Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+        JsonElement detailData = await DataAsync(detail);
+        Assert.Equal("Địa chỉ mới tại thời điểm tạo đơn", detailData.GetProperty("shippingAddressSnapshot").GetString());
+        Assert.Equal(150_000, Assert.Single(detailData.GetProperty("items").EnumerateArray()).GetProperty("price").GetInt64());
+    }
+
+    [Theory]
+    [InlineData("PENDING", false)]
+    [InlineData("APPROVED", false)]
+    [InlineData("SHIPPING", true)]
+    [InlineData("DELIVERED", true)]
+    [InlineData("CANCELLED", false)]
+    public async Task Http_detail_enforces_serial_policy_and_ownership(string state, bool visibleToCustomer)
+    {
+        await using OrderingHttpTestApp app = await OrderingHttpTestApp.CreateAsync();
+        Guid actor = Guid.NewGuid();
+        Guid id = await SeedOrderAsync(app, actor, Enum.Parse<OrderStatus>(state),
+            DateTimeOffset.UtcNow, serials: new List<string> { "SERIAL-A", "SERIAL-B" });
+
+        using HttpResponseMessage customer = await app.SendAsync(HttpMethod.Get, $"/api/orders/my/{id}", actor);
+        Assert.Equal(HttpStatusCode.OK, customer.StatusCode);
+        JsonElement customerData = await DataAsync(customer);
+        JsonElement customerSerials = Assert.Single(customerData.GetProperty("items").EnumerateArray()).GetProperty("serialNumbers");
+        Assert.Equal(visibleToCustomer ? 2 : 0, customerSerials.GetArrayLength());
+
+        using HttpResponseMessage foreign = await app.SendAsync(HttpMethod.Get, $"/api/orders/my/{id}", Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
+        Assert.DoesNotContain("SERIAL-A", await foreign.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task Invalid_inputs_fail_in_validation_before_any_checkout_side_effect()
     {
         await using OrderingHttpTestApp app = await OrderingHttpTestApp.CreateAsync();
         using HttpResponseMessage invalidQuantity = await app.SendAsync(
             HttpMethod.Post, "/api/orders", OrderingCheckoutMockData.CustomerId, CreateBody(quantity: 0));
+        using HttpResponseMessage invalidStatus = await app.SendAsync(
+            HttpMethod.Get, "/api/orders/my?status=0", OrderingCheckoutMockData.CustomerId);
         Assert.Equal(HttpStatusCode.BadRequest, invalidQuantity.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidStatus.StatusCode);
         Assert.Equal(0, app.Mocks.ReserveCalls);
         Assert.Equal(0, app.Mocks.VoucherUseCalls);
         Assert.Equal(0, app.Mocks.CartUpdateCalls);
@@ -129,4 +215,38 @@ public sealed class OrderingHttpTests
         return document.RootElement.GetProperty("data").Clone();
     }
 
+    private static Task<Guid> SeedOrderAsync(OrderingHttpTestApp app, Guid actor, OrderStatus status,
+        DateTimeOffset createdAt, Guid? orderId = null, List<string>? serials = null)
+    {
+        return app.WithDatabaseAsync(async db =>
+        {
+            Guid id = orderId ?? Guid.NewGuid();
+            Guid productId = Guid.NewGuid();
+            List<OrderItemUnitDbModel> units = new List<OrderItemUnitDbModel>();
+            if (serials != null)
+            {
+                foreach (string serial in serials)
+                {
+                    units.Add(new OrderItemUnitDbModel
+                    {
+                        OrderId = id, ProductId = productId, SerialNumber = serial,
+                        Status = OrderItemStatus.SOLD
+                    });
+                }
+            }
+
+            db.Orders.Add(new OrderDbModel
+            {
+                Id = id, UserId = actor, Status = status, TotalProductAmount = 400_000,
+                ShippingFee = 30_000, DiscountAmount = 10_000, TotalAmount = 420_000,
+                ShippingAddressSnapshot = "Địa chỉ lúc mua", CreatedAt = createdAt,
+                Items = new List<OrderItemDbModel>
+                {
+                    new OrderItemDbModel { OrderId = id, ProductId = productId, Price = 200_000, Quantity = 2, Units = units }
+                }
+            });
+            await db.SaveChangesAsync();
+            return id;
+        });
+    }
 }

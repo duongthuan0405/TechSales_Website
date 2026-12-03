@@ -5,6 +5,8 @@ namespace OrderingModule.Application.Repositories;
 
 internal interface IOrderRepository
 {
+    Task<Order?> GetByIdAsync(Guid orderId, CancellationToken cancellationToken);
+    Task<List<OrderItem>> GetItemsByOrderIdAsync(Guid orderId, CancellationToken cancellationToken);
     Task<OrderPage> GetPageAsync(OrderQueryFilter filter, CancellationToken cancellationToken);
     Task AddAsync(Order order, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
