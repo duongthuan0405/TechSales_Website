@@ -3,6 +3,7 @@ using FluentValidation;
 using MediatR;
 using OrderingModule.Application.Repositories;
 using OrderingModule.Application.Services;
+using OrderingModule.Contracts;
 using OrderingModule.Infrastructure.Persistence;
 using OrderingModule.Infrastructure.Repositories;
 using OrderingModule.Infrastructure.Services;
@@ -19,6 +20,8 @@ public static class ModuleRegistration
         this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOrderingPersistence(configuration);
+        services.AddScoped<IOrderReviewEligibilityRepository, OrderReviewEligibilityRepository>();
+        services.AddScoped<IOrderReviewEligibility, OrderReviewEligibility>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IExecuteAtomically, ExecuteAtomically>();
         services.AddScoped<CheckoutPreparation>();
