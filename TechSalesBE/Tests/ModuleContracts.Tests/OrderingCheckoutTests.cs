@@ -389,5 +389,11 @@ public sealed class OrderingCheckoutTests
             SavedOrder = _pending;
             return Task.CompletedTask;
         }
+
+        public Task<OrderPage> GetPageAsync(OrderQueryFilter filter, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
+        }
+
     }
 }

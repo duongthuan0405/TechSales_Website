@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using OrderingModule.Application.Repositories;
 using OrderingModule.Domain.Entities;
+using OrderingModule.Domain.Rules;
 using OrderingModule.Infrastructure.Persistence;
 using OrderingModule.Infrastructure.Persistence.Models;
 
@@ -13,6 +14,59 @@ internal sealed class OrderRepository : IOrderRepository
     public OrderRepository(OrderingDbContext dbContext)
     {
         _dbContext = dbContext;
+    }
+
+    public async Task<OrderPage> GetPageAsync(OrderQueryFilter filter, CancellationToken cancellationToken)
+    {
+        if (!OrderReadRules.IsValidPagination(filter.PageNumber, filter.PageSize))
+        {
+            throw new ArgumentOutOfRangeException(nameof(filter));
+        }
+
+        int offset = checked((filter.PageNumber - 1) * filter.PageSize);
+        IQueryable<OrderDbModel> query = _dbContext.Orders.AsNoTracking();
+        if (filter.OrderId.HasValue)
+        {
+            query = query.Where(order => order.Id == filter.OrderId.Value);
+        }
+
+        if (filter.CustomerId.HasValue)
+        {
+            query = query.Where(order => order.UserId == filter.CustomerId.Value);
+        }
+
+        if (filter.Status.HasValue)
+        {
+            query = query.Where(order => order.Status == filter.Status.Value);
+        }
+
+        if (filter.From.HasValue)
+        {
+            DateTimeOffset from = filter.From.Value.ToUniversalTime();
+            query = query.Where(order => order.CreatedAt >= from);
+        }
+
+        if (filter.To.HasValue)
+        {
+            DateTimeOffset to = filter.To.Value.ToUniversalTime();
+            query = query.Where(order => order.CreatedAt <= to);
+        }
+
+        int totalCount = await query.CountAsync(cancellationToken);
+        List<OrderDbModel> models = await query
+            .OrderByDescending(order => order.CreatedAt)
+            .ThenByDescending(order => order.Id)
+            .Skip(offset)
+            .Take(filter.PageSize)
+            .ToListAsync(cancellationToken);
+
+        List<Order> items = new List<Order>();
+        foreach (OrderDbModel model in models)
+        {
+            items.Add(MapToDomain(model, new List<OrderItem>()));
+        }
+
+        return new OrderPage(items, totalCount);
     }
 
     public async Task AddAsync(Order order, CancellationToken cancellationToken)
@@ -51,4 +105,19 @@ internal sealed class OrderRepository : IOrderRepository
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    private static Order MapToDomain(OrderDbModel model, List<OrderItem> items)
+    {
+        return new Order(
+            model.Id,
+            model.UserId,
+            model.Status,
+            model.TotalProductAmount,
+            model.ShippingFee,
+            model.DiscountAmount,
+            model.TotalAmount,
+            model.ShippingAddressSnapshot,
+            model.CreatedAt,
+            model.UpdatedAt,
+            items);
+    }
 }

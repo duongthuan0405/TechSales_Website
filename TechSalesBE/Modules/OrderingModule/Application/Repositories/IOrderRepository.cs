@@ -1,9 +1,16 @@
 using OrderingModule.Domain.Entities;
+using OrderingModule.Domain.Enums;
 
 namespace OrderingModule.Application.Repositories;
 
 internal interface IOrderRepository
 {
+    Task<OrderPage> GetPageAsync(OrderQueryFilter filter, CancellationToken cancellationToken);
     Task AddAsync(Order order, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }
+
+internal sealed record OrderQueryFilter(Guid? OrderId, Guid? CustomerId, OrderStatus? Status,
+    DateTimeOffset? From, DateTimeOffset? To, int PageNumber, int PageSize);
+
+internal sealed record OrderPage(List<Order> Items, int TotalCount);
