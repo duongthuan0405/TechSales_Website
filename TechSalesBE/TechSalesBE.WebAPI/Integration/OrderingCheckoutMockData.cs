@@ -14,14 +14,25 @@ internal sealed class OrderingCheckoutMockData
     internal static readonly Guid UnpricedProductId = Guid.Parse("21000000-0000-0000-0000-000000000004");
     internal static readonly Guid AddressId = Guid.Parse("22000000-0000-0000-0000-000000000001");
     internal static readonly Guid ForeignAddressId = Guid.Parse("22000000-0000-0000-0000-000000000002");
+    internal static readonly Guid FailingVoucherId = Guid.Parse("23000000-0000-0000-0000-000000000007");
 
     internal object SyncRoot { get; } = new object();
     internal Dictionary<Guid, OrderingProduct> Products { get; } = new Dictionary<Guid, OrderingProduct>();
     internal Dictionary<Guid, OrderingShippingQuote> Addresses { get; } = new Dictionary<Guid, OrderingShippingQuote>();
     internal Dictionary<string, OrderingVoucher> Vouchers { get; } = new Dictionary<string, OrderingVoucher>(StringComparer.OrdinalIgnoreCase);
+    internal Dictionary<Guid, int> AvailableStock { get; } = new Dictionary<Guid, int>();
+    internal Dictionary<Guid, List<OrderingInventoryItem>> Reservations { get; } = new Dictionary<Guid, List<OrderingInventoryItem>>();
     internal Dictionary<Guid, Guid> VoucherUses { get; } = new Dictionary<Guid, Guid>();
+    internal Dictionary<(Guid CustomerId, Guid ProductId), int> CartQuantities { get; } = new Dictionary<(Guid, Guid), int>();
+    internal bool FailInventoryReserve { get; set; }
+    internal bool FailInventoryRelease { get; set; }
+    internal bool FailVoucherUse { get; set; }
+    internal bool FailVoucherRestore { get; set; }
+    internal bool FailCartUpdate { get; set; }
     internal int ReserveCalls { get; set; }
+    internal int ReleaseCalls { get; set; }
     internal int VoucherUseCalls { get; set; }
+    internal int VoucherRestoreCalls { get; set; }
     internal int CartUpdateCalls { get; set; }
 
     public OrderingCheckoutMockData()
@@ -44,5 +55,21 @@ internal sealed class OrderingCheckoutMockData
         Vouchers.Add("EXHAUSTED", normal with { Id = Guid.Parse("23000000-0000-0000-0000-000000000004"), Code = "EXHAUSTED", RemainingUses = 0 });
         Vouchers.Add("MINIMUM", normal with { Id = Guid.Parse("23000000-0000-0000-0000-000000000005"), Code = "MINIMUM", MinimumProductAmount = 10_000_000 });
         Vouchers.Add("SHIP50", normal with { Id = Guid.Parse("23000000-0000-0000-0000-000000000006"), Code = "SHIP50", Scope = "SHIPPING", DiscountKind = "FIXED", DiscountValue = 50_000, MaximumDiscountAmount = null });
+        Vouchers.Add("FAIL_USE", normal with { Id = FailingVoucherId, Code = "FAIL_USE" });
+        AvailableStock.Add(ProductId, 10);
+        AvailableStock.Add(SecondProductId, 20);
+        CartQuantities.Add((CustomerId, ProductId), 5);
+        CartQuantities.Add((CustomerId, SecondProductId), 3);
+        CartQuantities.Add((CustomerId, InactiveProductId), 1);
     }
+}
+
+internal static class OrderingMockMessage
+{
+    internal const string InventoryFailed = "Kho mô phỏng không thể giữ hàng cho đơn này.";
+    internal const string InventoryInsufficient = "Kho mô phỏng không đủ số lượng sản phẩm được chọn.";
+    internal const string InventoryReleaseFailed = "Kho mô phỏng chưa thể giải phóng hàng đã giữ.";
+    internal const string VoucherUseFailed = "Khuyến mãi mô phỏng không thể ghi nhận lượt sử dụng voucher.";
+    internal const string VoucherRestoreFailed = "Khuyến mãi mô phỏng chưa thể hoàn lượt sử dụng voucher.";
+    internal const string CartUpdateFailed = "Giỏ hàng mô phỏng chưa thể cập nhật các mặt hàng đã mua.";
 }

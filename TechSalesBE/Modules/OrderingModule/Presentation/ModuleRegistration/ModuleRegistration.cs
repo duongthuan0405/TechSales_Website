@@ -1,8 +1,11 @@
 using CommonModule.Application.Behaviors;
 using FluentValidation;
 using MediatR;
+using OrderingModule.Application.Repositories;
 using OrderingModule.Application.Services;
 using OrderingModule.Infrastructure.Persistence;
+using OrderingModule.Infrastructure.Repositories;
+using OrderingModule.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -16,6 +19,8 @@ public static class ModuleRegistration
         this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOrderingPersistence(configuration);
+        services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IExecuteAtomically, ExecuteAtomically>();
         services.AddScoped<CheckoutPreparation>();
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.AddControllers().AddApplicationPart(typeof(ModuleRegistration).Assembly);
