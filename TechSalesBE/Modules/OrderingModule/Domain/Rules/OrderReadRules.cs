@@ -10,6 +10,11 @@ internal static class OrderReadRules
         return id != Guid.Empty;
     }
 
+    public static bool IsValidOptionalId(Guid? id)
+    {
+        return !id.HasValue || IsValidId(id.Value);
+    }
+
     public static bool IsValidPageNumber(int pageNumber)
     {
         return pageNumber > 0;
@@ -24,6 +29,11 @@ internal static class OrderReadRules
     {
         return IsValidPageNumber(pageNumber) && IsValidPageSize(pageSize)
             && ((long)pageNumber - 1) * pageSize <= int.MaxValue;
+    }
+
+    public static bool IsValidRange(DateTimeOffset? from, DateTimeOffset? to)
+    {
+        return !from.HasValue || !to.HasValue || from.Value <= to.Value;
     }
 
     public static bool IsValidStatus(string? status)
