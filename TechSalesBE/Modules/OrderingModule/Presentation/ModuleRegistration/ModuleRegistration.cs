@@ -1,6 +1,10 @@
 using OrderingModule.Infrastructure.Persistence;
+using CommonModule.Application.Behaviors;
+using FluentValidation;
+using MediatR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace OrderingModule.Presentation.ModuleRegistration;
 
@@ -12,6 +16,12 @@ public static class ModuleRegistration
     {
         services.AddOrderingPersistence(configuration);
         services.AddControllers().AddApplicationPart(typeof(ModuleRegistration).Assembly);
+        services.AddMediatR(options =>
+        {
+            options.RegisterServicesFromAssembly(typeof(ModuleRegistration).Assembly);
+        });
+        services.AddValidatorsFromAssembly(typeof(ModuleRegistration).Assembly, includeInternalTypes: true);
+        services.TryAddEnumerable(ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>)));
         return services;
     }
 }
