@@ -10,6 +10,7 @@ internal interface IOrderRepository
     Task<List<OrderItem>> GetItemsByOrderIdAsync(Guid orderId, CancellationToken cancellationToken);
     Task<OrderPage> GetPageAsync(OrderQueryFilter filter, CancellationToken cancellationToken);
     Task AddAsync(Order order, CancellationToken cancellationToken);
+    Task AddOrderItemUnitsAsync(List<OrderItemUnit> units, CancellationToken cancellationToken);
     Task UpdateAsync(Order order, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

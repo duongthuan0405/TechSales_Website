@@ -24,8 +24,9 @@ internal sealed class OrderingPaymentsAdapter : IOrderingPayments
         }
 
         var snapshot = new OrderingPaymentSnapshot(
-            fixture["PaymentMethod"],
-            fixture["PaymentStatus"]);
+            fixture["PaymentStatus"],
+            fixture["TransactionMethodType"],
+            fixture["TransactionMethodCode"]);
 
         return Task.FromResult<OrderingPaymentSnapshot?>(snapshot);
     }

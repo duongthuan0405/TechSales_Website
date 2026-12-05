@@ -7,4 +7,7 @@ public interface IOrderingPayments
         CancellationToken cancellationToken);
 }
 
-public sealed record OrderingPaymentSnapshot(string? PaymentMethod, string? PaymentStatus);
+public sealed record OrderingPaymentSnapshot(
+    string? PaymentStatus,
+    string? TransactionMethodType,
+    string? TransactionMethodCode);

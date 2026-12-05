@@ -164,6 +164,26 @@ internal sealed class OrderRepository : IOrderRepository
         await _dbContext.Orders.AddAsync(model, cancellationToken);
     }
 
+    public async Task AddOrderItemUnitsAsync(List<OrderItemUnit> units, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        List<OrderItemUnitDbModel> models = new List<OrderItemUnitDbModel>();
+        foreach (OrderItemUnit unit in units)
+        {
+            OrderItemUnitDbModel model = new OrderItemUnitDbModel
+            {
+                OrderId = unit.OrderId,
+                ProductId = unit.ProductId,
+                SerialNumber = unit.SerialNumber,
+                Status = unit.Status
+            };
+            models.Add(model);
+        }
+
+        await _dbContext.OrderItemUnits.AddRangeAsync(models, cancellationToken);
+    }
+
     public async Task UpdateAsync(Order order, CancellationToken cancellationToken)
     {
         IDbContextTransaction transaction = RequireTransaction();

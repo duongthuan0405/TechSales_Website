@@ -239,10 +239,18 @@ public sealed class OrderingCheckoutTests
             fixture.Repository.SaveError = new InvalidOperationException("Simulated database save failure.");
         }
 
+        int availableStockBefore = fixture.Data.AvailableStock[OrderingCheckoutMockData.ProductId];
+        List<string> availableSerialsBefore =
+            fixture.Data.AvailableSerialsByProduct[OrderingCheckoutMockData.ProductId].ToList();
+
         await Assert.ThrowsAnyAsync<Exception>(() => fixture.Create.Handle(Input("SAVE10"), default));
 
         Assert.Null(fixture.Repository.SavedOrder);
         Assert.Empty(fixture.Data.Reservations);
+        Assert.Empty(fixture.Data.ReservedSerialsByOrder);
+        Assert.Equal(availableStockBefore, fixture.Data.AvailableStock[OrderingCheckoutMockData.ProductId]);
+        Assert.Equal(availableSerialsBefore,
+            fixture.Data.AvailableSerialsByProduct[OrderingCheckoutMockData.ProductId]);
         Assert.Empty(fixture.Data.VoucherUses);
         Assert.Equal(20, fixture.Data.Vouchers["SAVE10"].RemainingUses);
         Assert.Equal(0, fixture.Data.CartUpdateCalls);

@@ -7,6 +7,10 @@ public interface IOrderingInventory
         List<OrderingInventoryItem> items,
         CancellationToken cancellationToken);
 
+    Task<List<OrderingProductSerial>> GetReservedUnitsAsync(
+        Guid orderId,
+        CancellationToken cancellationToken);
+
     Task ReleaseAsync(
         Guid orderId,
         CancellationToken cancellationToken);

@@ -67,6 +67,40 @@ public sealed class OrderRepositoryTests
     }
 
     [Fact]
+    public async Task AddOrderItemUnits_stages_all_units_until_transaction_owner_saves()
+    {
+        await using OrderSqliteStore store = await OrderSqliteStore.CreateAsync();
+        Guid customerId = Guid.NewGuid();
+        Guid productId = Guid.NewGuid();
+        Guid orderId = await store.AddOrderAsync(customerId, OrderStatus.APPROVED, DateTimeOffset.UtcNow,
+            productId: productId);
+        List<OrderItemUnit> units = new List<OrderItemUnit>
+        {
+            OrderItemUnit.Create(orderId, productId, "SERIAL-1", null),
+            OrderItemUnit.Create(orderId, productId, "SERIAL-2", null)
+        };
+
+        await store.Repository.AddOrderItemUnitsAsync(units, default);
+
+        Assert.Equal(0, await store.Db.OrderItemUnits.CountAsync());
+        Assert.Equal(2, store.Db.ChangeTracker.Entries<OrderItemUnitDbModel>().Count());
+        await store.Repository.SaveChangesAsync(default);
+
+        List<OrderItemUnitDbModel> savedUnits = await store.Db.OrderItemUnits
+            .AsNoTracking()
+            .OrderBy(unit => unit.SerialNumber)
+            .ToListAsync();
+        Assert.Equal(new List<string> { "SERIAL-1", "SERIAL-2" },
+            savedUnits.Select(unit => unit.SerialNumber).ToList());
+        Assert.All(savedUnits, unit =>
+        {
+            Assert.Equal(orderId, unit.OrderId);
+            Assert.Equal(productId, unit.ProductId);
+            Assert.Null(unit.Status);
+        });
+    }
+
+    [Fact]
     public async Task Missing_order_and_items_return_null_or_empty()
     {
         await using OrderSqliteStore store = await OrderSqliteStore.CreateAsync();

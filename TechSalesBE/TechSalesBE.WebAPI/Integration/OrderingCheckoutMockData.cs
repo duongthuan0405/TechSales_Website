@@ -22,6 +22,9 @@ internal sealed class OrderingCheckoutMockData
     internal Dictionary<string, OrderingVoucher> Vouchers { get; } = new Dictionary<string, OrderingVoucher>(StringComparer.OrdinalIgnoreCase);
     internal Dictionary<Guid, int> AvailableStock { get; } = new Dictionary<Guid, int>();
     internal Dictionary<Guid, List<OrderingInventoryItem>> Reservations { get; } = new Dictionary<Guid, List<OrderingInventoryItem>>();
+    internal Dictionary<Guid, List<string>> AvailableSerialsByProduct { get; } = new Dictionary<Guid, List<string>>();
+    internal Dictionary<Guid, Dictionary<Guid, List<string>>> ReservedSerialsByOrder { get; } =
+        new Dictionary<Guid, Dictionary<Guid, List<string>>>();
     internal Dictionary<Guid, Guid> VoucherUses { get; } = new Dictionary<Guid, Guid>();
     internal Dictionary<(Guid CustomerId, Guid ProductId), int> CartQuantities { get; } = new Dictionary<(Guid, Guid), int>();
     internal bool FailInventoryReserve { get; set; }
@@ -58,9 +61,22 @@ internal sealed class OrderingCheckoutMockData
         Vouchers.Add("FAIL_USE", normal with { Id = FailingVoucherId, Code = "FAIL_USE" });
         AvailableStock.Add(ProductId, 10);
         AvailableStock.Add(SecondProductId, 20);
+        AvailableSerialsByProduct.Add(ProductId, CreateSerialFixtures(ProductId, 10));
+        AvailableSerialsByProduct.Add(SecondProductId, CreateSerialFixtures(SecondProductId, 20));
         CartQuantities.Add((CustomerId, ProductId), 5);
         CartQuantities.Add((CustomerId, SecondProductId), 3);
         CartQuantities.Add((CustomerId, InactiveProductId), 1);
+    }
+
+    private static List<string> CreateSerialFixtures(Guid productId, int count)
+    {
+        List<string> serials = new List<string>();
+        for (int index = 1; index <= count; index++)
+        {
+            serials.Add($"MOCK-{productId:N}-{index:D3}");
+        }
+
+        return serials;
     }
 }
 
@@ -68,6 +84,12 @@ internal static class OrderingMockMessage
 {
     internal const string InventoryFailed = "Kho mô phỏng không thể giữ hàng cho đơn này.";
     internal const string InventoryInsufficient = "Kho mô phỏng không đủ số lượng sản phẩm được chọn.";
+    internal const string InventorySerialsInsufficient = "Kho mô phỏng không có đủ serial fixture cho sản phẩm được chọn.";
+    internal const string InventoryReservationMismatch = "Thông tin reservation mô phỏng của đơn hàng không khớp.";
+    internal const string InventoryDuplicateSerial = "Serial fixture mô phỏng đã được cấp cho reservation khác.";
+    internal const string InventoryDuplicateSerialFixture = "Serial fixture mô phỏng bị trùng trong cùng sản phẩm.";
+    internal const string InventoryInvalidSerialFixture = "Serial fixture mô phỏng không hợp lệ.";
+    internal const string InventoryInvalidReservation = "Thông tin sản phẩm cần reserve không hợp lệ.";
     internal const string InventoryReleaseFailed = "Kho mô phỏng chưa thể giải phóng hàng đã giữ.";
     internal const string VoucherUseFailed = "Khuyến mãi mô phỏng không thể ghi nhận lượt sử dụng voucher.";
     internal const string VoucherRestoreFailed = "Khuyến mãi mô phỏng chưa thể hoàn lượt sử dụng voucher.";

@@ -11,21 +11,22 @@ public sealed class OrderingPaymentsAdapterTests
     public async Task GetLatestOrderPaymentAsync_returns_complete_fixture_for_order()
     {
         Guid orderId = Guid.NewGuid();
-        OrderingPaymentsAdapter adapter = CreateAdapter(new Dictionary<string, string?>
-        {
-            [FixtureKey(orderId, "PaymentMethod")] = "MOMO",
-            [FixtureKey(orderId, "PaymentStatus")] = "SUCCESS"
-        });
+        OrderingPaymentsAdapter adapter = CreateAdapter(CreateFixture(
+            orderId,
+            "SUCCESS",
+            "ONLINE",
+            "SAMPLE_ONLINE_CODE"));
 
         OrderingPaymentSnapshot? snapshot = await adapter.GetLatestOrderPaymentAsync(orderId, CancellationToken.None);
 
         Assert.NotNull(snapshot);
-        Assert.Equal("MOMO", snapshot.PaymentMethod);
         Assert.Equal("SUCCESS", snapshot.PaymentStatus);
+        Assert.Equal("ONLINE", snapshot.TransactionMethodType);
+        Assert.Equal("SAMPLE_ONLINE_CODE", snapshot.TransactionMethodCode);
     }
 
     [Fact]
-    public async Task GetLatestOrderPaymentAsync_returns_null_when_fixture_is_missing()
+    public async Task GetLatestOrderPaymentAsync_returns_null_when_payment_fixture_is_missing()
     {
         OrderingPaymentsAdapter adapter = CreateAdapter(new Dictionary<string, string?>());
 
@@ -34,60 +35,125 @@ public sealed class OrderingPaymentsAdapterTests
         Assert.Null(snapshot);
     }
 
-    [Fact]
-    public async Task GetLatestOrderPaymentAsync_preserves_null_status_when_only_method_is_configured()
+    [Theory]
+    [InlineData("SUCCESS")]
+    [InlineData("PENDING")]
+    [InlineData("FAILED")]
+    public async Task GetLatestOrderPaymentAsync_preserves_online_payment_status(string paymentStatus)
     {
         Guid orderId = Guid.NewGuid();
-        OrderingPaymentsAdapter adapter = CreateAdapter(new Dictionary<string, string?>
-        {
-            [FixtureKey(orderId, "PaymentMethod")] = "VNPAY"
-        });
+        OrderingPaymentsAdapter adapter = CreateAdapter(CreateFixture(
+            orderId,
+            paymentStatus,
+            "ONLINE",
+            "SAMPLE_ONLINE_CODE"));
 
         OrderingPaymentSnapshot? snapshot = await adapter.GetLatestOrderPaymentAsync(orderId, CancellationToken.None);
 
         Assert.NotNull(snapshot);
-        Assert.Equal("VNPAY", snapshot.PaymentMethod);
-        Assert.Null(snapshot.PaymentStatus);
+        Assert.Equal(paymentStatus, snapshot.PaymentStatus);
+        Assert.Equal("ONLINE", snapshot.TransactionMethodType);
+        Assert.Equal("SAMPLE_ONLINE_CODE", snapshot.TransactionMethodCode);
     }
 
-    [Fact]
-    public async Task GetLatestOrderPaymentAsync_preserves_null_method_when_only_status_is_configured()
+    [Theory]
+    [InlineData("PENDING")]
+    [InlineData("SUCCESS")]
+    public async Task GetLatestOrderPaymentAsync_preserves_cash_type_and_status_without_interpreting_code(string paymentStatus)
     {
         Guid orderId = Guid.NewGuid();
-        OrderingPaymentsAdapter adapter = CreateAdapter(new Dictionary<string, string?>
-        {
-            [FixtureKey(orderId, "PaymentStatus")] = "PENDING"
-        });
+        OrderingPaymentsAdapter adapter = CreateAdapter(CreateFixture(
+            orderId,
+            paymentStatus,
+            "CASH",
+            "UNMAPPED_CASH_METHOD_FIXTURE"));
 
         OrderingPaymentSnapshot? snapshot = await adapter.GetLatestOrderPaymentAsync(orderId, CancellationToken.None);
 
         Assert.NotNull(snapshot);
-        Assert.Null(snapshot.PaymentMethod);
-        Assert.Equal("PENDING", snapshot.PaymentStatus);
+        Assert.Equal(paymentStatus, snapshot.PaymentStatus);
+        Assert.Equal("CASH", snapshot.TransactionMethodType);
+        Assert.Equal("UNMAPPED_CASH_METHOD_FIXTURE", snapshot.TransactionMethodCode);
+    }
+
+    [Theory]
+    [InlineData("PaymentStatus")]
+    [InlineData("TransactionMethodType")]
+    [InlineData("TransactionMethodCode")]
+    public async Task GetLatestOrderPaymentAsync_preserves_missing_snapshot_field(string missingProperty)
+    {
+        Guid orderId = Guid.NewGuid();
+        Dictionary<string, string?> fixture = CreateFixture(
+            orderId,
+            "SUCCESS",
+            "ONLINE",
+            "SAMPLE_ONLINE_CODE");
+        fixture.Remove(FixtureKey(orderId, missingProperty));
+        OrderingPaymentsAdapter adapter = CreateAdapter(fixture);
+
+        OrderingPaymentSnapshot? snapshot = await adapter.GetLatestOrderPaymentAsync(orderId, CancellationToken.None);
+
+        Assert.NotNull(snapshot);
+        if (missingProperty == "PaymentStatus")
+        {
+            Assert.Null(snapshot.PaymentStatus);
+        }
+        else
+        {
+            Assert.Equal("SUCCESS", snapshot.PaymentStatus);
+        }
+
+        if (missingProperty == "TransactionMethodType")
+        {
+            Assert.Null(snapshot.TransactionMethodType);
+        }
+        else
+        {
+            Assert.Equal("ONLINE", snapshot.TransactionMethodType);
+        }
+
+        if (missingProperty == "TransactionMethodCode")
+        {
+            Assert.Null(snapshot.TransactionMethodCode);
+        }
+        else
+        {
+            Assert.Equal("SAMPLE_ONLINE_CODE", snapshot.TransactionMethodCode);
+        }
     }
 
     [Fact]
-    public async Task GetLatestOrderPaymentAsync_reads_both_values_from_the_requested_order_fixture()
+    public async Task GetLatestOrderPaymentAsync_reads_all_fields_from_requested_order_fixture()
     {
         Guid firstOrderId = Guid.NewGuid();
         Guid secondOrderId = Guid.NewGuid();
-        OrderingPaymentsAdapter adapter = CreateAdapter(new Dictionary<string, string?>
+        Dictionary<string, string?> fixture = CreateFixture(
+            firstOrderId,
+            "SUCCESS",
+            "ONLINE",
+            "SAMPLE_FIRST_CODE");
+        foreach (KeyValuePair<string, string?> item in CreateFixture(
+            secondOrderId,
+            "FAILED",
+            "CASH",
+            "SAMPLE_SECOND_CODE"))
         {
-            [FixtureKey(firstOrderId, "PaymentMethod")] = "MOMO",
-            [FixtureKey(firstOrderId, "PaymentStatus")] = "SUCCESS",
-            [FixtureKey(secondOrderId, "PaymentMethod")] = "VNPAY",
-            [FixtureKey(secondOrderId, "PaymentStatus")] = "FAILED"
-        });
+            fixture.Add(item.Key, item.Value);
+        }
+
+        OrderingPaymentsAdapter adapter = CreateAdapter(fixture);
 
         OrderingPaymentSnapshot? firstSnapshot = await adapter.GetLatestOrderPaymentAsync(firstOrderId, CancellationToken.None);
         OrderingPaymentSnapshot? secondSnapshot = await adapter.GetLatestOrderPaymentAsync(secondOrderId, CancellationToken.None);
 
         Assert.NotNull(firstSnapshot);
-        Assert.Equal("MOMO", firstSnapshot.PaymentMethod);
         Assert.Equal("SUCCESS", firstSnapshot.PaymentStatus);
+        Assert.Equal("ONLINE", firstSnapshot.TransactionMethodType);
+        Assert.Equal("SAMPLE_FIRST_CODE", firstSnapshot.TransactionMethodCode);
         Assert.NotNull(secondSnapshot);
-        Assert.Equal("VNPAY", secondSnapshot.PaymentMethod);
         Assert.Equal("FAILED", secondSnapshot.PaymentStatus);
+        Assert.Equal("CASH", secondSnapshot.TransactionMethodType);
+        Assert.Equal("SAMPLE_SECOND_CODE", secondSnapshot.TransactionMethodCode);
     }
 
     [Fact]
@@ -108,6 +174,22 @@ public sealed class OrderingPaymentsAdapterTests
             .Build();
 
         return new OrderingPaymentsAdapter(configuration);
+    }
+
+    private static Dictionary<string, string?> CreateFixture(
+        Guid orderId,
+        string? paymentStatus,
+        string? transactionMethodType,
+        string? transactionMethodCode)
+    {
+        Dictionary<string, string?> fixture = new Dictionary<string, string?>
+        {
+            [FixtureKey(orderId, "PaymentStatus")] = paymentStatus,
+            [FixtureKey(orderId, "TransactionMethodType")] = transactionMethodType,
+            [FixtureKey(orderId, "TransactionMethodCode")] = transactionMethodCode
+        };
+
+        return fixture;
     }
 
     private static string FixtureKey(Guid orderId, string propertyName)

@@ -48,4 +48,11 @@ internal sealed class Order
         return new Order(id, userId, OrderStatus.PENDING, productAmount, shippingFee, discountAmount,
             totalAmount, shippingAddressSnapshot, createdAt, null, items);
     }
+
+    public void TransitionTo(OrderStatus targetStatus, DateTimeOffset updatedAt)
+    {
+        OrderLifecycleRules.EnsureCanTransition(Status, targetStatus);
+        Status = targetStatus;
+        UpdatedAt = updatedAt;
+    }
 }
