@@ -2,4 +2,4 @@ using MediatR;
 
 namespace OrderingModule.Application.UseCases.CancelMyOrder;
 
-internal sealed record CancelMyOrder_UCInput(Guid OrderId) : IRequest<CancelMyOrder_UCOutput>;
+internal sealed record CancelMyOrder_UCInput(Guid ActorId, Guid OrderId) : IRequest<CancelMyOrder_UCOutput>;

@@ -1,5 +1,6 @@
 using CommonModule.BusinessExceptions;
 using CommonModule.Domain.Exceptions;
+using OrderingModule.Application.Exceptions;
 using OrderingModule.Application.Repositories;
 using OrderingModule.Application.Services;
 using OrderingModule.Application.UseCases.DeliverOrder;
@@ -62,12 +63,12 @@ public sealed class DeliverOrder_UCHandlerTests
     }
 
     [Theory]
-    [InlineData(OrderStatus.PENDING)]
-    [InlineData(OrderStatus.APPROVED)]
-    [InlineData(OrderStatus.CANCELLED)]
-    public async Task Handle_rejects_order_status_that_cannot_transition_to_delivered(OrderStatus status)
+    [InlineData((int)OrderStatus.PENDING)]
+    [InlineData((int)OrderStatus.APPROVED)]
+    [InlineData((int)OrderStatus.CANCELLED)]
+    public async Task Handle_rejects_order_status_that_cannot_transition_to_delivered(int status)
     {
-        TestContext context = CreateContext(status);
+        TestContext context = CreateContext((OrderStatus)status);
 
         DomainException exception = await Assert.ThrowsAsync<DomainException>(
             () => context.Handler.Handle(new DeliverOrder_UCInput(context.OrderId), CancellationToken.None));

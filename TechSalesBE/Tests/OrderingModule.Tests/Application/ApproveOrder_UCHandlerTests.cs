@@ -52,12 +52,12 @@ public sealed class ApproveOrder_UCHandlerTests
     }
 
     [Theory]
-    [InlineData(OrderStatus.SHIPPING)]
-    [InlineData(OrderStatus.DELIVERED)]
-    [InlineData(OrderStatus.CANCELLED)]
-    public async Task Handle_rejects_order_status_that_cannot_transition_to_approved(OrderStatus status)
+    [InlineData((int)OrderStatus.SHIPPING)]
+    [InlineData((int)OrderStatus.DELIVERED)]
+    [InlineData((int)OrderStatus.CANCELLED)]
+    public async Task Handle_rejects_order_status_that_cannot_transition_to_approved(int status)
     {
-        TestContext context = CreateContext(status);
+        TestContext context = CreateContext((OrderStatus)status);
 
         DomainException exception = await Assert.ThrowsAsync<DomainException>(
             () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId), CancellationToken.None));

@@ -10,7 +10,7 @@ public sealed class CancelMyOrder_UCInput_ValidatorTests
     {
         CancelMyOrder_UCInput_Validator validator = new CancelMyOrder_UCInput_Validator();
 
-        Assert.True(validator.Validate(new CancelMyOrder_UCInput(Guid.NewGuid())).IsValid);
+        Assert.True(validator.Validate(new CancelMyOrder_UCInput(Guid.NewGuid(), Guid.NewGuid())).IsValid);
     }
 
     [Fact]
@@ -18,7 +18,8 @@ public sealed class CancelMyOrder_UCInput_ValidatorTests
     {
         CancelMyOrder_UCInput_Validator validator = new CancelMyOrder_UCInput_Validator();
 
-        FluentValidation.Results.ValidationResult result = validator.Validate(new CancelMyOrder_UCInput(Guid.Empty));
+        FluentValidation.Results.ValidationResult result = validator.Validate(
+            new CancelMyOrder_UCInput(Guid.NewGuid(), Guid.Empty));
 
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, error => error.PropertyName == nameof(CancelMyOrder_UCInput.OrderId));

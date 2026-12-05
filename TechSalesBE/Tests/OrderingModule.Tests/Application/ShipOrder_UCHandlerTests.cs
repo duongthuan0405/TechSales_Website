@@ -1,5 +1,6 @@
 using CommonModule.BusinessExceptions;
 using CommonModule.Domain.Exceptions;
+using OrderingModule.Application.Exceptions;
 using OrderingModule.Application.Ports;
 using OrderingModule.Application.Repositories;
 using OrderingModule.Application.Services;
@@ -68,12 +69,12 @@ public sealed class ShipOrder_UCHandlerTests
     }
 
     [Theory]
-    [InlineData(OrderStatus.PENDING)]
-    [InlineData(OrderStatus.DELIVERED)]
-    [InlineData(OrderStatus.CANCELLED)]
-    public async Task Handle_rejects_order_status_that_cannot_transition_to_shipping(OrderStatus status)
+    [InlineData((int)OrderStatus.PENDING)]
+    [InlineData((int)OrderStatus.DELIVERED)]
+    [InlineData((int)OrderStatus.CANCELLED)]
+    public async Task Handle_rejects_order_status_that_cannot_transition_to_shipping(int status)
     {
-        TestContext context = CreateContext(status);
+        TestContext context = CreateContext((OrderStatus)status);
 
         DomainException exception = await Assert.ThrowsAsync<DomainException>(
             () => context.Handler.Handle(new ShipOrder_UCInput(context.OrderId), CancellationToken.None));
