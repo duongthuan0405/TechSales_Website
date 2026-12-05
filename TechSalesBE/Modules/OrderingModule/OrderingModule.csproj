@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="OrderingModule.Tests" />
+    <InternalsVisibleTo Include="ModuleContracts.Tests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CommonModule\CommonModule.csproj" />

@@ -24,6 +24,12 @@ internal static class IntegrationRegistration
         }
         // In other environments these ports remain unregistered until real adapters are available.
 
+        // TODO: Các luồng Ordering mới dùng mock tuần này; nối contract provider khi ghép thật.
+        services.AddSingleton<OrderingCheckoutMockData>();
+        services.AddScoped<IOrderingProducts, OrderingProductsAdapter>();
+        services.AddScoped<IOrderingShipping, OrderingShippingAdapter>();
+        services.AddScoped<IOrderingPromotions, OrderingPromotionsAdapter>();
+        services.AddScoped<IOrderingCart, OrderingCartAdapter>();
         return services;
     }
 }

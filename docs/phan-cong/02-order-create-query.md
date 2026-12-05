@@ -1,5 +1,51 @@
 ﻿# Người 2 — Tạo đơn, tra cứu và contract đọc Order
 
+## Bảng tiến độ — cập nhật 05/12/2026
+
+**Cách đọc:** ✅ đã làm xong phần ghi ở cột; ⬜ chưa làm/chưa chốt; ◐ mới kiểm chứng một phần; — chưa cần hoặc ngoài phạm vi. Cột **Code** tính cả code đang nằm trong working tree. Cột **Commit riêng** xác nhận section đã được tách, kiểm tra độc lập và commit. Hai commit tạm trước đây đã được gỡ để người dùng tự tách commit. Các feature 1–6 và contract Review → Order đã commit. Theo yêu cầu mới, contract Payment → Order, phần khóa/cập nhật trạng thái Order, ràng buộc serial và toàn bộ tài liệu/test Ordering còn lại được gom vào một lần stage để người dùng tự commit.
+
+### Theo các feature trong tài liệu
+
+| Mục | Nhiệm vụ người 2 | Code | Test nội bộ | Commit riêng | Cụ thể đã làm |
+|---|---|---|---|---|---|
+| 1 | PreviewCheckout | ✅ | ✅ Snapshot riêng 16/16 | ✅ `ff66901` | Chuẩn hóa sản phẩm lặp, tính tiền, kiểm tra giá/trạng thái/địa chỉ/voucher; preview không phát sinh side effect. |
+| 2 | CreateOrder | ✅ | ✅ Snapshot riêng 37/37, gồm cả Preview và test có sẵn | ✅ `98e46c2` | Lấy giá mới, lưu PENDING và snapshot; giữ kho/dùng voucher qua mock; trừ đúng phần giỏ sau khi lưu thành công; có test thất bại/rollback. |
+| 3 | GetMyOrders | ✅ | ✅ Snapshot riêng 49/49, gồm các section đã commit | ✅ `0401ca8` | Actor từ JWT, lọc trạng thái trước count/phân trang, thứ tự ổn định, danh sách không có serial. |
+| 4 | GetMyOrderById | ✅ | ✅ Snapshot riêng 69/69, gồm các section đã commit | ✅ `beb2eb2` | Kiểm tra ownership, trả snapshot; serial chỉ hiện cho khách ở SHIPPING/DELIVERED, chưa gán trả `[]`. |
+| 5 | GetOrdersForManagement | ✅ | ✅ Snapshot riêng 88/88, gồm các section đã commit | ✅ `4e62dcb` | Kiểm tra role, lọc ID/khách/thời gian/trạng thái trước phân trang, danh sách không có serial. |
+| 6 | GetOrderByIdForManagement | ✅ | ✅ Snapshot riêng 103/103, gồm các section đã commit | ✅ `5f1562e` | Kiểm tra role, trả dữ liệu lịch sử và mọi serial đã gán; chưa gán trả `[]`. |
+| 7a | Contract Review → Order | ✅ | ✅ Snapshot riêng 118/118, gồm các section đã commit | ✅ `e4a7b4e` | IOrderReviewEligibility, implementation đọc thật, đủ bốn lớp UC, validation, DI và test; adapter bên gọi do người 1 ghép. |
+| 7b | Contract Payment → Order | ✅ | ✅ Contract/pipeline | ⬜ | IOrderPaymentQuery phân biệt không tồn tại/không thuộc khách/tìm thấy; trả chủ sở hữu, số tiền và trạng thái, không trả serial. |
+| 7c | Contract IOrderQuery tổng quát | — | — | — | Chưa tạo vì chưa có consumer/nhu cầu cụ thể, đúng phạm vi tài liệu. |
+
+### Nền Ordering và các câu hỏi phối hợp người 3
+
+| Phần việc | Code | Kiểm chứng | Commit riêng | Trạng thái hiện tại |
+|---|---|---|---|---|
+| Order/OrderItem và Domain Rules | ✅ | ✅ Qua test tạo/đọc/snapshot/tính tiền | ✅ `98e46c2` | Entity class, tách DbModel; phần nền đã commit cùng CreateOrder. |
+| C1 — Repository dùng chung | ✅ | ✅ Mapping/lọc/phân trang trên SQLite | ◐ Ghi/đọc đã commit; khóa/cập nhật chờ commit chung | AddAsync/SaveChangesAsync đã commit tại `98e46c2`; GetPageAsync tại `0401ca8`; GetByIdAsync/GetItemsByOrderIdAsync tại `beb2eb2`. Khóa/cập nhật được gom cùng phần Ordering còn lại. |
+| C2 — Khóa và cập nhật trạng thái Order | ✅ | ◐ Chưa chạy PostgreSQL thật | ⬜ | FOR UPDATE trong transaction; UpdateAsync yêu cầu đã khóa cùng transaction, chỉ sửa Status/UpdatedAt, giữ snapshot. |
+| C3 — Chống trùng serial còn hiệu lực | ✅ | ◐ SQLite/index + model/snapshot + sinh SQL; chưa chạy trigger PostgreSQL | ⬜ | Đã có migration/Designer/ModelSnapshot: IsActive + unique có điều kiện, giữ lịch sử đơn hủy; chưa áp migration lên DB. |
+| C4 — Registration và transaction service | ✅ | ✅ HTTP + rollback | ◐ DI core/Review đã commit; Payment chờ commit chung | Transaction service và DI core đã commit tại `98e46c2`; DI contract Review tại `e4a7b4e`; DI contract Payment được gom cùng phần Ordering còn lại. |
+| Ghép thay đổi vòng đời/serial của người 3 | ⬜ | ⬜ | ⬜ | Chờ code/chữ ký cuối từ người 3; chưa coi việc ghép của cả hai người đã hoàn tất. |
+
+### Port và adapter phục vụ feature người 2
+
+| Luồng | Port + adapter mock + DI | Commit riêng | Tích hợp provider thật |
+|---|---|---|---|
+| Order → Catalog | ✅ | ✅ `ff66901` | ⬜ |
+| Order → Shipping | ✅ | ✅ `ff66901` | ⬜ |
+| Order → Promotion, gồm dùng/hoàn lượt | ✅ | ✅ Đọc tại `ff66901`, dùng/hoàn tại `98e46c2` | ⬜ |
+| Order → Cart | ✅ | ✅ `98e46c2` | ⬜ |
+| Order → Inventory, phần giữ/giải phóng số lượng lúc tạo | ✅ Chữ ký và mock phục vụ CreateOrder | ✅ `98e46c2` | ⬜ Cần ghép cùng bộ Inventory do người 3 sở hữu |
+| Order → Auth | — Response hiện dùng snapshot, chưa cần dữ liệu Auth hiện tại | — | — |
+
+**Bằng chứng kiểm tra mới nhất:** snapshot lấy đúng code trong index của lần stage chung phần Ordering còn lại đã build/test bằng .NET 10: **142 test đạt, 0 thất bại, 4 test PostgreSQL bỏ qua** do chưa có cấu hình DB thử nghiệm riêng. Bao gồm các section đã commit và phần Payment/repository/serial/test bổ sung. Kết quả lưu tại `TechSalesBE/Modules/OrderingModule/obj/commit-ordering-final-section/snapshot/test-results/ordering-final.trx` (artifact cục bộ, không đưa vào commit). Chưa áp migration lên DB dùng chung.
+
+Các section đang tách theo thứ tự feature: PreviewCheckout đạt **16/16** trước commit `ff66901`; CreateOrder đạt **37/37** trước commit `98e46c2`; GetMyOrders đạt **49/49** trước commit `0401ca8`; GetMyOrderById đạt **69/69** trước commit `beb2eb2`; GetOrdersForManagement đạt **88/88** trước commit `4e62dcb`; GetOrderByIdForManagement đạt **103/103** trước commit `5f1562e`; contract Review → Order đạt **118/118** trước commit `e4a7b4e` (gồm 103 case đã có và 15 case kiểm tra điều kiện đánh giá, lọc đúng khách/sản phẩm, validation, dữ liệu thật và lỗi hạ tầng/cancellation). Các lần kiểm tra này dùng mock/SQLite/TestServer, không áp migration lên DB thật.
+
+**Phần đang chờ:** người dùng tự review và commit chung phần Ordering còn lại đã stage; kiểm chứng PostgreSQL thật; ghép code người 3; tích hợp provider thật và phục hồi side effect liên module theo kế hoạch tuần sau. Chưa áp migration vào DB dùng chung.
+
 ## Phạm vi sở hữu
 
 BE trong `OrderingModule`: nền Order/OrderItem, repository chung, tạo/tra cứu đơn và contract đọc Order. Người 2 ghép migration và registration Ordering. Người 3 sở hữu vòng đời/serial; cùng thống nhất interface trước khi sửa file chung.
