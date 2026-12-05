@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using OrderingModule.Application.Repositories;
 using OrderingModule.Domain.Entities;
 using OrderingModule.Domain.Rules;
@@ -10,6 +11,7 @@ namespace OrderingModule.Infrastructure.Repositories;
 internal sealed class OrderRepository : IOrderRepository
 {
     private readonly OrderingDbContext _dbContext;
+    private readonly Dictionary<Guid, Guid> _lockedOrders = new Dictionary<Guid, Guid>();
 
     public OrderRepository(OrderingDbContext dbContext)
     {
@@ -26,6 +28,32 @@ internal sealed class OrderRepository : IOrderRepository
             return null;
         }
 
+        List<OrderItem> items = await GetItemsByOrderIdAsync(orderId, cancellationToken);
+        return MapToDomain(model, items);
+    }
+
+    public async Task<Order?> GetByIdForUpdateAsync(Guid orderId, CancellationToken cancellationToken)
+    {
+        IDbContextTransaction transaction = RequireTransaction();
+        if (!_dbContext.Database.IsNpgsql())
+        {
+            throw new NotSupportedException("Order row locking requires PostgreSQL.");
+        }
+
+        // Materialize the locked row before reading children so competing operations see the committed state.
+        List<OrderDbModel> models = await _dbContext.Orders
+            .FromSqlInterpolated($"""
+                SELECT * FROM ordering."Order" WHERE "Id" = {orderId} FOR UPDATE
+                """)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+        OrderDbModel? model = models.SingleOrDefault();
+        if (model == null)
+        {
+            return null;
+        }
+
+        _lockedOrders[orderId] = transaction.TransactionId;
         List<OrderItem> items = await GetItemsByOrderIdAsync(orderId, cancellationToken);
         return MapToDomain(model, items);
     }
@@ -136,9 +164,37 @@ internal sealed class OrderRepository : IOrderRepository
         await _dbContext.Orders.AddAsync(model, cancellationToken);
     }
 
+    public async Task UpdateAsync(Order order, CancellationToken cancellationToken)
+    {
+        IDbContextTransaction transaction = RequireTransaction();
+        if (!_lockedOrders.TryGetValue(order.Id, out Guid lockTransactionId)
+            || lockTransactionId != transaction.TransactionId)
+        {
+            throw new InvalidOperationException("Load and lock the order in the current transaction before updating it.");
+        }
+
+        OrderDbModel model = await _dbContext.Orders
+            .SingleAsync(existing => existing.Id == order.Id, cancellationToken);
+
+        // Purchasing snapshots and item/unit writes have separate ownership; lifecycle updates cannot overwrite them.
+        model.Status = order.Status;
+        model.UpdatedAt = order.UpdatedAt;
+    }
+
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private IDbContextTransaction RequireTransaction()
+    {
+        IDbContextTransaction? transaction = _dbContext.Database.CurrentTransaction;
+        if (transaction == null)
+        {
+            throw new InvalidOperationException("An active Ordering transaction is required for order locking and updates.");
+        }
+
+        return transaction;
     }
 
     private static Order MapToDomain(OrderDbModel model, List<OrderItem> items)

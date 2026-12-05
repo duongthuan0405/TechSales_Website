@@ -395,6 +395,11 @@ public sealed class OrderingCheckoutTests
             return Task.FromResult(SavedOrder);
         }
 
+        public Task<Order?> GetByIdForUpdateAsync(Guid orderId, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(SavedOrder);
+        }
+
         public Task<List<OrderItem>> GetItemsByOrderIdAsync(Guid orderId, CancellationToken cancellationToken)
         {
             return Task.FromResult(SavedOrder?.Items ?? new List<OrderItem>());
@@ -405,5 +410,9 @@ public sealed class OrderingCheckoutTests
             throw new NotSupportedException();
         }
 
+        public Task UpdateAsync(Order order, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

@@ -27,6 +27,11 @@ internal sealed class OrderQueryRepositoryFake : IOrderRepository
         return Task.FromResult<Order?>(null);
     }
 
+    public Task<Order?> GetByIdForUpdateAsync(Guid orderId, CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException();
+    }
+
     public Task<List<OrderItem>> GetItemsByOrderIdAsync(Guid orderId, CancellationToken cancellationToken)
     {
         throw new NotSupportedException();
@@ -38,6 +43,11 @@ internal sealed class OrderQueryRepositoryFake : IOrderRepository
     }
 
     public Task AddAsync(Order order, CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException();
+    }
+
+    public Task UpdateAsync(Order order, CancellationToken cancellationToken)
     {
         throw new NotSupportedException();
     }

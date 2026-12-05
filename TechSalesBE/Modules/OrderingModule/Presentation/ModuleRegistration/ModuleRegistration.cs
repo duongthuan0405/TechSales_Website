@@ -23,6 +23,7 @@ public static class ModuleRegistration
         services.AddScoped<IOrderReviewEligibilityRepository, OrderReviewEligibilityRepository>();
         services.AddScoped<IOrderReviewEligibility, OrderReviewEligibility>();
         services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IOrderPaymentQuery, OrderPaymentQuery>();
         services.AddScoped<IExecuteAtomically, ExecuteAtomically>();
         services.AddScoped<CheckoutPreparation>();
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);

@@ -2,6 +2,7 @@ using CommonModule.BusinessExceptions;
 using OrderingModule.Application.UseCases.Orders.GetMyOrderById;
 using OrderingModule.Application.UseCases.Orders.GetMyOrders;
 using OrderingModule.Application.UseCases.Orders.GetOrderByIdForManagement;
+using OrderingModule.Application.UseCases.Orders.GetOrdersForManagement;
 using OrderingModule.Domain.Entities;
 using Xunit;
 
@@ -110,5 +111,26 @@ public sealed class OrderQueryTests
 
         Assert.Equal(BusinessExceptionCode.NOT_FOUND, customer.Code);
         Assert.Equal(BusinessExceptionCode.NOT_FOUND, management.Code);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("999")]
+    [InlineData("")]
+    [InlineData("UNKNOWN")]
+    public void Numeric_or_unknown_statuses_are_rejected(string status)
+    {
+        GetMyOrders_UCInput input = new GetMyOrders_UCInput(Guid.NewGuid(), status);
+        Assert.False(new GetMyOrders_UCInput_Validator().Validate(input).IsValid);
+    }
+
+    [Fact]
+    public void Management_rejects_reversed_dates_and_pagination_overflow()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        GetOrdersForManagement_UCInput_Validator validator = new GetOrdersForManagement_UCInput_Validator();
+        Assert.False(validator.Validate(new GetOrdersForManagement_UCInput(From: now, To: now.AddDays(-1))).IsValid);
+        Assert.False(validator.Validate(new GetOrdersForManagement_UCInput(PageNumber: int.MaxValue, PageSize: 100)).IsValid);
+        Assert.True(validator.Validate(new GetOrdersForManagement_UCInput(From: now, To: now, Status: "delivered")).IsValid);
     }
 }

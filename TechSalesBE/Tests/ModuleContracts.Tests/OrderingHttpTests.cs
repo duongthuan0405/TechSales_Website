@@ -25,6 +25,31 @@ public sealed class OrderingHttpTests
         Assert.Equal(0, await app.WithDatabaseAsync(db => db.Orders.CountAsync()));
     }
 
+    [Theory]
+    [InlineData(null, 401)]
+    [InlineData("Customer", 403)]
+    [InlineData("Staff", 200)]
+    [InlineData("Business Admin", 200)]
+    [InlineData("Technical Admin", 200)]
+    public async Task Management_routes_enforce_authenticated_role_access(string? role, int expectedStatus)
+    {
+        await using OrderingHttpTestApp app = await OrderingHttpTestApp.CreateAsync();
+        Guid? actor = role == null ? null : Guid.NewGuid();
+
+        using HttpResponseMessage response = await app.SendAsync(
+            HttpMethod.Get, "/api/orders/management", actor, role: role);
+
+        Assert.Equal(expectedStatus, (int)response.StatusCode);
+        if (role == null)
+        {
+            using HttpResponseMessage customer = await app.SendAsync(HttpMethod.Get, "/api/orders/my");
+            using HttpResponseMessage create = await app.SendAsync(HttpMethod.Post, "/api/orders", body: CreateBody());
+            Assert.Equal(HttpStatusCode.Unauthorized, customer.StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, create.StatusCode);
+            Assert.Equal(0, app.Mocks.ReserveCalls);
+        }
+    }
+
     [Fact]
     public async Task Create_uses_the_authenticated_actor_and_server_values_even_when_body_contains_spoofed_fields()
     {
@@ -148,6 +173,44 @@ public sealed class OrderingHttpTests
     }
 
     [Fact]
+    public async Task Http_lists_filter_before_count_and_paginate_with_a_stable_order()
+    {
+        await using OrderingHttpTestApp app = await OrderingHttpTestApp.CreateAsync();
+        Guid actor = Guid.NewGuid();
+        DateTimeOffset createdAt = new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero);
+        Guid first = Guid.Parse("51000000-0000-0000-0000-000000000001");
+        Guid second = Guid.Parse("51000000-0000-0000-0000-000000000002");
+        await SeedOrderAsync(app, actor, OrderStatus.PENDING, createdAt, first);
+        await SeedOrderAsync(app, actor, OrderStatus.PENDING, createdAt, second);
+        await SeedOrderAsync(app, actor, OrderStatus.DELIVERED, createdAt.AddDays(1));
+        await SeedOrderAsync(app, Guid.NewGuid(), OrderStatus.PENDING, createdAt.AddDays(2));
+
+        using HttpResponseMessage pageOne = await app.SendAsync(HttpMethod.Get,
+            "/api/orders/my?status=PENDING&pageNumber=1&pageSize=1", actor);
+        using HttpResponseMessage pageTwo = await app.SendAsync(HttpMethod.Get,
+            "/api/orders/my?status=PENDING&pageNumber=2&pageSize=1", actor);
+        Assert.Equal(HttpStatusCode.OK, pageOne.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, pageTwo.StatusCode);
+        JsonElement one = await DataAsync(pageOne);
+        JsonElement two = await DataAsync(pageTwo);
+        Assert.Equal(2, one.GetProperty("totalCount").GetInt32());
+        Assert.Equal(2, two.GetProperty("totalCount").GetInt32());
+        Assert.Equal(second, Assert.Single(one.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        Assert.Equal(first, Assert.Single(two.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        Assert.DoesNotContain("serial", await pageOne.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
+        string timestamp = Uri.EscapeDataString(createdAt.ToString("O"));
+        string managementPath = $"/api/orders/management?customerId={actor}&status=PENDING&from={timestamp}&to={timestamp}";
+        using HttpResponseMessage management = await app.SendAsync(HttpMethod.Get, managementPath, Guid.NewGuid(), role: "Business Admin");
+        Assert.Equal(HttpStatusCode.OK, management.StatusCode);
+        JsonElement managementData = await DataAsync(management);
+        Assert.Equal(2, managementData.GetProperty("totalCount").GetInt32());
+        using HttpResponseMessage byId = await app.SendAsync(HttpMethod.Get,
+            $"/api/orders/management?orderId={second}", Guid.NewGuid(), role: "Technical Admin");
+        Assert.Equal(1, (await DataAsync(byId)).GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
     public async Task Invalid_inputs_fail_in_validation_before_any_checkout_side_effect()
     {
         await using OrderingHttpTestApp app = await OrderingHttpTestApp.CreateAsync();
@@ -206,69 +269,6 @@ public sealed class OrderingHttpTests
         Assert.Equal(0, app.Mocks.VoucherUseCalls);
     }
 
-    [Theory]
-    [InlineData(null, 401)]
-    [InlineData("Customer", 403)]
-    [InlineData("Staff", 200)]
-    [InlineData("Business Admin", 200)]
-    [InlineData("Technical Admin", 200)]
-    public async Task Management_routes_enforce_authenticated_role_access(string? role, int expectedStatus)
-    {
-        await using OrderingHttpTestApp app = await OrderingHttpTestApp.CreateAsync();
-        Guid? actor = role == null ? null : Guid.NewGuid();
-
-        using HttpResponseMessage response = await app.SendAsync(
-            HttpMethod.Get, "/api/orders/management", actor, role: role);
-
-        Assert.Equal(expectedStatus, (int)response.StatusCode);
-        if (role == null)
-        {
-            using HttpResponseMessage customer = await app.SendAsync(HttpMethod.Get, "/api/orders/my");
-            using HttpResponseMessage create = await app.SendAsync(HttpMethod.Post, "/api/orders", body: CreateBody());
-            Assert.Equal(HttpStatusCode.Unauthorized, customer.StatusCode);
-            Assert.Equal(HttpStatusCode.Unauthorized, create.StatusCode);
-            Assert.Equal(0, app.Mocks.ReserveCalls);
-        }
-    }
-
-    [Fact]
-    public async Task Http_lists_filter_before_count_and_paginate_with_a_stable_order()
-    {
-        await using OrderingHttpTestApp app = await OrderingHttpTestApp.CreateAsync();
-        Guid actor = Guid.NewGuid();
-        DateTimeOffset createdAt = new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero);
-        Guid first = Guid.Parse("51000000-0000-0000-0000-000000000001");
-        Guid second = Guid.Parse("51000000-0000-0000-0000-000000000002");
-        await SeedOrderAsync(app, actor, OrderStatus.PENDING, createdAt, first);
-        await SeedOrderAsync(app, actor, OrderStatus.PENDING, createdAt, second);
-        await SeedOrderAsync(app, actor, OrderStatus.DELIVERED, createdAt.AddDays(1));
-        await SeedOrderAsync(app, Guid.NewGuid(), OrderStatus.PENDING, createdAt.AddDays(2));
-
-        using HttpResponseMessage pageOne = await app.SendAsync(HttpMethod.Get,
-            "/api/orders/my?status=PENDING&pageNumber=1&pageSize=1", actor);
-        using HttpResponseMessage pageTwo = await app.SendAsync(HttpMethod.Get,
-            "/api/orders/my?status=PENDING&pageNumber=2&pageSize=1", actor);
-        Assert.Equal(HttpStatusCode.OK, pageOne.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, pageTwo.StatusCode);
-        JsonElement one = await DataAsync(pageOne);
-        JsonElement two = await DataAsync(pageTwo);
-        Assert.Equal(2, one.GetProperty("totalCount").GetInt32());
-        Assert.Equal(2, two.GetProperty("totalCount").GetInt32());
-        Assert.Equal(second, Assert.Single(one.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
-        Assert.Equal(first, Assert.Single(two.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
-        Assert.DoesNotContain("serial", await pageOne.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
-
-        string timestamp = Uri.EscapeDataString(createdAt.ToString("O"));
-        string managementPath = $"/api/orders/management?customerId={actor}&status=PENDING&from={timestamp}&to={timestamp}";
-        using HttpResponseMessage management = await app.SendAsync(HttpMethod.Get, managementPath, Guid.NewGuid(), role: "Business Admin");
-        Assert.Equal(HttpStatusCode.OK, management.StatusCode);
-        JsonElement managementData = await DataAsync(management);
-        Assert.Equal(2, managementData.GetProperty("totalCount").GetInt32());
-        using HttpResponseMessage byId = await app.SendAsync(HttpMethod.Get,
-            $"/api/orders/management?orderId={second}", Guid.NewGuid(), role: "Technical Admin");
-        Assert.Equal(1, (await DataAsync(byId)).GetProperty("totalCount").GetInt32());
-    }
-
     private static object CreateBody(int quantity = 1, string? voucherCode = null)
     {
         return new
@@ -300,7 +300,7 @@ public sealed class OrderingHttpTests
                     units.Add(new OrderItemUnitDbModel
                     {
                         OrderId = id, ProductId = productId, SerialNumber = serial,
-                        Status = OrderItemStatus.SOLD
+                        Status = OrderItemStatus.SOLD, IsActive = status != OrderStatus.CANCELLED
                     });
                 }
             }
