@@ -19,6 +19,7 @@
     <Project Path="Tests/MailModule.Tests/MailModule.Tests.csproj" />
     <Project Path="Tests/ModuleContracts.Tests/ModuleContracts.Tests.csproj" />
     <Project Path="Tests/PaymentRefundModule.Tests/PaymentRefundModule.Tests.csproj" />
+    <Project Path="Tests/OrderingModule.Tests/OrderingModule.Tests.csproj" />
   </Folder>
   <Project Path="Modules/AfterSaleModule/AfterSaleModule.csproj" />
   <Project Path="Modules/PaymentRefundModule/PaymentRefundModule.csproj" />
