@@ -7,10 +7,15 @@ namespace ReviewNotificationModule.Infrastructure.Persistence.Configurations;
 
 internal sealed class ReviewConfiguration : IEntityTypeConfiguration<ReviewDbModel>
 {
+    internal const string UserProductIndex = "IX_Review_UserId_ProductId";
+
     public void Configure(EntityTypeBuilder<ReviewDbModel> builder)
     {
         builder.ToTable("Review");
         builder.HasKey(e => e.Id);
+        builder.HasIndex(review => new { review.UserId, review.ProductId })
+            .HasDatabaseName(UserProductIndex)
+            .IsUnique();
         builder.Property(e => e.Id).HasColumnName("Id").HasColumnType("uuid").IsRequired();
         builder.Property(e => e.UserId).HasColumnName("UserId").HasColumnType("uuid").IsRequired();
         builder.Property(e => e.ProductId).HasColumnName("ProductId").HasColumnType("uuid").IsRequired();
