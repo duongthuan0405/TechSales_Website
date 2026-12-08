@@ -23,6 +23,8 @@ namespace TechSalesBE.WebAPI
             
             var builder = WebApplication.CreateBuilder(args);
 
+            builder.Configuration.Add
+
             if (builder.Environment.IsDevelopment())
             {
                 DotNetEnv.Env.NoClobber().Load();
