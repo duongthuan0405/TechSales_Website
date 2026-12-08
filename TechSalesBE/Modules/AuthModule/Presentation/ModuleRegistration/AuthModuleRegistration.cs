@@ -96,6 +96,7 @@ public static class ModuleRegistration
                 await context.HttpContext.Response.WriteAsJsonAsync(response, cancellationToken);
             };
         });
+        services.AddScoped<AuthModule.Contracts.IUserProfiles, AuthModule.Infrastructure.Services.UserProfiles>();
         return services;
     }
 }

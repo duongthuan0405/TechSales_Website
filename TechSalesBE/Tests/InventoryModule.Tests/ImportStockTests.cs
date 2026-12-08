@@ -97,9 +97,9 @@ public sealed class ImportStockTests
     }
 
     [Theory]
-    [InlineData("inventory.xlsx", 0, "Upload a non-empty Excel workbook.")]
-    [InlineData("inventory.xls", 100, "The import file must have the .xlsx extension.")]
-    [InlineData("inventory.xlsx", StockImportLimits.MaxFileBytes + 1, "The import file must not exceed 5 MiB.")]
+    [InlineData("inventory.xlsx", 0, "Vui lòng tải lên một tệp Excel không rỗng.")]
+    [InlineData("inventory.xls", 100, "Tệp nhập kho phải có phần mở rộng .xlsx.")]
+    [InlineData("inventory.xlsx", StockImportLimits.MaxFileBytes + 1, "Tệp nhập kho không được vượt quá 5 MiB.")]
     public void RejectsInvalidFileMetadata(string fileName, long length, string expectedMessage)
     {
         ImportStock_UCInput_Validator validator = new ImportStock_UCInput_Validator();

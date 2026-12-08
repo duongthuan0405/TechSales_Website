@@ -100,6 +100,10 @@ namespace ReviewNotificationModule.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("UserId", "ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Review_UserId_ProductId");
+
                     b.ToTable("Review", "review_notification");
                 });
 

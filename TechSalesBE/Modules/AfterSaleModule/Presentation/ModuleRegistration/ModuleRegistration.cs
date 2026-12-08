@@ -12,6 +12,7 @@ public static class ModuleRegistration
     {
         services.AddAfterSalePersistence(configuration);
         services.AddControllers().AddApplicationPart(typeof(ModuleRegistration).Assembly);
+        services.AddScoped<AfterSaleModule.Contracts.IRepairPaymentQuery, AfterSaleModule.Infrastructure.RepairPaymentQuery>();
         return services;
     }
 }

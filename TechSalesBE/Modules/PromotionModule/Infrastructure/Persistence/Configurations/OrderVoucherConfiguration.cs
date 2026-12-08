@@ -9,6 +9,7 @@ internal sealed class OrderVoucherConfiguration : IEntityTypeConfiguration<Order
     public void Configure(EntityTypeBuilder<OrderVoucherDbModel> builder)
     {
         builder.ToTable("OrderVoucher");
+        builder.HasIndex(row => row.OrderId).IsUnique();
         builder.HasKey(e => new { e.OrderId, e.VoucherId });
         builder.Property(e => e.OrderId).HasColumnName("OrderId").HasColumnType("uuid").IsRequired().ValueGeneratedNever();
         builder.Property(e => e.VoucherId).HasColumnName("VoucherId").HasColumnType("uuid").IsRequired().ValueGeneratedNever();

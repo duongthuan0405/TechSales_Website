@@ -57,9 +57,10 @@ Luồng đã chốt: PENDING → APPROVED → SHIPPING → DELIVERED, không b�
 
 - Đơn tồn tại, đang PENDING; role xử lý hợp lệ. Chuyển sang APPROVED.
 - Số lượng kho đã giữ khi tạo; duyệt không giữ thêm lần nữa. Kiểm tra còn đủ phần giữ cho đơn và gán serial cụ thể khi duyệt.
+- Nhân viên bắt buộc gửi danh sách ProductId/SerialNumber qua body API duyệt; BE không tự chọn serial. FE chỉ hỗ trợ chọn từ kho để điền vào cùng payload nhập tay.
 - Online phải thanh toán thành công mới được duyệt. Tiền mặt/COD chưa trả vẫn được duyệt nếu đơn/kho hợp lệ.
 - Không tự coi thiếu phương thức hoặc trạng thái online chưa thành công là đã trả tiền.
-- Duyệt lại khi đang APPROVED trả thành công, không gán/giữ kho thêm. Đơn đã chuyển trạng thái khác không được dùng quy tắc gọi lặp để quay ngược hoặc bỏ bước.
+- Duyệt lại khi đang APPROVED chỉ trả thành công nếu bộ serial gửi lên khớp bộ đã gán, không gán/giữ kho thêm; không cho đổi serial. Đơn đã chuyển trạng thái khác không được dùng quy tắc gọi lặp để quay ngược hoặc bỏ bước.
 
 **Tích hợp tuần này:** port Payment đọc phương thức/trạng thái qua adapter dữ liệu ảo: online thành công, online chờ/thất bại, tiền mặt/COD chưa trả. Contract Payment do người phụ trách Payment tạo; người 3 tự nối tuần sau. Port Inventory cũng mock.
 
@@ -69,6 +70,9 @@ Luồng đã chốt: PENDING → APPROVED → SHIPPING → DELIVERED, không b�
 
 - Là bước của duyệt đơn; không bắt buộc API gán riêng. Chưa hỗ trợ đổi serial sau khi gán.
 - Serial tồn tại, đúng ProductId, trạng thái phù hợp với phần kho giữ cho đơn; đủ số lượng từng mặt hàng.
+- Kiểm tra đúng serial nhân viên gửi (sau trim khoảng trắng), không tự lấy serial đầu tiên còn trong kho. Thiếu, trùng, sai sản phẩm hoặc không còn IN_STOCK thì từ chối toàn bộ lần gán.
+- API hỗ trợ chọn trên FE: GET /api/inventory/units với productId, status=IN_STOCK, keyword và phân trang. Đây là truy vấn, không gán/giữ serial; FE đưa lựa chọn vào body POST /api/orders/management/{orderId}/approve.
+- API tự điền theo đơn không phân trang: GET /api/orders/management/{orderId}/serial-suggestions. BE lấy số lượng từ OrderItem của đơn PENDING, trả đúng số lượng IN_STOCK từng sản phẩm trong data.units; thiếu ở bất kỳ sản phẩm nào thì trả lỗi. Chỉ đọc/gợi ý, không tự duyệt, giữ/gán serial hoặc cập nhật trạng thái. FE gửi lại units qua API approve để kiểm tra và gán thật.
 - Không trùng trong request hoặc gán đồng thời cho đơn khác đang có hiệu lực.
 - Lưu OrderItemUnit trong Ordering; thao tác kho qua port, không sửa trực tiếp Inventory.
 - Hủy đơn vẫn giải phóng serial đã giữ, đây không phải feature đổi serial.

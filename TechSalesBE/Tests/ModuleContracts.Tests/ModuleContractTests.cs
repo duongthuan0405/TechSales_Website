@@ -3,6 +3,7 @@ using CatalogModule.Application.Ports;
 using CartModule.Application.Ports;
 using InventoryModule.Application.Ports;
 using InventoryModule.Contracts;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using TechSalesBE.WebAPI.Integration;
 using Xunit;
@@ -22,7 +23,8 @@ public sealed class ModuleContractTests
             new List<CatalogProductImage> { new CatalogProductImage(Guid.NewGuid(), "/product-images/photo.png", true) }));
         services.AddSingleton<IProductCatalog>(catalog);
         services.AddScoped<IInventoryQuery, StockFake>();
-        IntegrationRegistration.RegisterModule(services);
+        var environment = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" }).Environment;
+        IntegrationRegistration.RegisterModule(services, environment);
         await using ServiceProvider provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         await using AsyncServiceScope scope = provider.CreateAsyncScope();
         List<Guid> ids = new List<Guid> { id, Guid.NewGuid() };

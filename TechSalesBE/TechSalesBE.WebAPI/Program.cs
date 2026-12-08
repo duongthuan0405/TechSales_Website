@@ -59,7 +59,7 @@ namespace TechSalesBE.WebAPI
             PaymentRefundRegistration.RegisterModule(builder.Services, builder.Configuration);
             ReviewNotificationRegistration.RegisterModule(builder.Services, builder.Configuration);
             MailRegistration.RegisterModule(builder.Services, builder.Configuration);
-            IntegrationRegistration.RegisterModule(builder.Services);
+            IntegrationRegistration.RegisterModule(builder.Services, builder.Environment);
 
             var app = builder.Build();
             app.UseMiddleware<GlobalExceptionMiddleware>();

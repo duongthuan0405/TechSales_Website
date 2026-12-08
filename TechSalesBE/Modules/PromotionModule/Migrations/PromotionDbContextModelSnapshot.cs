@@ -33,7 +33,22 @@ namespace PromotionModule.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("VoucherId");
 
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("DiscountAmount")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("ProductAmount")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("Restored")
+                        .HasColumnType("boolean");
+
                     b.HasKey("OrderId", "VoucherId");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique();
 
                     b.ToTable("OrderVoucher", "promotion");
                 });
