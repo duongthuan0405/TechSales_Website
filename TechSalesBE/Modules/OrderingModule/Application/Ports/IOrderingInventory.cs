@@ -7,8 +7,9 @@ public interface IOrderingInventory
         List<OrderingInventoryItem> items,
         CancellationToken cancellationToken);
 
-    Task<List<OrderingProductSerial>> GetReservedUnitsAsync(
+    Task AssignUnitsAsync(
         Guid orderId,
+        List<OrderingProductSerial> units,
         CancellationToken cancellationToken);
 
     Task ReleaseAsync(
@@ -16,6 +17,7 @@ public interface IOrderingInventory
         CancellationToken cancellationToken);
 
     Task MarkUnitsSoldAsync(
+        Guid orderId,
         List<OrderingProductSerial> units,
         CancellationToken cancellationToken);
 }

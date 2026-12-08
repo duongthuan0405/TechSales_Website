@@ -5,6 +5,11 @@ namespace OrderingModule.Domain.Rules;
 
 internal static class OrderReadRules
 {
+    public static bool CanTakePayment(OrderStatus status)
+    {
+        return status != OrderStatus.CANCELLED;
+    }
+
     public static bool IsValidId(Guid id)
     {
         return id != Guid.Empty;

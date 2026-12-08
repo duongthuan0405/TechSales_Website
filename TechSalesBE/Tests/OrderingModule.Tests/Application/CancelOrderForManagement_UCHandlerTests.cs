@@ -336,8 +336,7 @@ public sealed class CancelOrderForManagement_UCHandlerTests
         public Task ReserveAsync(Guid orderId, List<OrderingInventoryItem> items, CancellationToken cancellationToken) =>
             Task.CompletedTask;
 
-        public Task<List<OrderingProductSerial>> GetReservedUnitsAsync(Guid orderId, CancellationToken cancellationToken) =>
-            Task.FromResult(new List<OrderingProductSerial>());
+        public Task AssignUnitsAsync(Guid orderId, List<OrderingProductSerial> units, CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task ReleaseAsync(Guid orderId, CancellationToken cancellationToken)
         {
@@ -351,7 +350,7 @@ public sealed class CancelOrderForManagement_UCHandlerTests
             return Task.CompletedTask;
         }
 
-        public Task MarkUnitsSoldAsync(List<OrderingProductSerial> units, CancellationToken cancellationToken) =>
+        public Task MarkUnitsSoldAsync(Guid orderId, List<OrderingProductSerial> units, CancellationToken cancellationToken) =>
             Task.CompletedTask;
     }
 

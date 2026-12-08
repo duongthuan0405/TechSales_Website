@@ -8,6 +8,7 @@ using OrderingModule.Application.UseCases.Orders.GetOrderByIdForManagement;
 using OrderingModule.Application.UseCases.Orders.GetOrdersForManagement;
 using OrderingModule.Presentation.Authorization;
 using OrderingModule.Presentation.DTOs;
+using OrderingModule.Application.UseCases.Orders.GetOrderSerialSuggestions;
 
 namespace OrderingModule.Presentation.Controllers;
 
@@ -38,6 +39,19 @@ public sealed class OrderManagementQueryController : ControllerBase
         ApiSuccessResponse<GetOrdersForManagement_UCOutput> response = new ApiSuccessResponse<GetOrdersForManagement_UCOutput>(
             output, ResponseMessage.OrdersRetrieved);
         return Ok(response);
+    }
+
+    [HttpGet("{orderId:guid}/serial-suggestions")]
+    [ProducesResponseType(typeof(ApiSuccessResponse<GetOrderSerialSuggestions_UCOutput>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> GetOrderSerialSuggestions(Guid orderId, CancellationToken cancellationToken)
+    {
+        var output = await _sender.Send(new GetOrderSerialSuggestions_UCInput(orderId), cancellationToken);
+        return Ok(new ApiSuccessResponse<GetOrderSerialSuggestions_UCOutput>(output, ResponseMessage.SerialSuggestionsRetrieved));
     }
 
     [HttpGet("{orderId:guid}")]

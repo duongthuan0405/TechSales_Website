@@ -6,13 +6,13 @@ using Xunit;
 
 namespace ModuleContracts.Tests;
 
-public sealed class OrderingInventoryAdapterTests
+public sealed class MockOrderingInventoryAdapterTests
 {
     [Fact]
     public async Task ReserveAsync_creates_serial_mapping_by_order_and_product()
     {
         OrderingCheckoutMockData data = new OrderingCheckoutMockData();
-        OrderingInventoryAdapter adapter = CreateAdapter(data);
+        MockOrderingInventoryAdapter adapter = CreateAdapter(data);
         Guid orderId = Guid.NewGuid();
         List<string> expectedSerials = data.AvailableSerialsByProduct[OrderingCheckoutMockData.ProductId]
             .Take(2)
@@ -34,7 +34,7 @@ public sealed class OrderingInventoryAdapterTests
     public async Task GetReservedUnitsAsync_returns_only_units_for_requested_order()
     {
         OrderingCheckoutMockData data = new OrderingCheckoutMockData();
-        OrderingInventoryAdapter adapter = CreateAdapter(data);
+        MockOrderingInventoryAdapter adapter = CreateAdapter(data);
         Guid firstOrderId = Guid.NewGuid();
         Guid secondOrderId = Guid.NewGuid();
         await adapter.ReserveAsync(firstOrderId,
@@ -64,7 +64,7 @@ public sealed class OrderingInventoryAdapterTests
     public async Task Two_orders_for_same_product_receive_different_serials()
     {
         OrderingCheckoutMockData data = new OrderingCheckoutMockData();
-        OrderingInventoryAdapter adapter = CreateAdapter(data);
+        MockOrderingInventoryAdapter adapter = CreateAdapter(data);
         Guid firstOrderId = Guid.NewGuid();
         Guid secondOrderId = Guid.NewGuid();
 
@@ -95,7 +95,7 @@ public sealed class OrderingInventoryAdapterTests
         };
         List<string> firstProductSerials =
             data.AvailableSerialsByProduct[OrderingCheckoutMockData.ProductId].ToList();
-        OrderingInventoryAdapter adapter = CreateAdapter(data);
+        MockOrderingInventoryAdapter adapter = CreateAdapter(data);
 
         await Assert.ThrowsAsync<BusinessException>(() => adapter.ReserveAsync(Guid.NewGuid(),
             new List<OrderingInventoryItem>
@@ -127,7 +127,7 @@ public sealed class OrderingInventoryAdapterTests
         };
         int stockBefore = data.AvailableStock[OrderingCheckoutMockData.ProductId];
         List<string> serialsBefore = data.AvailableSerialsByProduct[OrderingCheckoutMockData.ProductId].ToList();
-        OrderingInventoryAdapter adapter = CreateAdapter(data);
+        MockOrderingInventoryAdapter adapter = CreateAdapter(data);
 
         await Assert.ThrowsAsync<BusinessException>(() => adapter.ReserveAsync(Guid.NewGuid(),
             new List<OrderingInventoryItem>
@@ -152,7 +152,7 @@ public sealed class OrderingInventoryAdapterTests
         };
         int stockBefore = data.AvailableStock[OrderingCheckoutMockData.ProductId];
         List<string> serialsBefore = data.AvailableSerialsByProduct[OrderingCheckoutMockData.ProductId].ToList();
-        OrderingInventoryAdapter adapter = CreateAdapter(data);
+        MockOrderingInventoryAdapter adapter = CreateAdapter(data);
 
         await Assert.ThrowsAsync<BusinessException>(() => adapter.ReserveAsync(Guid.NewGuid(),
             new List<OrderingInventoryItem>
@@ -170,7 +170,7 @@ public sealed class OrderingInventoryAdapterTests
     public async Task GetReservedUnitsAsync_rejects_whitespace_in_corrupted_reservation_mapping()
     {
         OrderingCheckoutMockData data = new OrderingCheckoutMockData();
-        OrderingInventoryAdapter adapter = CreateAdapter(data);
+        MockOrderingInventoryAdapter adapter = CreateAdapter(data);
         Guid orderId = Guid.NewGuid();
         await adapter.ReserveAsync(orderId,
             new List<OrderingInventoryItem>
@@ -190,7 +190,7 @@ public sealed class OrderingInventoryAdapterTests
     public async Task ReserveAsync_is_idempotent_for_same_request_and_rejects_mismatched_request()
     {
         OrderingCheckoutMockData data = new OrderingCheckoutMockData();
-        OrderingInventoryAdapter adapter = CreateAdapter(data);
+        MockOrderingInventoryAdapter adapter = CreateAdapter(data);
         Guid orderId = Guid.NewGuid();
         List<OrderingInventoryItem> items = new List<OrderingInventoryItem>
         {
@@ -215,7 +215,7 @@ public sealed class OrderingInventoryAdapterTests
     public async Task ReleaseAsync_returns_reserved_serials_and_stock_once()
     {
         OrderingCheckoutMockData data = new OrderingCheckoutMockData();
-        OrderingInventoryAdapter adapter = CreateAdapter(data);
+        MockOrderingInventoryAdapter adapter = CreateAdapter(data);
         Guid orderId = Guid.NewGuid();
         List<string> initialSerials = data.AvailableSerialsByProduct[OrderingCheckoutMockData.ProductId].ToList();
         await adapter.ReserveAsync(orderId,
@@ -241,7 +241,7 @@ public sealed class OrderingInventoryAdapterTests
     public async Task Concurrent_reservations_cannot_receive_the_same_serial()
     {
         OrderingCheckoutMockData data = new OrderingCheckoutMockData();
-        OrderingInventoryAdapter adapter = CreateAdapter(data);
+        MockOrderingInventoryAdapter adapter = CreateAdapter(data);
         Guid firstOrderId = Guid.NewGuid();
         Guid secondOrderId = Guid.NewGuid();
 
@@ -266,36 +266,36 @@ public sealed class OrderingInventoryAdapterTests
     [Fact]
     public async Task MarkUnitsSoldAsync_throws_when_cancellation_is_requested()
     {
-        OrderingInventoryAdapter adapter = CreateAdapter(new OrderingCheckoutMockData());
+        MockOrderingInventoryAdapter adapter = CreateAdapter(new OrderingCheckoutMockData());
         using CancellationTokenSource cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
         await Assert.ThrowsAsync<OperationCanceledException>(() =>
-            adapter.MarkUnitsSoldAsync(new List<OrderingProductSerial>(), cancellation.Token));
+            adapter.MarkUnitsSoldAsync(Guid.NewGuid(), new List<OrderingProductSerial>(), cancellation.Token));
     }
 
     [Fact]
     public async Task MarkUnitsSoldAsync_completes_for_empty_list()
     {
-        OrderingInventoryAdapter adapter = CreateAdapter(new OrderingCheckoutMockData());
+        MockOrderingInventoryAdapter adapter = CreateAdapter(new OrderingCheckoutMockData());
 
-        await adapter.MarkUnitsSoldAsync(new List<OrderingProductSerial>(), CancellationToken.None);
+        await adapter.MarkUnitsSoldAsync(Guid.NewGuid(), new List<OrderingProductSerial>(), CancellationToken.None);
     }
 
     [Fact]
     public async Task MarkUnitsSoldAsync_completes_for_units_without_claiming_inventory_was_updated()
     {
-        OrderingInventoryAdapter adapter = CreateAdapter(new OrderingCheckoutMockData());
+        MockOrderingInventoryAdapter adapter = CreateAdapter(new OrderingCheckoutMockData());
         List<OrderingProductSerial> units = new List<OrderingProductSerial>
         {
             new OrderingProductSerial(Guid.NewGuid(), "SN-ORDER-1")
         };
 
-        await adapter.MarkUnitsSoldAsync(units, CancellationToken.None);
+        await adapter.MarkUnitsSoldAsync(Guid.NewGuid(), units, CancellationToken.None);
     }
 
-    private static OrderingInventoryAdapter CreateAdapter(OrderingCheckoutMockData data)
+    private static MockOrderingInventoryAdapter CreateAdapter(OrderingCheckoutMockData data)
     {
-        return new OrderingInventoryAdapter(data, NullLogger<OrderingInventoryAdapter>.Instance);
+        return new MockOrderingInventoryAdapter(data, NullLogger<MockOrderingInventoryAdapter>.Instance);
     }
 }

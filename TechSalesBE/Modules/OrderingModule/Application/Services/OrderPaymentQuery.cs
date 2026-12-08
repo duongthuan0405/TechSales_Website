@@ -1,3 +1,4 @@
+using OrderingModule.Application.UseCases.Orders.GetOrderPaymentAmount;
 using MediatR;
 using OrderingModule.Application.UseCases.Orders.CheckOrderPayment;
 using OrderingModule.Contracts;
@@ -14,6 +15,11 @@ internal sealed class OrderPaymentQuery : IOrderPaymentQuery
         _sender = sender;
     }
 
+    public async Task<long?> GetAmountAsync(Guid orderId, CancellationToken cancellationToken = default)
+    {
+        var output = await _sender.Send(new GetOrderPaymentAmount_UCInput(orderId), cancellationToken);
+        return output.Amount;
+    }
     public async Task<OrderPaymentQueryResult> CheckAsync(
         Guid orderId, Guid customerId, CancellationToken cancellationToken = default)
     {

@@ -54,6 +54,8 @@ internal sealed class ApproveOrder_UCHandler : IRequestHandler<ApproveOrder_UCIn
 
             if (order.Status == OrderStatus.APPROVED)
             {
+                List<OrderItemUnit> repeatedUnits = CreateOrderItemUnits(order, request.Units);
+                OrderItemUnitRules.EnsureSameAssignment(order.Items, repeatedUnits);
                 return CreateOutput(order);
             }
 
@@ -69,10 +71,10 @@ internal sealed class ApproveOrder_UCHandler : IRequestHandler<ApproveOrder_UCIn
                     BusinessExceptionMessage.OrderPaymentNotEligibleForApproval);
             }
 
-            List<OrderingProductSerial> reservedUnits = await _inventory.GetReservedUnitsAsync(
-                order.Id,
-                cancellationToken);
-            List<OrderItemUnit> orderItemUnits = CreateOrderItemUnits(order, reservedUnits);
+            List<OrderItemUnit> orderItemUnits = CreateOrderItemUnits(order, request.Units);
+            List<OrderingProductSerial> selectedUnits = orderItemUnits
+                .Select(unit => new OrderingProductSerial(unit.ProductId, unit.SerialNumber)).ToList();
+            await _inventory.AssignUnitsAsync(order.Id, selectedUnits, cancellationToken);
 
             await _orders.AddOrderItemUnitsAsync(orderItemUnits, cancellationToken);
             order.TransitionTo(OrderStatus.APPROVED, _timeProvider.GetUtcNow());
@@ -153,7 +155,7 @@ internal sealed class ApproveOrder_UCHandler : IRequestHandler<ApproveOrder_UCIn
             OrderItemUnit orderItemUnit = OrderItemUnit.Create(
                 order.Id,
                 reservedUnit.ProductId,
-                reservedUnit.SerialNumber,
+                reservedUnit.SerialNumber?.Trim(),
                 null);
 
             bool hasMatchingOrderItem = orderItemsByProductId.TryGetValue(

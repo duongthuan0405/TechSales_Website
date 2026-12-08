@@ -1,13 +1,15 @@
 using PaymentRefundModule.Application.Ports;
-
+using OrderingModule.Contracts;
 namespace TechSalesBE.WebAPI.Integration;
-
 internal sealed class OrderOwnershipAdapter : IOrderOwnershipPort
 {
-    public Task<bool> IsOwnedByCustomerAsync(Guid orderId, Guid customerId, CancellationToken cancellationToken = default)
+    private readonly IOrderPaymentQuery _orders;
+    public OrderOwnershipAdapter(IOrderPaymentQuery orders)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        // TODO: Replace this temporary result with the OrderingModule ownership contract.
-        return Task.FromResult(true);
+        _orders = orders;
+    }
+    public async Task<bool> IsOwnedByCustomerAsync(Guid orderId, Guid customerId, CancellationToken cancellationToken = default)
+    {
+        return (await _orders.CheckAsync(orderId, customerId, cancellationToken)).Status == OrderPaymentQueryStatus.Found;
     }
 }

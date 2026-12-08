@@ -98,6 +98,8 @@ public sealed class CreateReviewTestApp : IAsyncLifetime
             AuthRegistration.RegisterModule(builder.Services, builder.Configuration);
             ReviewRegistration.RegisterModule(builder.Services, builder.Configuration);
             IntegrationRegistration.RegisterModule(builder.Services);
+        builder.Services.AddScoped<ReviewNotificationModule.Application.Ports.IReviewOrders, MockReviewOrdersAdapter>();
+        builder.Services.AddScoped<ReviewNotificationModule.Application.Ports.IReviewUsers, MockReviewUsersAdapter>();
 
             _app = builder.Build();
             await using (AsyncServiceScope scope = CreateScope())

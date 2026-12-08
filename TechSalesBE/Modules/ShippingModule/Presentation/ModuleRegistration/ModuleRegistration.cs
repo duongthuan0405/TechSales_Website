@@ -34,6 +34,7 @@ public static class ModuleRegistration
         services.TryAddEnumerable(ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>)));
         services.TryAddEnumerable(ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), typeof(BusinessRuleExceptionBehavior<,>)));
         services.AddValidatorsFromAssembly(typeof(ModuleRegistration).Assembly, includeInternalTypes: true);
+        services.AddScoped<ShippingModule.Contracts.IShippingCheckout, ShippingModule.Infrastructure.Services.ShippingCheckout>();
         return services;
     }
 }

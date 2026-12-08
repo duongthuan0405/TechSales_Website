@@ -1,39 +1,16 @@
 using ReviewNotificationModule.Application.Ports;
-
+using AuthModule.Contracts;
 namespace TechSalesBE.WebAPI.Integration;
-
 internal sealed class ReviewUsersAdapter : IReviewUsers
 {
-    private readonly IConfiguration _configuration;
-    private readonly IWebHostEnvironment _environment;
-
-    public ReviewUsersAdapter(IConfiguration configuration, IWebHostEnvironment environment)
+    private readonly IUserProfiles _users;
+    public ReviewUsersAdapter(IUserProfiles users)
     {
-        _configuration = configuration;
-        _environment = environment;
+        _users = users;
     }
-
-    public Task<List<ReviewUserProfile>> GetProfilesAsync(List<Guid> userIds, CancellationToken cancellationToken)
+    public async Task<List<ReviewUserProfile>> GetProfilesAsync(List<Guid> userIds, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        List<ReviewUserProfile> profiles = new List<ReviewUserProfile>();
-        if (!_environment.IsDevelopment())
-        {
-            return Task.FromResult(profiles);
-        }
-
-        // TODO: Replace development fixtures with the batch profile contract from Auth.
-        IConfigurationSection fixtures = _configuration.GetSection("ReviewUsersMock:Profiles");
-        foreach (Guid userId in userIds)
-        {
-            IConfigurationSection profile = fixtures.GetSection(userId.ToString("D"));
-            string? fullName = profile["FullName"];
-            if (!string.IsNullOrWhiteSpace(fullName))
-            {
-                profiles.Add(new ReviewUserProfile(userId, fullName, profile["AvatarUrl"]));
-            }
-        }
-
-        return Task.FromResult(profiles);
+        var rows = await _users.GetAsync(userIds, cancellationToken);
+        return rows.Select(row => new ReviewUserProfile(row.UserId, row.FullName, row.AvatarUrl)).ToList();
     }
 }

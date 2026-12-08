@@ -24,6 +24,7 @@ public static class ModuleRegistration
         services.AddMediatR(options => options.RegisterServicesFromAssembly(typeof(ModuleRegistration).Assembly));
         services.AddValidatorsFromAssembly(typeof(ModuleRegistration).Assembly, includeInternalTypes: true);
         services.TryAddEnumerable(ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>)));
+        services.AddScoped<CartModule.Contracts.IPurchasedCartItems, CartModule.Application.Services.PurchasedCartItems>();
         return services;
     }
 }

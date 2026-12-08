@@ -34,6 +34,7 @@ public sealed class OrderingCheckoutTests
             new HostApplicationBuilderSettings { EnvironmentName = "Testing" }).Environment;
 
         IntegrationRegistration.RegisterModule(services, testEnvironment);
+        OrderingFixtureRegistration.Register(services);
         await using ServiceProvider provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         await using AsyncServiceScope scope = provider.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
@@ -299,7 +300,7 @@ public sealed class OrderingCheckoutTests
     {
         CheckoutFixture fixture = new CheckoutFixture();
         CreateOrder_UCOutput result = await fixture.Create.Handle(Input("SAVE10"), default);
-        OrderingPromotionsAdapter promotions = new OrderingPromotionsAdapter(fixture.Data);
+        MockOrderingPromotionsAdapter promotions = new MockOrderingPromotionsAdapter(fixture.Data);
         Assert.Equal(19, fixture.Data.Vouchers["SAVE10"].RemainingUses);
 
         await promotions.RestoreUsageAsync(result.OrderId, default);
@@ -350,11 +351,11 @@ public sealed class OrderingCheckoutTests
         public CheckoutFixture()
         {
             TestClock clock = new TestClock();
-            OrderingPromotionsAdapter promotions = new OrderingPromotionsAdapter(Data);
-            CheckoutPreparation preparation = new CheckoutPreparation(new OrderingProductsAdapter(Data),
-                new OrderingShippingAdapter(Data), promotions, clock);
-            Create = new CreateOrder_UCHandler(preparation, Repository, new OrderingInventoryAdapter(Data),
-                promotions, new OrderingCartAdapter(Data), new DirectTransaction(), clock,
+            MockOrderingPromotionsAdapter promotions = new MockOrderingPromotionsAdapter(Data);
+            CheckoutPreparation preparation = new CheckoutPreparation(new MockOrderingProductsAdapter(Data),
+                new MockOrderingShippingAdapter(Data), promotions, clock);
+            Create = new CreateOrder_UCHandler(preparation, Repository, new MockOrderingInventoryAdapter(Data),
+                promotions, new MockOrderingCartAdapter(Data), new DirectTransaction(), clock,
                 NullLogger<CreateOrder_UCHandler>.Instance);
             Preview = new PreviewCheckout_UCHandler(preparation);
         }
@@ -418,6 +419,11 @@ public sealed class OrderingCheckoutTests
         }
 
         public Task<OrderPage> GetPageAsync(OrderQueryFilter filter, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
+        }
+
+        public Task AddOrderItemUnitsAsync(List<OrderItemUnit> units, CancellationToken cancellationToken)
         {
             throw new NotSupportedException();
         }

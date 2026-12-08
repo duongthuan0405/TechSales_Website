@@ -1,24 +1,20 @@
 using OrderingModule.Application.Ports;
-
+using ShippingModule.Contracts;
 namespace TechSalesBE.WebAPI.Integration;
-
 internal sealed class OrderingShippingAdapter : IOrderingShipping
 {
-    private readonly OrderingCheckoutMockData _data;
-
-    public OrderingShippingAdapter(OrderingCheckoutMockData data)
+    private readonly IShippingCheckout _shipping;
+    public OrderingShippingAdapter(IShippingCheckout shipping)
     {
-        _data = data;
+        _shipping = shipping;
     }
-
-    public Task<OrderingShippingQuote?> GetQuoteAsync(Guid customerId, Guid addressId, CancellationToken cancellationToken)
+    public async Task<OrderingShippingQuote?> GetQuoteAsync(Guid customerId, Guid addressId, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        // TODO: Ghép contract Shipping; trả snapshot cùng OwnerId để Domain kiểm tra ownership.
-        lock (_data.SyncRoot)
+        var row = await _shipping.GetAsync(customerId, addressId, cancellationToken);
+        if (row == null)
         {
-            _data.Addresses.TryGetValue(addressId, out OrderingShippingQuote? quote);
-            return Task.FromResult(quote);
+            return null;
         }
+        return new OrderingShippingQuote(row.AddressId, row.CustomerId, row.Address, row.Fee);
     }
 }

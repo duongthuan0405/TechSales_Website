@@ -24,7 +24,7 @@ public sealed class ApproveOrder_UCHandlerTests
         context.Repository.Order = null;
 
         BusinessException exception = await Assert.ThrowsAsync<BusinessException>(
-            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId), CancellationToken.None));
+            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits), CancellationToken.None));
 
         Assert.Equal(BusinessExceptionCode.NOT_FOUND, exception.Code);
         Assert.Equal(BusinessExceptionMessage.OrderNotFound, exception.Message);
@@ -39,7 +39,7 @@ public sealed class ApproveOrder_UCHandlerTests
         TestContext context = CreateContext(OrderStatus.APPROVED);
 
         ApproveOrder_UCOutput output = await context.Handler.Handle(
-            new ApproveOrder_UCInput(context.OrderId),
+            new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits),
             CancellationToken.None);
 
         Assert.Equal(context.OrderId, output.OrderId);
@@ -60,7 +60,7 @@ public sealed class ApproveOrder_UCHandlerTests
         TestContext context = CreateContext((OrderStatus)status);
 
         DomainException exception = await Assert.ThrowsAsync<DomainException>(
-            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId), CancellationToken.None));
+            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits), CancellationToken.None));
 
         Assert.Equal(DomainExceptionCode.INVALID_ORDER_STATUS_TRANSITION, exception.Code);
         Assert.Equal(DomainExceptionMessage.InvalidOrderStatusTransition, exception.Message);
@@ -75,7 +75,7 @@ public sealed class ApproveOrder_UCHandlerTests
         TestContext context = CreateContext(payment: new OrderingPaymentSnapshot("SUCCESS", "ONLINE", "SAMPLE"));
 
         ApproveOrder_UCOutput output = await context.Handler.Handle(
-            new ApproveOrder_UCInput(context.OrderId),
+            new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits),
             CancellationToken.None);
 
         AssertSuccessfulApproval(context, output);
@@ -133,7 +133,7 @@ public sealed class ApproveOrder_UCHandlerTests
         TestContext context = CreateContext(payment: new OrderingPaymentSnapshot("PENDING", "CASH", "CASH_FIXTURE"));
 
         ApproveOrder_UCOutput output = await context.Handler.Handle(
-            new ApproveOrder_UCInput(context.OrderId),
+            new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits),
             CancellationToken.None);
 
         AssertSuccessfulApproval(context, output);
@@ -154,7 +154,7 @@ public sealed class ApproveOrder_UCHandlerTests
         context.Inventory.ReservedUnits.Clear();
 
         DomainException exception = await Assert.ThrowsAsync<DomainException>(
-            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId), CancellationToken.None));
+            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits), CancellationToken.None));
 
         Assert.Equal(DomainExceptionCode.ORDER_ITEM_UNIT_COUNT_MISMATCH, exception.Code);
         AssertNoUnitsWereStaged(context);
@@ -171,7 +171,7 @@ public sealed class ApproveOrder_UCHandlerTests
         };
 
         DomainException exception = await Assert.ThrowsAsync<DomainException>(
-            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId), CancellationToken.None));
+            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits), CancellationToken.None));
 
         Assert.Equal(DomainExceptionCode.ORDER_ITEM_UNIT_COUNT_MISMATCH, exception.Code);
         Assert.Equal(DomainExceptionMessage.OrderItemUnitCountMismatch, exception.Message);
@@ -188,7 +188,7 @@ public sealed class ApproveOrder_UCHandlerTests
         };
 
         DomainException exception = await Assert.ThrowsAsync<DomainException>(
-            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId), CancellationToken.None));
+            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits), CancellationToken.None));
 
         Assert.Equal(DomainExceptionCode.ORDER_ITEM_UNIT_PRODUCT_MISMATCH, exception.Code);
         AssertNoUnitsWereStaged(context);
@@ -206,7 +206,7 @@ public sealed class ApproveOrder_UCHandlerTests
         };
 
         DomainException exception = await Assert.ThrowsAsync<DomainException>(
-            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId), CancellationToken.None));
+            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits), CancellationToken.None));
 
         Assert.Equal(DomainExceptionCode.INVALID_ORDER_ITEM_UNIT, exception.Code);
         AssertNoUnitsWereStaged(context);
@@ -222,7 +222,7 @@ public sealed class ApproveOrder_UCHandlerTests
         };
 
         DomainException exception = await Assert.ThrowsAsync<DomainException>(
-            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId), CancellationToken.None));
+            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits), CancellationToken.None));
 
         Assert.Equal(DomainExceptionCode.INVALID_ORDER_ITEM_UNIT, exception.Code);
         AssertNoUnitsWereStaged(context);
@@ -239,7 +239,7 @@ public sealed class ApproveOrder_UCHandlerTests
         };
 
         DomainException exception = await Assert.ThrowsAsync<DomainException>(
-            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId), CancellationToken.None));
+            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits), CancellationToken.None));
 
         Assert.Equal(DomainExceptionCode.DUPLICATE_ORDER_ITEM_UNIT_SERIAL, exception.Code);
         AssertNoUnitsWereStaged(context);
@@ -251,7 +251,7 @@ public sealed class ApproveOrder_UCHandlerTests
         TestContext context = CreateContext(quantities: new[] { 2, 1 });
 
         ApproveOrder_UCOutput output = await context.Handler.Handle(
-            new ApproveOrder_UCInput(context.OrderId),
+            new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits),
             CancellationToken.None);
 
         AssertSuccessfulApproval(context, output);
@@ -270,7 +270,7 @@ public sealed class ApproveOrder_UCHandlerTests
     {
         TestContext context = CreateContext();
 
-        await context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId), CancellationToken.None);
+        await context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits), CancellationToken.None);
 
         Assert.Equal(0, context.Inventory.ReserveCallCount);
         Assert.Equal(0, context.Inventory.MarkUnitsSoldCallCount);
@@ -287,7 +287,7 @@ public sealed class ApproveOrder_UCHandlerTests
         context.Repository.ThrowOnUpdate = !failAddingUnits;
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId), CancellationToken.None));
+            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits), CancellationToken.None));
 
         Assert.Empty(context.Repository.PersistedUnits);
         Assert.Equal(OrderStatus.PENDING, context.Repository.PersistedOrderStatus);
@@ -301,10 +301,10 @@ public sealed class ApproveOrder_UCHandlerTests
         TestContext context = CreateContext();
 
         Task<ApproveOrder_UCOutput> firstRequest = context.Handler.Handle(
-            new ApproveOrder_UCInput(context.OrderId),
+            new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits),
             CancellationToken.None);
         Task<ApproveOrder_UCOutput> secondRequest = context.Handler.Handle(
-            new ApproveOrder_UCInput(context.OrderId),
+            new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits),
             CancellationToken.None);
         ApproveOrder_UCOutput[] outputs = await Task.WhenAll(firstRequest, secondRequest);
 
@@ -329,7 +329,12 @@ public sealed class ApproveOrder_UCHandlerTests
         {
             Guid productId = Guid.NewGuid();
             productIds.Add(productId);
-            items.Add(new OrderItem(orderId, productId, 10_000, itemQuantities[index]));
+            List<string>? serials = null;
+            if (status == OrderStatus.APPROVED)
+            {
+                serials = Enumerable.Range(1, itemQuantities[index]).Select(number => $"SERIAL-{index + 1}-{number}").ToList();
+            }
+            items.Add(new OrderItem(orderId, productId, 10_000, itemQuantities[index], serials));
         }
 
         long totalAmount = 0;
@@ -395,7 +400,7 @@ public sealed class ApproveOrder_UCHandlerTests
     private static async Task AssertPaymentRejected(TestContext context)
     {
         BusinessException exception = await Assert.ThrowsAsync<BusinessException>(
-            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId), CancellationToken.None));
+            () => context.Handler.Handle(new ApproveOrder_UCInput(context.OrderId, context.Inventory.ReservedUnits), CancellationToken.None));
 
         Assert.Equal(BusinessExceptionCode.CONFLICT, exception.Code);
         Assert.Equal(BusinessExceptionMessage.OrderPaymentNotEligibleForApproval, exception.Message);
@@ -518,6 +523,13 @@ public sealed class ApproveOrder_UCHandlerTests
 
         public void CommitPendingChanges()
         {
+            if (Order != null)
+            {
+                foreach (OrderItemUnit unit in PendingUnits)
+                {
+                    Order.Items.Single(item => item.ProductId == unit.ProductId).SerialNumbers.Add(unit.SerialNumber);
+                }
+            }
             PersistedUnits.AddRange(PendingUnits);
             AddedUnitCountOnLastCommit = PendingUnits.Count;
             PendingUnits.Clear();
@@ -588,12 +600,13 @@ public sealed class ApproveOrder_UCHandlerTests
             return Task.CompletedTask;
         }
 
-        public Task<List<OrderingProductSerial>> GetReservedUnitsAsync(
+        public Task AssignUnitsAsync(
             Guid orderId,
+            List<OrderingProductSerial> units,
             CancellationToken cancellationToken)
         {
             GetReservedUnitsCallCount++;
-            return Task.FromResult(ReservedUnits);
+            return Task.CompletedTask;
         }
 
         public Task ReleaseAsync(Guid orderId, CancellationToken cancellationToken)
@@ -603,6 +616,7 @@ public sealed class ApproveOrder_UCHandlerTests
         }
 
         public Task MarkUnitsSoldAsync(
+        Guid orderId,
             List<OrderingProductSerial> units,
             CancellationToken cancellationToken)
         {

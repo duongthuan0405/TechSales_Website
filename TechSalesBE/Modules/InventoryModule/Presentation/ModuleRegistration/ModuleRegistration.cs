@@ -19,6 +19,7 @@ public static class ModuleRegistration
     {
         services.AddInventoryPersistence(configuration);
         services.AddScoped<InventoryModule.Contracts.IInventoryQuery, InventoryQuery>();
+        services.AddScoped<InventoryModule.Contracts.IAvailableProductUnits, AvailableProductUnits>();
         services.AddScoped<IInventoryRepository, InventoryRepository>();
         services.AddScoped<IProductUnitReader, ProductUnitReader>();
         services.AddScoped<IExecuteAtomically, ExecuteAtomically>();
@@ -32,6 +33,8 @@ public static class ModuleRegistration
         services.TryAddEnumerable(
             ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>)));
         services.AddValidatorsFromAssembly(typeof(ModuleRegistration).Assembly, includeInternalTypes: true);
+        services.AddScoped<InventoryModule.Contracts.IOrderInventory, InventoryModule.Application.Services.OrderInventory>();
+        services.AddScoped<InventoryModule.Application.Services.IOrderInventoryStore, InventoryModule.Infrastructure.Services.OrderInventoryStore>();
         return services;
     }
 }

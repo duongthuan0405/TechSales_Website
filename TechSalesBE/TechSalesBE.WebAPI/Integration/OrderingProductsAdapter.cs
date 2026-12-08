@@ -1,25 +1,16 @@
 using OrderingModule.Application.Ports;
-
+using CatalogModule.Contracts;
 namespace TechSalesBE.WebAPI.Integration;
-
 internal sealed class OrderingProductsAdapter : IOrderingProducts
 {
-    private readonly OrderingCheckoutMockData _data;
-
-    public OrderingProductsAdapter(OrderingCheckoutMockData data)
+    private readonly IProductCatalog _catalog;
+    public OrderingProductsAdapter(IProductCatalog catalog)
     {
-        _data = data;
+        _catalog = catalog;
     }
-
-    public Task<List<OrderingProduct>> GetProductsAsync(List<Guid> productIds, CancellationToken cancellationToken)
+    public async Task<List<OrderingProduct>> GetProductsAsync(List<Guid> productIds, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        // TODO: Ghép contract Catalog; giữ mock sản phẩm hợp lệ/ngừng bán/chưa có giá/không tồn tại.
-        lock (_data.SyncRoot)
-        {
-            List<OrderingProduct> result = productIds.Where(id => _data.Products.ContainsKey(id))
-                .Select(id => _data.Products[id]).ToList();
-            return Task.FromResult(result);
-        }
+        var rows = await _catalog.GetProductsAsync(productIds, cancellationToken);
+        return rows.Select(row => new OrderingProduct(row.Id, row.Price, row.Status)).ToList();
     }
 }

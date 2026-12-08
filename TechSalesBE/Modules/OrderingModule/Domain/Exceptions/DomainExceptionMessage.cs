@@ -2,6 +2,7 @@ namespace OrderingModule.Domain.Exceptions;
 
 internal static partial class DomainExceptionMessage
 {
+    public const string ApprovedSerialsCannotChange = "Không được thay đổi serial của đơn đã duyệt.";
     // OrderItemUnit và Order Lifecycle
     public const string InvalidOrderItemUnit = "Thông tin serial của sản phẩm không hợp lệ.";
     public const string InvalidOrderItemUnitStatus = "Trạng thái OrderItemUnit không hợp lệ.";

@@ -53,9 +53,9 @@ internal sealed class ShipOrder_UCHandler : IRequestHandler<ShipOrder_UCInput, S
             OrderLifecycleRules.EnsureCanTransition(order.Status, OrderStatus.SHIPPING);
             List<OrderingProductSerial> units = GetAssignedUnits(order);
 
-            // Inventory is outside the Ordering transaction. Propagate failures; the mock has no
-            // operation to undo a successful sale if the local persistence transaction later fails.
-            await _inventory.MarkUnitsSoldAsync(units, cancellationToken);
+            // Inventory commits independently. Sell is idempotent by OrderId and exact serial set,
+            // so a retry can finish the local transition after an ambiguous/failed local commit.
+            await _inventory.MarkUnitsSoldAsync(order.Id, units, cancellationToken);
 
             order.TransitionTo(OrderStatus.SHIPPING, _timeProvider.GetUtcNow());
             await _orders.UpdateAsync(order, cancellationToken);

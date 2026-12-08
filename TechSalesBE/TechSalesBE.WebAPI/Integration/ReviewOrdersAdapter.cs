@@ -1,30 +1,15 @@
 using ReviewNotificationModule.Application.Ports;
-
+using OrderingModule.Contracts;
 namespace TechSalesBE.WebAPI.Integration;
-
 internal sealed class ReviewOrdersAdapter : IReviewOrders
 {
-    private readonly IConfiguration _configuration;
-    private readonly IWebHostEnvironment _environment;
-
-    public ReviewOrdersAdapter(IConfiguration configuration, IWebHostEnvironment environment)
+    private readonly IOrderReviewEligibility _orders;
+    public ReviewOrdersAdapter(IOrderReviewEligibility orders)
     {
-        _configuration = configuration;
-        _environment = environment;
+        _orders = orders;
     }
-
-    public Task<bool> HasDeliveredProductAsync(Guid userId, Guid productId, CancellationToken cancellationToken)
+    public async Task<bool> HasDeliveredProductAsync(Guid userId, Guid productId, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!_environment.IsDevelopment())
-        {
-            return Task.FromResult(false);
-        }
-
-        // TODO: Replace development fixtures with the Ordering review eligibility contract.
-        // Configured user/product pairs simulate DELIVERED orders; all other pairs are ineligible.
-        bool delivered = _configuration.GetSection($"ReviewOrdersMock:DeliveredProducts:{userId:D}").GetChildren()
-            .Any(entry => Guid.TryParse(entry.Value, out Guid configuredProduct) && configuredProduct == productId);
-        return Task.FromResult(delivered);
+        return (await _orders.CheckAsync(userId, productId, cancellationToken)).IsEligible;
     }
 }

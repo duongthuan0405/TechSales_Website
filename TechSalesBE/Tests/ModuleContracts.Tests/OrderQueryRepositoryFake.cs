@@ -47,6 +47,11 @@ internal sealed class OrderQueryRepositoryFake : IOrderRepository
         throw new NotSupportedException();
     }
 
+    public Task AddOrderItemUnitsAsync(List<OrderItemUnit> units, CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException();
+    }
+
     public Task UpdateAsync(Order order, CancellationToken cancellationToken)
     {
         throw new NotSupportedException();

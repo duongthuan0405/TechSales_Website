@@ -8,6 +8,15 @@ namespace OrderingModule.Domain.Rules;
 
 internal static class OrderItemUnitRules
 {
+    public static void EnsureSameAssignment(List<OrderItem> items, List<OrderItemUnit> requested)
+    {
+        HashSet<(Guid ProductId, string SerialNumber)> existing = items
+            .SelectMany(item => item.SerialNumbers.Select(serial => (item.ProductId, serial))).ToHashSet();
+        if (!existing.SetEquals(requested.Select(unit => (unit.ProductId, unit.SerialNumber))))
+        {
+            throw new DomainException(DomainExceptionCode.INVALID_ORDER_ITEM_UNIT, DomainExceptionMessage.ApprovedSerialsCannotChange);
+        }
+    }
     public static bool IsValidIdentity(Guid orderId, Guid productId, string? serialNumber)
     {
         return orderId != Guid.Empty

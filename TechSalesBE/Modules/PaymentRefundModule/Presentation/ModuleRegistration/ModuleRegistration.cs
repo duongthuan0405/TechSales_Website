@@ -65,6 +65,7 @@ public static class ModuleRegistration
         });
         services.AddValidatorsFromAssembly(typeof(ModuleRegistration).Assembly, includeInternalTypes: true);
         services.AddControllers().AddApplicationPart(typeof(ModuleRegistration).Assembly);
+        services.AddScoped<PaymentRefundModule.Contracts.IOrderPaymentStatus, PaymentRefundModule.Infrastructure.Services.OrderPaymentStatus>();
         return services;
     }
 }

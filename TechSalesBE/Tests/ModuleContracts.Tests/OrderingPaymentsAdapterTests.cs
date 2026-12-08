@@ -5,13 +5,13 @@ using Xunit;
 
 namespace ModuleContracts.Tests;
 
-public sealed class OrderingPaymentsAdapterTests
+public sealed class MockOrderingPaymentsAdapterTests
 {
     [Fact]
     public async Task GetLatestOrderPaymentAsync_returns_complete_fixture_for_order()
     {
         Guid orderId = Guid.NewGuid();
-        OrderingPaymentsAdapter adapter = CreateAdapter(CreateFixture(
+        MockOrderingPaymentsAdapter adapter = CreateAdapter(CreateFixture(
             orderId,
             "SUCCESS",
             "ONLINE",
@@ -28,7 +28,7 @@ public sealed class OrderingPaymentsAdapterTests
     [Fact]
     public async Task GetLatestOrderPaymentAsync_returns_null_when_payment_fixture_is_missing()
     {
-        OrderingPaymentsAdapter adapter = CreateAdapter(new Dictionary<string, string?>());
+        MockOrderingPaymentsAdapter adapter = CreateAdapter(new Dictionary<string, string?>());
 
         OrderingPaymentSnapshot? snapshot = await adapter.GetLatestOrderPaymentAsync(Guid.NewGuid(), CancellationToken.None);
 
@@ -42,7 +42,7 @@ public sealed class OrderingPaymentsAdapterTests
     public async Task GetLatestOrderPaymentAsync_preserves_online_payment_status(string paymentStatus)
     {
         Guid orderId = Guid.NewGuid();
-        OrderingPaymentsAdapter adapter = CreateAdapter(CreateFixture(
+        MockOrderingPaymentsAdapter adapter = CreateAdapter(CreateFixture(
             orderId,
             paymentStatus,
             "ONLINE",
@@ -62,7 +62,7 @@ public sealed class OrderingPaymentsAdapterTests
     public async Task GetLatestOrderPaymentAsync_preserves_cash_type_and_status_without_interpreting_code(string paymentStatus)
     {
         Guid orderId = Guid.NewGuid();
-        OrderingPaymentsAdapter adapter = CreateAdapter(CreateFixture(
+        MockOrderingPaymentsAdapter adapter = CreateAdapter(CreateFixture(
             orderId,
             paymentStatus,
             "CASH",
@@ -89,7 +89,7 @@ public sealed class OrderingPaymentsAdapterTests
             "ONLINE",
             "SAMPLE_ONLINE_CODE");
         fixture.Remove(FixtureKey(orderId, missingProperty));
-        OrderingPaymentsAdapter adapter = CreateAdapter(fixture);
+        MockOrderingPaymentsAdapter adapter = CreateAdapter(fixture);
 
         OrderingPaymentSnapshot? snapshot = await adapter.GetLatestOrderPaymentAsync(orderId, CancellationToken.None);
 
@@ -141,7 +141,7 @@ public sealed class OrderingPaymentsAdapterTests
             fixture.Add(item.Key, item.Value);
         }
 
-        OrderingPaymentsAdapter adapter = CreateAdapter(fixture);
+        MockOrderingPaymentsAdapter adapter = CreateAdapter(fixture);
 
         OrderingPaymentSnapshot? firstSnapshot = await adapter.GetLatestOrderPaymentAsync(firstOrderId, CancellationToken.None);
         OrderingPaymentSnapshot? secondSnapshot = await adapter.GetLatestOrderPaymentAsync(secondOrderId, CancellationToken.None);
@@ -159,7 +159,7 @@ public sealed class OrderingPaymentsAdapterTests
     [Fact]
     public async Task GetLatestOrderPaymentAsync_throws_when_cancellation_is_requested()
     {
-        OrderingPaymentsAdapter adapter = CreateAdapter(new Dictionary<string, string?>());
+        MockOrderingPaymentsAdapter adapter = CreateAdapter(new Dictionary<string, string?>());
         using CancellationTokenSource cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
@@ -167,13 +167,13 @@ public sealed class OrderingPaymentsAdapterTests
             adapter.GetLatestOrderPaymentAsync(Guid.NewGuid(), cancellation.Token));
     }
 
-    private static OrderingPaymentsAdapter CreateAdapter(Dictionary<string, string?> values)
+    private static MockOrderingPaymentsAdapter CreateAdapter(Dictionary<string, string?> values)
     {
         IConfiguration configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(values)
             .Build();
 
-        return new OrderingPaymentsAdapter(configuration);
+        return new MockOrderingPaymentsAdapter(configuration);
     }
 
     private static Dictionary<string, string?> CreateFixture(

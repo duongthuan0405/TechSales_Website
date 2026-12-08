@@ -1,77 +1,31 @@
-using CommonModule.BusinessExceptions;
 using OrderingModule.Application.Ports;
-
+using PromotionModule.Contracts;
 namespace TechSalesBE.WebAPI.Integration;
-
 internal sealed class OrderingPromotionsAdapter : IOrderingPromotions
 {
-    private readonly OrderingCheckoutMockData _data;
-
-    public OrderingPromotionsAdapter(OrderingCheckoutMockData data)
+    private readonly IOrderVouchers _vouchers;
+    public OrderingPromotionsAdapter(IOrderVouchers vouchers)
     {
-        _data = data;
+        _vouchers = vouchers;
     }
-
-    public Task<OrderingVoucher?> GetVoucherAsync(string code, CancellationToken cancellationToken)
+    public async Task<OrderingVoucher?> GetVoucherAsync(string code, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        // TODO: Ghép contract Promotion; rule của Order vẫn nằm trong Domain/Rules.
-        lock (_data.SyncRoot)
+        var row = await _vouchers.GetAsync(code, cancellationToken);
+        if (row == null)
         {
-            _data.Vouchers.TryGetValue(code, out OrderingVoucher? voucher);
-            return Task.FromResult(voucher);
+            return null;
         }
+        int remaining = row.MaxUsage.HasValue ? Math.Max(0, row.MaxUsage.Value - row.UsedCount) : int.MaxValue - row.UsedCount;
+        string kind = row.Kind == "PERCENT" ? "PERCENTAGE" : row.Kind;
+        return new OrderingVoucher(row.Id, row.Code, row.IsActive, row.StartsAt ?? DateTimeOffset.MinValue,
+            row.EndsAt ?? DateTimeOffset.MaxValue, remaining, row.MinimumAmount, kind, row.Value, null, "PRODUCT");
     }
-
-    public Task UseAsync(Guid voucherId, Guid orderId, Guid customerId, long productAmount, long discountAmount,
-        CancellationToken cancellationToken)
+    public Task UseAsync(Guid voucherId, Guid orderId, Guid customerId, long productAmount, long discountAmount, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        lock (_data.SyncRoot)
-        {
-            _data.VoucherUseCalls++;
-            if (_data.FailVoucherUse || voucherId == OrderingCheckoutMockData.FailingVoucherId)
-            {
-                throw new BusinessException(BusinessExceptionCode.CONFLICT, OrderingMockMessage.VoucherUseFailed);
-            }
-
-            if (_data.VoucherUses.ContainsKey(orderId))
-            {
-                return Task.CompletedTask;
-            }
-
-            OrderingVoucher? voucher = _data.Vouchers.Values.SingleOrDefault(item => item.Id == voucherId);
-            // Mô phỏng provider từ chối khi lượt cuối đã được request khác lấy sau bước báo giá.
-            if (voucher == null || voucher.RemainingUses <= 0)
-            {
-                throw new BusinessException(BusinessExceptionCode.CONFLICT, OrderingMockMessage.VoucherUseFailed);
-            }
-
-            _data.Vouchers[voucher.Code] = voucher with { RemainingUses = voucher.RemainingUses - 1 };
-            _data.VoucherUses.Add(orderId, voucherId);
-            return Task.CompletedTask;
-        }
+        return _vouchers.UseAsync(voucherId, orderId, customerId, productAmount, discountAmount, cancellationToken);
     }
-
     public Task RestoreUsageAsync(Guid orderId, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        lock (_data.SyncRoot)
-        {
-            _data.VoucherRestoreCalls++;
-            if (_data.FailVoucherRestore)
-            {
-                throw new BusinessException(BusinessExceptionCode.CONFLICT, OrderingMockMessage.VoucherRestoreFailed);
-            }
-
-            if (_data.VoucherUses.TryGetValue(orderId, out Guid voucherId))
-            {
-                OrderingVoucher voucher = _data.Vouchers.Values.Single(item => item.Id == voucherId);
-                _data.Vouchers[voucher.Code] = voucher with { RemainingUses = voucher.RemainingUses + 1 };
-                _data.VoucherUses.Remove(orderId);
-            }
-
-            return Task.CompletedTask;
-        }
+        return _vouchers.RestoreAsync(orderId, cancellationToken);
     }
 }

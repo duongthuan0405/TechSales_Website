@@ -1,4 +1,5 @@
 using FluentValidation;
+using OrderingModule.Application.Exceptions;
 
 namespace OrderingModule.Application.UseCases.ShipOrder;
 
@@ -6,6 +7,6 @@ internal sealed class ShipOrder_UCInput_Validator : AbstractValidator<ShipOrder_
 {
     public ShipOrder_UCInput_Validator()
     {
-        RuleFor(input => input.OrderId).NotEmpty();
+        RuleFor(input => input.OrderId).NotEmpty().WithMessage(BusinessExceptionMessage.InvalidOrderId);
     }
 }

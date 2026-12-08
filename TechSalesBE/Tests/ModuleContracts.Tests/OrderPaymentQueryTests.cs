@@ -33,6 +33,8 @@ public sealed class OrderPaymentQueryTests
         Assert.Equal(order.UserId, snapshot.CustomerId);
         Assert.Equal(420_000, snapshot.TotalAmount);
         Assert.Equal(state, snapshot.State);
+        long? amount = await query.GetAmountAsync(order.Id);
+        Assert.Equal(status == "CANCELLED" ? null : (long?)420_000, amount);
     }
 
     [Fact]

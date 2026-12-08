@@ -35,4 +35,7 @@
     <None Update=".env;.env.*" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
     <Content Update=".env;.env.*" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ModuleContracts.Tests" />
+  </ItemGroup>
 </Project>

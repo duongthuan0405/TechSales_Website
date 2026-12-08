@@ -7,7 +7,7 @@ namespace TechSalesBE.WebAPI.Integration;
 
 internal static class IntegrationRegistration
 {
-    internal static IServiceCollection RegisterModule(IServiceCollection services, IHostEnvironment environment)
+    internal static IServiceCollection RegisterModule(IServiceCollection services, IHostEnvironment? environment = null)
     {
         services.AddScoped<IAuthEmailAdapter, AuthEmailAdapter>();
         services.AddScoped<CatalogModule.Application.Ports.IProductRatings, ProductRatingsAdapter>();
@@ -20,15 +20,9 @@ internal static class IntegrationRegistration
         services.AddScoped<InventoryModule.Application.Ports.IInventoryProducts, InventoryProductsAdapter>();
         services.AddScoped<CatalogModule.Application.Ports.IProductInventory, ProductInventoryAdapter>();
 
-        if (environment.IsDevelopment() || environment.IsEnvironment("Test") || environment.IsEnvironment("Testing"))
-        {
-            services.AddScoped<IOrderingInventory, OrderingInventoryAdapter>();
-            services.AddScoped<IOrderingPayments, OrderingPaymentsAdapter>();
-        }
-        // In other environments these ports remain unregistered until real adapters are available.
-
-        // TODO: Các luồng Ordering mới dùng mock tuần này; nối contract provider khi ghép thật.
-        services.AddSingleton<OrderingCheckoutMockData>();
+        services.AddScoped<IOrderingInventory, OrderingInventoryAdapter>();
+        services.AddScoped<IOrderSerialSuggestions, OrderSerialSuggestionsAdapter>();
+        services.AddScoped<IOrderingPayments, OrderingPaymentsAdapter>();
         services.AddScoped<IOrderingProducts, OrderingProductsAdapter>();
         services.AddScoped<IOrderingShipping, OrderingShippingAdapter>();
         services.AddScoped<IOrderingPromotions, OrderingPromotionsAdapter>();

@@ -61,6 +61,8 @@ public abstract class ReviewHttpTestBase : IAsyncLifetime
         CommonRegistration.RegisterModule(builder.Services, builder.Configuration);
         ReviewRegistration.RegisterModule(builder.Services, builder.Configuration);
         IntegrationRegistration.RegisterModule(builder.Services);
+        builder.Services.AddScoped<ReviewNotificationModule.Application.Ports.IReviewOrders, MockReviewOrdersAdapter>();
+        builder.Services.AddScoped<ReviewNotificationModule.Application.Ports.IReviewUsers, MockReviewUsersAdapter>();
         builder.Services.RemoveAll<IDbContextOptionsConfiguration<ReviewNotificationDbContext>>();
         builder.Services.AddDbContext<ReviewNotificationDbContext>(options =>
             options.UseSqlite(Database).ReplaceService<IModelCustomizer, ReviewTestModelCustomizer>()

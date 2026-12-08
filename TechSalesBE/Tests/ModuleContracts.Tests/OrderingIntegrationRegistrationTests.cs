@@ -18,7 +18,7 @@ public sealed class OrderingIntegrationRegistrationTests
     [InlineData("Development")]
     [InlineData("Test")]
     [InlineData("Testing")]
-    public void Development_and_test_environments_register_ordering_mocks_as_scoped(string environmentName)
+    public void All_environments_register_real_ordering_adapters_as_scoped(string environmentName)
     {
         ServiceCollection services = new ServiceCollection();
 
@@ -29,14 +29,14 @@ public sealed class OrderingIntegrationRegistrationTests
     }
 
     [Fact]
-    public void Production_does_not_register_ordering_mock_adapters()
+    public void Production_registers_real_ordering_adapters()
     {
         ServiceCollection services = new ServiceCollection();
 
         IntegrationRegistration.RegisterModule(services, CreateEnvironment("Production"));
 
-        Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(IOrderingInventory));
-        Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(IOrderingPayments));
+        AssertScopedRegistration<IOrderingInventory, OrderingInventoryAdapter>(services);
+        AssertScopedRegistration<IOrderingPayments, OrderingPaymentsAdapter>(services);
     }
 
     [Fact]

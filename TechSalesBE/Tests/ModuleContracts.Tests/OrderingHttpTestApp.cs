@@ -41,7 +41,7 @@ internal sealed class OrderingHttpTestApp : IAsyncDisposable
         SaveFailure = saveFailure;
     }
 
-    public static async Task<OrderingHttpTestApp> CreateAsync()
+    public static async Task<OrderingHttpTestApp> CreateAsync(Action<IServiceCollection>? configure = null)
     {
         SqliteConnection connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -58,6 +58,7 @@ internal sealed class OrderingHttpTestApp : IAsyncDisposable
         CommonRegistration.RegisterModule(builder.Services, builder.Configuration);
         OrderingRegistration.RegisterModule(builder.Services, builder.Configuration);
         IntegrationRegistration.RegisterModule(builder.Services, builder.Environment);
+        OrderingFixtureRegistration.Register(builder.Services);
         builder.Services.RemoveAll<DbContextOptions<OrderingDbContext>>();
         builder.Services.RemoveAll<IDbContextOptionsConfiguration<OrderingDbContext>>();
         OrderingSaveFailureInterceptor saveFailure = new OrderingSaveFailureInterceptor();
@@ -70,6 +71,7 @@ internal sealed class OrderingHttpTestApp : IAsyncDisposable
         builder.Services.AddAuthentication("OrderingTest")
             .AddScheme<AuthenticationSchemeOptions, OrderingTestAuthenticationHandler>("OrderingTest", options => { });
         builder.Services.AddAuthorization();
+        configure?.Invoke(builder.Services);
         WebApplication app = builder.Build();
         app.UseMiddleware<GlobalExceptionMiddleware>();
         app.UseAuthentication();
@@ -83,6 +85,12 @@ internal sealed class OrderingHttpTestApp : IAsyncDisposable
         }
 
         return new OrderingHttpTestApp(app, connection, saveFailure);
+    }
+
+    public void SetCashPayment(Guid orderId)
+    {
+        _app.Configuration[$"OrderingPayments:Fixtures:{orderId:D}:TransactionMethodType"] = "CASH";
+        _app.Configuration[$"OrderingPayments:Fixtures:{orderId:D}:PaymentStatus"] = "PENDING";
     }
 
     public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path,
