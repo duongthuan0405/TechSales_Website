@@ -12,6 +12,8 @@ internal sealed class CreateOrder_UCInput_Validator : AbstractValidator<CreateOr
             .WithMessage(BusinessExceptionMessage.CheckoutInvalidCustomerId);
         RuleFor(input => input.AddressId).Must(CheckoutRules.IsValidId)
             .WithMessage(BusinessExceptionMessage.CheckoutInvalidAddressId);
+        RuleFor(input => input.TransactionMethodId).Must(CheckoutRules.IsValidId)
+            .WithMessage(BusinessExceptionMessage.CheckoutInvalidTransactionMethodId);
         RuleFor(input => input.Items).Must(CheckoutRules.HasItems)
             .WithMessage(BusinessExceptionMessage.CheckoutItemsRequired);
         RuleForEach(input => input.Items).ChildRules(item =>

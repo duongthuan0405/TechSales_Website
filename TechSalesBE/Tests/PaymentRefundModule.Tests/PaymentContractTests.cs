@@ -89,6 +89,35 @@ public sealed class PaymentContractTests
         Assert.Single(repository.Items);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RemovedGatewayCannotCreateOrReplacePayment(bool replaceExisting)
+    {
+        Repository repository = new Repository();
+        Guid reference = Guid.NewGuid();
+        if (replaceExisting)
+        {
+            repository.Items.Add(new Payment(PaymentType.ORDER, reference, Methods.Cash, 100_000));
+        }
+        using ServiceProvider provider = BuildProvider(repository);
+        await Assert.ThrowsAsync<BusinessException>(async () =>
+        {
+            if (replaceExisting)
+            {
+                await provider.GetRequiredService<IPaymentReplaceContract>().ReplacePaymentAsync(
+                    Guid.NewGuid(), "ORDER", reference, Methods.RemovedOnline);
+            }
+            else
+            {
+                await provider.GetRequiredService<IPaymentCreateContract>().CreatePaymentAsync(
+                    Guid.NewGuid(), "ORDER", reference, Methods.RemovedOnline);
+            }
+        });
+        Assert.Equal(replaceExisting ? 1 : 0, repository.Items.Count);
+        Assert.All(repository.Items, payment => Assert.Equal(TransactionStatus.PENDING, payment.Status));
+    }
+
     [Fact]
     public async Task InvalidNewMethodLeavesPreviousPaymentPending()
     {
@@ -147,12 +176,14 @@ public sealed class PaymentContractTests
     {
         internal static readonly Guid Cash = Guid.NewGuid();
         internal static readonly Guid Online = Guid.NewGuid();
+        internal static readonly Guid RemovedOnline = Guid.NewGuid();
         public Task<TransactionMethod?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
             TransactionMethod? method = null;
-            if (id == Cash || id == Online)
+            if (id == Cash || id == Online || id == RemovedOnline)
             {
-                method = new TransactionMethod(id, "Test", id == Cash ? TransactionMethodType.CASH : TransactionMethodType.ONLINE);
+                string code = id == RemovedOnline ? "MOMO" : "VNPAY";
+                method = new TransactionMethod(id, "Test", id == Cash ? TransactionMethodType.CASH : TransactionMethodType.ONLINE, code);
             }
             return Task.FromResult(method);
         }

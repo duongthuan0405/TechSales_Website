@@ -2,6 +2,7 @@ namespace OrderingModule.Application.Exceptions;
 
 internal static partial class BusinessExceptionMessage
 {
+    public const string CheckoutInvalidTransactionMethodId = "Vui lòng chọn phương thức thanh toán hợp lệ.";
     public const string CheckoutInvalidCustomerId = "Mã khách hàng không hợp lệ.";
     public const string CheckoutInvalidAddressId = "Mã địa chỉ giao hàng không hợp lệ.";
     public const string CheckoutInvalidProductId = "Mã sản phẩm không hợp lệ.";

@@ -58,6 +58,7 @@ public sealed class OrderingHttpTests
         {
             items = new List<object> { new { productId = OrderingCheckoutMockData.ProductId, quantity = 1 } },
             addressId = OrderingCheckoutMockData.AddressId,
+            transactionMethodId = OrderingCheckoutMockData.CashMethodId,
             userId = OrderingCheckoutMockData.OtherCustomerId,
             totalAmount = 1,
             status = "DELIVERED",
@@ -94,6 +95,7 @@ public sealed class OrderingHttpTests
                 new { productId = OrderingCheckoutMockData.ProductId, quantity = 1 }
             },
             addressId = OrderingCheckoutMockData.AddressId,
+            transactionMethodId = OrderingCheckoutMockData.CashMethodId,
             voucherCode = "SAVE10"
         };
         using HttpResponseMessage preview = await app.SendAsync(
@@ -275,6 +277,7 @@ public sealed class OrderingHttpTests
         {
             items = new List<object> { new { productId = OrderingCheckoutMockData.ProductId, quantity } },
             addressId = OrderingCheckoutMockData.AddressId,
+            transactionMethodId = OrderingCheckoutMockData.CashMethodId,
             voucherCode
         };
     }

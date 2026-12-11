@@ -21,6 +21,68 @@ namespace ModuleContracts.Tests;
 
 public sealed class OrderingCheckoutTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Create_initializes_payment_only_after_order_has_been_saved(bool online)
+    {
+        CheckoutFixture fixture = new CheckoutFixture();
+        Guid methodId = online ? OrderingCheckoutMockData.OnlineMethodId : OrderingCheckoutMockData.CashMethodId;
+        fixture.Data.BeforePaymentCreate = orderId => Assert.Equal(orderId, fixture.Repository.SavedOrder!.Id);
+        CreateOrder_UCOutput output = await fixture.Create.Handle(Input(null) with { TransactionMethodId = methodId }, default);
+        Assert.True(output.PaymentInitialized);
+        Assert.NotNull(output.PaymentId);
+        Assert.Null(output.PaymentWarning);
+        Assert.Equal(fixture.Data.CreatedPaymentId, output.PaymentId);
+        Assert.Equal(output.OrderId, fixture.Data.PaymentOrderId);
+        Assert.Equal(OrderingCheckoutMockData.CustomerId, fixture.Data.PaymentCustomerId);
+        Assert.Equal(methodId, fixture.Data.PaymentMethodId);
+        Assert.Equal(methodId, output.TransactionMethodId);
+        Assert.Equal(1, fixture.Data.PaymentCreateCalls);
+    }
+
+    [Fact]
+    public async Task Unknown_payment_method_fails_before_order_stock_or_voucher_changes()
+    {
+        CheckoutFixture fixture = new CheckoutFixture();
+        await Assert.ThrowsAsync<BusinessException>(() => fixture.Create.Handle(
+            Input("SAVE10") with { TransactionMethodId = Guid.NewGuid() }, default));
+        Assert.Null(fixture.Repository.SavedOrder);
+        Assert.Equal(0, fixture.Data.ReserveCalls);
+        Assert.Equal(0, fixture.Data.VoucherUseCalls);
+        Assert.Equal(0, fixture.Data.PaymentCreateCalls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Payment_failure_returns_committed_order_without_releasing_its_stock_or_voucher(bool cartAlsoFails)
+    {
+        CheckoutFixture fixture = new CheckoutFixture();
+        fixture.Data.FailPaymentCreate = true;
+        fixture.Data.FailCartUpdate = cartAlsoFails;
+        CreateOrder_UCOutput output = await fixture.Create.Handle(Input("SAVE10"), default);
+        Assert.Equal(output.OrderId, fixture.Repository.SavedOrder!.Id);
+        Assert.False(output.PaymentInitialized);
+        Assert.Null(output.PaymentId);
+        Assert.False(string.IsNullOrWhiteSpace(output.PaymentWarning));
+        Assert.Equal(!cartAlsoFails, output.CartUpdated);
+        Assert.Equal(cartAlsoFails, output.Warning != null);
+        Assert.Equal(0, fixture.Data.ReleaseCalls);
+        Assert.Equal(0, fixture.Data.VoucherRestoreCalls);
+        Assert.True(fixture.Data.Reservations.ContainsKey(output.OrderId));
+        Assert.Equal(1, fixture.Data.PaymentCreateCalls);
+    }
+
+    [Fact]
+    public async Task Save_failure_never_initializes_payment()
+    {
+        CheckoutFixture fixture = new CheckoutFixture();
+        fixture.Repository.SaveError = new InvalidOperationException("Test save failure.");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Create.Handle(Input(null), default));
+        Assert.Equal(0, fixture.Data.PaymentCreateCalls);
+    }
+
     [Fact]
     public async Task Preview_validation_runs_through_the_registered_pipeline()
     {
@@ -315,6 +377,7 @@ public sealed class OrderingCheckoutTests
     {
         CreateOrder_UCInput_Validator createValidator = new CreateOrder_UCInput_Validator();
         PreviewCheckout_UCInput_Validator previewValidator = new PreviewCheckout_UCInput_Validator();
+        Assert.False((await createValidator.ValidateAsync(Input(null) with { TransactionMethodId = Guid.Empty })).IsValid);
         Assert.False((await createValidator.ValidateAsync(Input(null) with { Items = null })).IsValid);
         Assert.False((await createValidator.ValidateAsync(Input(null) with
         {
@@ -338,7 +401,7 @@ public sealed class OrderingCheckoutTests
     private static CreateOrder_UCInput Input(string? voucherCode)
     {
         return new CreateOrder_UCInput(OrderingCheckoutMockData.CustomerId, RequestedItems(),
-            OrderingCheckoutMockData.AddressId, voucherCode);
+            OrderingCheckoutMockData.AddressId, voucherCode, OrderingCheckoutMockData.CashMethodId);
     }
 
     private sealed class CheckoutFixture
@@ -356,7 +419,7 @@ public sealed class OrderingCheckoutTests
                 new MockOrderingShippingAdapter(Data), promotions, clock);
             Create = new CreateOrder_UCHandler(preparation, Repository, new MockOrderingInventoryAdapter(Data),
                 promotions, new MockOrderingCartAdapter(Data), new DirectTransaction(), clock,
-                NullLogger<CreateOrder_UCHandler>.Instance);
+                NullLogger<CreateOrder_UCHandler>.Instance, new MockOrderingPaymentCreationAdapter(Data));
             Preview = new PreviewCheckout_UCHandler(preparation);
         }
     }

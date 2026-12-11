@@ -1,3 +1,4 @@
+using PaymentRefundModule.Infrastructure.Payments.Vnpay;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -171,11 +172,11 @@ public sealed class VnpayIpnTests
         fields["vnp_SecureHashType"] = "HmacSHA512";
         fields["vnp_BankTranNo"] = "";
         fields["vnp_SecureHash"] = Sign(fields).ToUpperInvariant();
-        ReceiveVnpayIpn_UCHandler verifier = new ReceiveVnpayIpn_UCHandler(Options.Create(Settings), null!, null!);
+        VnpayNotificationVerifier verifier = new VnpayNotificationVerifier(Options.Create(Settings));
         Assert.True(verifier.IsValid(fields));
         fields["vnp_OrderInfo"] += " tampered";
         Assert.False(verifier.IsValid(fields));
-        Assert.False(new ReceiveVnpayIpn_UCHandler(Options.Create(new VnpayOptions()), null!, null!).IsValid(fields));
+        Assert.False(new VnpayNotificationVerifier(Options.Create(new VnpayOptions())).IsValid(fields));
     }
 
     private static Payment NewPayment(string gateway = "VNPAY")
@@ -237,6 +238,7 @@ public sealed class VnpayIpnTests
             services.AddControllers().AddApplicationPart(typeof(VnpayCallbackController).Assembly);
             services.AddMediatR(options => options.RegisterServicesFromAssembly(typeof(VnpayCallbackController).Assembly));
             services.AddSingleton(Options.Create(Settings));
+            services.AddSingleton<IVnpayNotificationVerifier, VnpayNotificationVerifier>();
             services.AddSingleton<IPaymentRepository>(repository);
             services.AddSingleton<IExecuteAtomically, Transaction>();
         }).Configure(app =>

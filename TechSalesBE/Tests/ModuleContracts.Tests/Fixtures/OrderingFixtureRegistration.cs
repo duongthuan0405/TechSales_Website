@@ -14,5 +14,6 @@ internal static class OrderingFixtureRegistration
         services.AddScoped<IOrderingCart, MockOrderingCartAdapter>();
         services.AddScoped<IOrderingInventory, MockOrderingInventoryAdapter>();
         services.AddScoped<IOrderingPayments, MockOrderingPaymentsAdapter>();
+        services.AddScoped<IOrderingPaymentCreation, MockOrderingPaymentCreationAdapter>();
     }
 }

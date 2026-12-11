@@ -2,6 +2,7 @@ using MediatR;
 using PaymentRefundModule.Application.Repositories;
 using PaymentRefundModule.Application.Services;
 using PaymentRefundModule.Domain.Entities;
+using PaymentRefundModule.Domain.Rules;
 
 namespace PaymentRefundModule.Application.UseCases.GetTransactionMethods;
 
@@ -23,7 +24,7 @@ internal sealed class GetTransactionMethods_UCHandler : IRequestHandler<GetTrans
         {
            List<TransactionMethod> transactionMethods = await _transactionMethodRepo.GetAllAsync(cancellationToken);
 
-           var list = transactionMethods.Select(t =>
+           var list = transactionMethods.Where(PaymentRules.IsSupportedMethod).Select(t =>
            {
                return new GetTransactionMethods_UCOutput.TransactionMethodInfo(t.Id.ToString(), t.Name, t.Type.ToString(), t.Code);
            }).ToList();
