@@ -46,7 +46,7 @@ Các context khác cũng phải có schema hiện hành. Runtime không tự mig
 - Giỏ: chỉ trừ số lượng đã mua của đúng khách, xóa dòng khi hết, giữ sản phẩm khác. Contract này không cung cấp bảo đảm idempotency theo OrderId; không tự retry thao tác trừ giỏ sau timeout chưa rõ kết quả. CreateOrder trả cảnh báo riêng nếu đơn đã lưu nhưng cập nhật giỏ lỗi.
 - Voucher hiện chỉ có FIXED/PERCENT trên tiền hàng; adapter chuyển PERCENT thành PERCENTAGE của Order. Không giả lập voucher phí ship hay mức giảm tối đa khi schema provider chưa có. Thời gian/giới hạn sử dụng null được diễn giải là không giới hạn, nhưng vẫn giới hạn bộ đếm int.
 - Shipping chỉ trả địa chỉ active thuộc khách và phí tỉnh thật. Thiếu phí trả lỗi, không mặc định 0. Snapshot hiện là địa chỉ hành chính/detail; không tự bịa tên hoặc số điện thoại người nhận.
-- Payment dùng TotalAmount Order thật; Order CANCELLED hoặc không có số tiền hợp lệ bị từ chối. Sửa chữa lấy TotalAmount từ RepairResult thật; thiếu kết quả/số tiền hợp lệ bị từ chối thay vì dùng số tiền mẫu. Contract đọc không thay thế vòng đời AfterSale chưa triển khai.
+- Payment dùng TotalAmount Order thật; Order CANCELLED hoặc không có số tiền hợp lệ bị từ chối. Model AfterSale mới lấy tổng TotalAmount của các RepairTicketItem trong RepairTicket; còn máy chưa chốt phí hoặc phiếu rỗng thì số tiền là null. Contract đọc không thay thế vòng đời AfterSale chưa triển khai. Schema ticket mới chưa được chuyển lên DB hiện tại, xem mục AfterSale bên dưới.
 
 ## Tính nhất quán và giới hạn
 
@@ -119,6 +119,23 @@ Không có thay đổi schema hoặc migration mới cho cơ chế nhập serial
 
 Cả hai dành cho Staff, Business Admin, Technical Admin, trả data gồm orderId/status. Không bỏ bước, không gửi status tùy ý từ client. Ship phải có đủ serial đã duyệt. Request lặp ở đúng trạng thái đích trả thành công, không lặp side effect; đơn ở trạng thái khác vẫn phải tuân thủ rule chuyển trạng thái. Chưa đăng nhập trả 401, Customer trả 403, không có đơn trả 404, sai trạng thái/thiếu serial trả lỗi nghiệp vụ 422.
 
+## AfterSale — DbModel phiếu tiếp nhận
+
+Model EF hiện gồm đúng 4 bảng: `ReturnTicket`, `ReturnTicketItem`, `RepairTicket`, `RepairTicketItem`. Đã bỏ model/mapping Request/Result, danh mục lý do, ảnh và thông tin gửi hãng trong bản tối thiểu; giữ nguyên migration lịch sử.
+
+Cả ReturnTicket và RepairTicket có ContactName (bắt buộc, tối đa 150 ký tự), ContactPhone (bắt buộc, tối đa 30 ký tự), ContactNote (text nullable). Đây là người liên lạc/đại diện, có thể khác khách sở hữu CustomerId và không cần tài khoản. Áp dụng chung cho trả hàng, sửa chữa và bảo hành; không tạo bảng người liên lạc hoặc thay đổi quyền sở hữu. EF yêu cầu cột không null; kiểm tra chuỗi không rỗng và số điện thoại thuộc validator nghiệp vụ khi làm API. Chưa sửa các migration do người dùng đã tạo; cần migration bổ sung trường liên lạc và xử lý dữ liệu phiếu cũ trước khi cập nhật DB.
+
+- ReturnTicket thuộc một Order, giữ khách hàng, người lập, lý do, tiến độ CHECKING/PROCESSING/COMPLETED/CANCELLED và thời điểm kiểm tra/hoàn tất.
+- ReturnTicketItem là từng serial: quyết định PENDING/ACCEPTED/REJECTED, tiền được duyệt hoàn nullable, hướng xử lý IN_STOCK/DAMAGED, thời điểm xác nhận kho và trả lại khách. Không lưu Quantity hay tổng tiền dư thừa trên đầu phiếu.
+- RepairTicket là đầu phiếu theo khách hàng; RepairTicketItem chứa OrderId, sản phẩm/serial, trạng thái từng máy, thông tin kiểm tra/sửa chữa, phí nullable và ghi nhận khách đồng ý. Một phiếu nhận nhiều máy từ các đơn khác nhau của cùng khách.
+- `RepairTicket.Status` là giá trị tính từ toàn bộ Items qua Domain rule, không phải cột DB và không được cập nhật trực tiếp. Khi đọc phải load đầy đủ Items, không dùng collection bị phân trang/lọc để tính trạng thái chung. Phiếu rỗng hoặc toàn bộ máy đang kiểm tra là CHECKING; còn máy xử lý/nhiều giai đoạn là IN_PROGRESS; các máy chưa bàn giao đều sẵn sàng hoặc đã hủy chờ nhận là READY_FOR_PICKUP; tất cả đã kết thúc và bàn giao là COMPLETED. Nếu toàn bộ máy đều hủy và đã bàn giao thì CANCELLED. Hủy sửa chưa trả máy không được coi là đã đóng phiếu. Đây là thuộc tính model để API sau này ánh xạ; chưa có API quản lý phiếu sửa.
+- FK nội bộ dùng Restrict; không tạo FK sang module khác. Unique serial trong từng phiếu; unique có điều kiện chặn cùng sản phẩm/serial nằm trong nhiều dòng sửa đang CHECKING/IN_PROGRESS/READY_FOR_PICKUP. Máy đã kết thúc được lập phiếu sửa mới. Tiền hoàn/phí sửa không được âm; null khác với miễn phí bằng 0.
+- Chống trả trùng giữa nhiều phiếu, kiểm tra đơn–khách–serial, chuyển trạng thái, tính tiền hoàn và cập nhật kho vẫn là nghiệp vụ cần triển khai; DbModel không tự thực hiện các việc này.
+
+`IRepairPaymentQuery.GetAsync` hiện hiểu ID là RepairTicket.Id và đọc tổng phí từ các chi tiết. Phiếu rỗng hoặc còn dòng chưa chốt phí trả Amount=null; đã chốt miễn phí trả 0. Chữ ký contract không đổi. `Payment.RepairRequestId` vẫn giữ tên cũ. Refund đã đổi sang `ReturnTicketId` và có migration `RENAME_cl_ReturnRequestId_to_ReturnTicketId_tb_Refund` đổi tên cột, giữ nguyên giá trị ID. Migration này chưa được áp dụng bởi tác vụ đổi tên; khi chuyển dữ liệu phiếu cũ phải giữ/ánh xạ ID để không làm mất liên kết thanh toán/hoàn tiền.
+
+Đây là bước sửa DbModel/mapping, **chưa tạo hoặc áp dụng migration chuyển bảng lên DB**. Model và schema DB cũ hiện khác nhau; chưa thể chạy query RepairTicket với DB cũ. Cần thiết kế migration chuyển dữ liệu trước khi dùng schema mới, đặc biệt các trường CustomerId/CreatedBy mà dữ liệu cũ có thể thiếu. Không chạy migration sinh tự động có DropTable mà chưa xử lý dữ liệu cũ. Test tạo database SQLite riêng từ model mới, không thay đổi DB nghiệp vụ.
+
 ## Tạo Order kèm Payment ban đầu
 
 `POST /api/orders` bổ sung trường bắt buộc `transactionMethodId` (GUID từ danh sách phương thức). Preview dùng chung DTO nhưng không bắt buộc chọn phương thức và không tạo Payment.
@@ -150,7 +167,7 @@ Content-Type: application/json
 {"type":"ORDER","refId":"22222222-2222-4222-8222-222222222222"}
 ```
 
-`type` nhận ORDER hoặc REPAIR, không phân biệt hoa/thường; `refId` là GUID của Order hoặc RepairRequest. Không nhận CustomerId hay số tiền từ client; actor lấy từ token.
+`type` nhận ORDER hoặc REPAIR, không phân biệt hoa/thường; `refId` là GUID của Order hoặc RepairTicket (sau khi chuyển schema AfterSale mới). Không nhận CustomerId hay số tiền từ client; actor lấy từ token.
 
 UC `CheckoutPaymentByRef` gọi port `IPaymentReferenceQuery` qua `PaymentReferenceAdapter` tại Host, dùng contract Order/AfterSale thật để kiểm tra tồn tại và sở hữu. Không có đơn trả 404, khác chủ trả 403, Order đã CANCELLED hoặc chưa có số tiền dương hợp lệ trả 409. Repair cần có số tiền từ kết quả sửa chữa; contract AfterSale hiện chưa cung cấp trạng thái hủy nên chưa kiểm tra trạng thái hủy riêng cho Repair.
 

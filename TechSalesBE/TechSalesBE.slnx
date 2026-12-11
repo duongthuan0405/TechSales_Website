@@ -26,4 +26,5 @@
   <Project Path="Modules/PaymentRefundModule/PaymentRefundModule.csproj" />
   <Project Path="Modules/ReviewNotificationModule/ReviewNotificationModule.csproj" />
   <Project Path="Modules/MailModule/MailModule.csproj" />
+  <Project Path="Modules/ReportingModule/ReportingModule.csproj" />
 </Solution>

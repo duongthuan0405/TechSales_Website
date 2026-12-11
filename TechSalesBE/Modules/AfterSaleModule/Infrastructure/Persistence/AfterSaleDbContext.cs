@@ -5,13 +5,10 @@ namespace AfterSaleModule.Infrastructure.Persistence;
 
 public sealed class AfterSaleDbContext : DbContext
 {
-    internal DbSet<ReturnRequestReasonDbModel> ReturnRequestReasons => Set<ReturnRequestReasonDbModel>();
-    internal DbSet<ReturnRequestDbModel> ReturnRequests => Set<ReturnRequestDbModel>();
-    internal DbSet<ReturnRequestImageDbModel> ReturnRequestImages => Set<ReturnRequestImageDbModel>();
-    internal DbSet<ReturnResultDbModel> ReturnResults => Set<ReturnResultDbModel>();
-    internal DbSet<ReturnResultProductUnitDbModel> ReturnResultProductUnits => Set<ReturnResultProductUnitDbModel>();
-    internal DbSet<RepairRequestDbModel> RepairRequests => Set<RepairRequestDbModel>();
-    internal DbSet<RepairResultDbModel> RepairResults => Set<RepairResultDbModel>();
+    internal DbSet<ReturnTicketDbModel> ReturnTickets => Set<ReturnTicketDbModel>();
+    internal DbSet<ReturnTicketItemDbModel> ReturnTicketItems => Set<ReturnTicketItemDbModel>();
+    internal DbSet<RepairTicketDbModel> RepairTickets => Set<RepairTicketDbModel>();
+    internal DbSet<RepairTicketItemDbModel> RepairTicketItems => Set<RepairTicketItemDbModel>();
 
     public const string Schema = "after_sale";
 
