@@ -33,6 +33,7 @@
     <ProjectReference Include="..\Modules\PaymentRefundModule\PaymentRefundModule.csproj" />
     <ProjectReference Include="..\Modules\ReviewNotificationModule\ReviewNotificationModule.csproj" />
     <ProjectReference Include="..\Modules\MailModule\MailModule.csproj" />
+    <ProjectReference Include="..\Modules\ReportingModule\ReportingModule.csproj" />
     <Folder Include="Integration\" />
   </ItemGroup>
   <ItemGroup>

@@ -16,6 +16,7 @@ internal static class IntegrationRegistration
         services.AddScoped<IOrderOwnershipPort, OrderOwnershipAdapter>();
         services.AddScoped<IRepairOwnershipPort, RepairOwnershipAdapter>();
         services.AddScoped<IPaymentAmountPort, PaymentAmountAdapter>();
+        services.AddScoped<IPaymentReferenceQuery, PaymentReferenceAdapter>();
         services.AddScoped<CartModule.Application.Ports.ICartProducts, CartProductsAdapter>();
         services.AddScoped<InventoryModule.Application.Ports.IInventoryProducts, InventoryProductsAdapter>();
         services.AddScoped<CatalogModule.Application.Ports.IProductInventory, ProductInventoryAdapter>();
@@ -23,6 +24,7 @@ internal static class IntegrationRegistration
         services.AddScoped<IOrderingInventory, OrderingInventoryAdapter>();
         services.AddScoped<IOrderSerialSuggestions, OrderSerialSuggestionsAdapter>();
         services.AddScoped<IOrderingPayments, OrderingPaymentsAdapter>();
+        services.AddScoped<IOrderingPaymentCreation, OrderingPaymentCreationAdapter>();
         services.AddScoped<IOrderingProducts, OrderingProductsAdapter>();
         services.AddScoped<IOrderingShipping, OrderingShippingAdapter>();
         services.AddScoped<IOrderingPromotions, OrderingPromotionsAdapter>();

@@ -2,11 +2,16 @@ namespace PaymentRefundModule.Application.Exceptions;
 
 internal static class BusinessExceptionMessage
 {
+    public const string PaymentReferenceNotFound = "Không tìm thấy đơn cần thanh toán.";
+    public const string PaymentReferenceNotPayable = "Đơn đã hủy hoặc chưa có số tiền hợp lệ để thanh toán.";
+    public const string PendingPaymentRequired = "Đơn chưa có giao dịch đang chờ. Vui lòng chọn phương thức và tạo giao dịch thanh toán trước.";
+    public const string PaymentReferenceAmountChanged = "Số tiền giao dịch không còn khớp đơn. Vui lòng kiểm tra lại giao dịch trước khi thanh toán.";
+    public const string PaymentStatusUnconfirmed = "Chưa xác nhận được kết quả giao dịch tại cổng thanh toán. Vui lòng thử lại sau; hệ thống chưa tạo giao dịch thay thế.";
+    public const string PendingPaymentChanged = "Phương thức thanh toán đã thay đổi. Vui lòng sử dụng giao dịch đang chờ hiện tại.";
     public const string CheckoutInProgress = "Giao dịch đang được khởi tạo thanh toán. Vui lòng không gửi yêu cầu trùng.";
     public const string PaymentClientIpInvalid = "Không xác định được địa chỉ IP của khách hàng để tạo liên kết thanh toán.";
     public const string VnpayAmountInvalid = "Số tiền thanh toán VNPAY phải từ 1 đến 9.999.999.999 VNĐ.";
     public const string PaymentNotificationInvalid = "Thông báo thanh toán không khớp giao dịch hoặc không hợp lệ.";
-    public const string MomoIpnInvalid = "Thông báo thanh toán MoMo không hợp lệ hoặc không khớp giao dịch.";
     public const string PaymentGatewayNotConfigured = "Cổng thanh toán chưa được tích hợp. Chưa thể tạo liên kết thanh toán.";
     public const string PaymentAlreadyPaid = "Đối tượng này đã được thanh toán thành công.";
     public const string PendingPaymentExists = "Đã có giao dịch đang chờ thanh toán. Vui lòng sử dụng hoặc thay thế giao dịch hiện tại.";

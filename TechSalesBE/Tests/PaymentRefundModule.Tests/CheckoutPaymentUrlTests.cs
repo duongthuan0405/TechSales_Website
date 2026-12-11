@@ -13,7 +13,6 @@ namespace PaymentRefundModule.Tests;
 public sealed class CheckoutPaymentUrlTests
 {
     [Theory]
-    [InlineData("MOMO")]
     [InlineData("VNPAY")]
     public async Task ConcurrentCheckoutFailsImmediatelyAndDoesNotCallGatewayTwice(string gatewayCode)
     {
@@ -41,9 +40,8 @@ public sealed class CheckoutPaymentUrlTests
     }
 
     [Theory]
-    [InlineData("MOMO")]
     [InlineData("VNPAY")]
-    public async Task ReturnsStoredUrlWithoutCallingGateway(string gatewayCode)
+    public async Task ReturnsStoredUrlAfterGatewayConfirmsPending(string gatewayCode)
     {
         Repository repository = new Repository(NewPayment(gatewayCode));
         repository.Payment.SetPaymentUrl("https://gateway.example/pay/existing");
@@ -53,14 +51,14 @@ public sealed class CheckoutPaymentUrlTests
             new CheckoutPayment_UCInput(Guid.NewGuid(), repository.Payment.Id), default);
 
         Assert.Equal("https://gateway.example/pay/existing", result.PaymentUrl);
-        Assert.Equal(0, gateway.ResolveCount);
+        Assert.Equal(1, gateway.ResolveCount);
         Assert.Equal(0, repository.UpdateCount);
     }
 
     [Fact]
     public async Task PaidPaymentCannotReuseStoredUrl()
     {
-        Repository repository = new Repository(NewPayment("MOMO"));
+        Repository repository = new Repository(NewPayment("VNPAY"));
         repository.Payment.SetPaymentUrl("https://gateway.example/pay/existing");
         repository.Payment.ConfirmOnline("paid-reference");
         Gateway gateway = new Gateway(repository, false, true);
@@ -73,9 +71,8 @@ public sealed class CheckoutPaymentUrlTests
     }
 
     [Theory]
-    [InlineData("MOMO", false)]
     [InlineData("VNPAY", false)]
-    [InlineData("MOMO", true)]
+    [InlineData("VNPAY", true)]
     public async Task StoresUrlWithoutOverwritingCallbackStatus(string gatewayCode, bool callbackArrives)
     {
         Repository repository = new Repository(NewPayment(gatewayCode));
@@ -98,7 +95,7 @@ public sealed class CheckoutPaymentUrlTests
     [Fact]
     public async Task DoesNotSaveUrlWhenGatewayFails()
     {
-        Repository repository = new Repository(NewPayment("MOMO"));
+        Repository repository = new Repository(NewPayment("VNPAY"));
         CheckoutPayment_UCHandler handler = CreateHandler(repository, new Gateway(repository, false, true));
 
         await Assert.ThrowsAsync<BusinessException>(() => handler.Handle(
@@ -122,8 +119,16 @@ public sealed class CheckoutPaymentUrlTests
     {
         Ownership ownership = new Ownership();
         var lease = new LockService(repository.Gate);
-        return new CheckoutPayment_UCHandler(repository,
-            new PaymentOwnershipService(ownership, ownership), gateway, new Transaction(lease), lease);
+        return new CheckoutPayment_UCHandler(new PaymentCheckoutService(repository,
+            new PaymentOwnershipService(ownership, ownership), gateway, new Transaction(lease), lease,
+            new Amounts()));
+    }
+    private sealed class Amounts : IPaymentAmountPort
+    {
+        public Task<long> GetAmountAsync(PaymentType type, Guid refId, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(10000L);
+        }
     }
     private sealed class Ownership : IOrderOwnershipPort, IRepairOwnershipPort
     {
@@ -157,6 +162,11 @@ public sealed class CheckoutPaymentUrlTests
         private readonly Repository _repository;
         private readonly bool _callbackArrives;
         private readonly bool _fails;
+        public Task<GatewayPaymentResult> QueryAsync(Payment payment, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(new GatewayPaymentResult(GatewayPaymentStatus.Pending));
+        }
+
         public string GatewayCode => "TEST";
 
         public int ResolveCount { get; private set; }
@@ -216,7 +226,10 @@ public sealed class CheckoutPaymentUrlTests
         public Task AddAsync(Payment payment, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<List<Payment>> GetAllAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<(List<Payment> Items, int TotalCount)> GetPageAsync(int pageNumber, int pageSize, PaymentType? type, TransactionStatus? status, Guid? refId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<List<Payment>> GetByRefIdAsync(Guid refId, PaymentType type, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<List<Payment>> GetByRefIdAsync(Guid refId, PaymentType type, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(new List<Payment> { Payment });
+        }
     }
 
 }

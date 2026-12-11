@@ -15,6 +15,8 @@ internal sealed class OrderingCheckoutMockData
     internal static readonly Guid AddressId = Guid.Parse("22000000-0000-0000-0000-000000000001");
     internal static readonly Guid ForeignAddressId = Guid.Parse("22000000-0000-0000-0000-000000000002");
     internal static readonly Guid FailingVoucherId = Guid.Parse("23000000-0000-0000-0000-000000000007");
+    internal static readonly Guid CashMethodId = Guid.Parse("24000000-0000-0000-0000-000000000001");
+    internal static readonly Guid OnlineMethodId = Guid.Parse("24000000-0000-0000-0000-000000000002");
 
     internal object SyncRoot { get; } = new object();
     internal Dictionary<Guid, OrderingProduct> Products { get; } = new Dictionary<Guid, OrderingProduct>();
@@ -37,6 +39,14 @@ internal sealed class OrderingCheckoutMockData
     internal int VoucherUseCalls { get; set; }
     internal int VoucherRestoreCalls { get; set; }
     internal int CartUpdateCalls { get; set; }
+    internal int PaymentCreateCalls { get; set; }
+    internal int PaymentMethodValidationCalls { get; set; }
+    internal bool FailPaymentCreate { get; set; }
+    internal Guid? CreatedPaymentId { get; set; }
+    internal Guid? PaymentOrderId { get; set; }
+    internal Guid? PaymentCustomerId { get; set; }
+    internal Guid? PaymentMethodId { get; set; }
+    internal Action<Guid>? BeforePaymentCreate { get; set; }
 
     public OrderingCheckoutMockData()
     {

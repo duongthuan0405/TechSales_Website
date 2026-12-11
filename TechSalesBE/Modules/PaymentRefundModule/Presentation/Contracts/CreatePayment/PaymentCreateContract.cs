@@ -1,5 +1,6 @@
 using MediatR;
 using PaymentRefundModule.Application.UseCases.CreatePayment;
+using PaymentRefundModule.Application.UseCases.GetTransactionMethodById;
 using PaymentRefundModule.Presentation.Contracts.CreatePayment;
 
 namespace PaymentRefundModule.Presentation.Contracts.CreatePayment;
@@ -19,5 +20,10 @@ internal sealed class PaymentCreateContract : IPaymentCreateContract
         CreatePayment_UCOutput output = await _sender.Send(
             new CreatePayment_UCInput(customerId, paymentType, refId, transactionMethodId), cancellationToken);
         return new CreatePaymentResult(output.Id);
+    }
+
+    public async Task EnsureTransactionMethodAvailableAsync(Guid transactionMethodId, CancellationToken cancellationToken = default)
+    {
+        await _sender.Send(new GetTransactionMethodById_UCInput(transactionMethodId), cancellationToken);
     }
 }

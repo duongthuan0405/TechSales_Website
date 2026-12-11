@@ -19,17 +19,21 @@ public sealed class RealProviderQueryTests
         await connection.OpenAsync();
         await using var db = new AfterSaleModule.Infrastructure.Persistence.AfterSaleDbContext(
             new DbContextOptionsBuilder<AfterSaleModule.Infrastructure.Persistence.AfterSaleDbContext>().UseSqlite(connection).Options);
-        await db.Database.ExecuteSqlRawAsync("CREATE TABLE RepairRequest (Id TEXT, CustomerId TEXT); CREATE TABLE RepairResult (Id TEXT, TotalAmount INTEGER)");
+        await db.Database.EnsureCreatedAsync();
         Guid repair = Guid.NewGuid();
         Guid customer = Guid.NewGuid();
-        await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO RepairRequest VALUES ({repair}, {customer})");
+        var ticket = AfterSaleDbModelTests.NewRepairTicket(customer);
+        ticket.Id = repair;
+        db.RepairTickets.Add(ticket);
+        await db.SaveChangesAsync();
         var query = new AfterSaleModule.Infrastructure.RepairPaymentQuery(db);
         var ownership = new RepairOwnershipAdapter(query);
         Assert.True(await ownership.IsOwnedByCustomerAsync(repair, customer));
         Assert.False(await ownership.IsOwnedByCustomerAsync(repair, Guid.NewGuid()));
         Assert.False(await ownership.IsOwnedByCustomerAsync(Guid.NewGuid(), customer));
         Assert.Null((await query.GetAsync(repair))!.Amount);
-        await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO RepairResult VALUES ({repair}, 375000)");
+        db.RepairTicketItems.Add(AfterSaleDbModelTests.NewRepairItem(repair, "REPAIR-PAYMENT", 375000));
+        await db.SaveChangesAsync();
         Assert.Equal(375000, (await query.GetAsync(repair))!.Amount);
     }
 

@@ -44,12 +44,16 @@ public sealed class OrderCheckoutController : ControllerBase
     {
         List<CheckoutRequestedItem>? items = MapItems(request.Items);
         CreateOrder_UCInput input = new CreateOrder_UCInput(this.GetActorId(), items,
-            request.AddressId, request.VoucherCode);
+            request.AddressId, request.VoucherCode, request.TransactionMethodId);
         CreateOrder_UCOutput output = await _sender.Send(input, cancellationToken);
         string message = ResponseMessage.CheckoutCreated;
         if (!output.CartUpdated)
         {
             message = ResponseMessage.CheckoutCreatedCartNotUpdated;
+        }
+        if (!output.PaymentInitialized)
+        {
+            message = ResponseMessage.CheckoutCreatedPaymentNotInitialized;
         }
 
         ApiSuccessResponse<CreateOrder_UCOutput> response = new ApiSuccessResponse<CreateOrder_UCOutput>(output, message);

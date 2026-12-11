@@ -26,6 +26,7 @@ public sealed class OrderingIntegrationRegistrationTests
 
         AssertScopedRegistration<IOrderingInventory, OrderingInventoryAdapter>(services);
         AssertScopedRegistration<IOrderingPayments, OrderingPaymentsAdapter>(services);
+        AssertScopedRegistration<IOrderingPaymentCreation, OrderingPaymentCreationAdapter>(services);
     }
 
     [Fact]
@@ -37,6 +38,7 @@ public sealed class OrderingIntegrationRegistrationTests
 
         AssertScopedRegistration<IOrderingInventory, OrderingInventoryAdapter>(services);
         AssertScopedRegistration<IOrderingPayments, OrderingPaymentsAdapter>(services);
+        AssertScopedRegistration<IOrderingPaymentCreation, OrderingPaymentCreationAdapter>(services);
     }
 
     [Fact]

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using PaymentRefundModule.Application.UseCases.CreatePayment;
 using PaymentRefundModule.Application.UseCases.CheckoutPayment;
+using PaymentRefundModule.Application.UseCases.CheckoutPaymentByRef;
 using PaymentRefundModule.Application.UseCases.ReplacePayment;
 using PaymentRefundModule.Application.UseCases.GetPaymentById;
 using PaymentRefundModule.Application.UseCases.GetPayments;
@@ -72,6 +73,16 @@ public sealed class PaymentController : ControllerBase
         CreatePayment_UCOutput output = await _sender.Send(input, cancellationToken);
         ApiSuccessResponse<CreatePayment_UCOutput> response = new ApiSuccessResponse<CreatePayment_UCOutput>(output);
         return StatusCode(StatusCodes.Status201Created, response);
+    }
+
+    [HttpPost("checkout/by-ref")]
+    [ProducesResponseType(typeof(ApiSuccessResponse<CheckoutPaymentByRef_UCOutput>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> CheckoutPaymentByRef([FromBody] CheckoutPaymentByRefRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        CheckoutPaymentByRef_UCOutput output = await _sender.Send(new CheckoutPaymentByRef_UCInput(
+            this.GetActorId(), request.Type, request.RefId, HttpContext.Connection.RemoteIpAddress?.ToString()), cancellationToken);
+        return Ok(new ApiSuccessResponse<CheckoutPaymentByRef_UCOutput>(output));
     }
 
     [HttpPost("{id:guid}/checkout")]

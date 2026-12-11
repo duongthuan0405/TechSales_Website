@@ -16,13 +16,15 @@ internal sealed class CreateOrder_UCHandler : IRequestHandler<CreateOrder_UCInpu
     private readonly IOrderingInventory _inventory;
     private readonly IOrderingPromotions _promotions;
     private readonly IOrderingCart _cart;
+    private readonly IOrderingPaymentCreation _payments;
     private readonly IExecuteAtomically _transaction;
     private readonly TimeProvider _clock;
     private readonly ILogger<CreateOrder_UCHandler> _logger;
 
     public CreateOrder_UCHandler(CheckoutPreparation preparation, IOrderRepository orders,
         IOrderingInventory inventory, IOrderingPromotions promotions, IOrderingCart cart,
-        IExecuteAtomically transaction, TimeProvider clock, ILogger<CreateOrder_UCHandler> logger)
+        IExecuteAtomically transaction, TimeProvider clock, ILogger<CreateOrder_UCHandler> logger,
+        IOrderingPaymentCreation payments)
     {
         _preparation = preparation;
         _orders = orders;
@@ -32,10 +34,12 @@ internal sealed class CreateOrder_UCHandler : IRequestHandler<CreateOrder_UCInpu
         _transaction = transaction;
         _clock = clock;
         _logger = logger;
+        _payments = payments;
     }
 
     public async Task<CreateOrder_UCOutput> Handle(CreateOrder_UCInput input, CancellationToken cancellationToken)
     {
+        await _payments.EnsureMethodAvailableAsync(input.TransactionMethodId, cancellationToken);
         // Tính lại toàn bộ từ provider; không tái dùng giá hoặc tổng tiền của lần preview.
         CheckoutQuote quote = await _preparation.PrepareAsync(input.CustomerId, input.Items, input.AddressId,
             input.VoucherCode, cancellationToken);
@@ -98,6 +102,20 @@ internal sealed class CreateOrder_UCHandler : IRequestHandler<CreateOrder_UCInpu
             throw;
         }
 
+        Guid? paymentId = null;
+        string? paymentWarning = null;
+        try
+        {
+            // Order must be committed before Payment validates its ownership and amount.
+            paymentId = await _payments.CreateAsync(order.UserId, order.Id, input.TransactionMethodId, cancellationToken);
+        }
+        catch (Exception paymentError)
+        {
+            // Payment may have committed even if its response failed. Never compensate a committed order here.
+            paymentWarning = ResponseMessage.CheckoutCreatedPaymentNotInitialized;
+            _logger.LogError(paymentError, "Order {OrderId} exists but its initial payment could not be confirmed.", order.Id);
+        }
+
         bool cartUpdated = true;
         string? warning = null;
         try
@@ -118,6 +136,7 @@ internal sealed class CreateOrder_UCHandler : IRequestHandler<CreateOrder_UCInpu
             .Select(item => new CreateOrderItemOutput(item.ProductId, item.Price, item.Quantity)).ToList();
         return new CreateOrder_UCOutput(order.Id, order.Status.ToString(), items, order.ShippingAddressSnapshot,
             order.TotalProductAmount, order.ShippingFee, order.DiscountAmount, order.TotalAmount,
-            order.CreatedAt, cartUpdated, warning);
+            order.CreatedAt, cartUpdated, warning, input.TransactionMethodId, paymentId,
+            paymentId.HasValue, paymentWarning);
     }
 }
