@@ -43,7 +43,7 @@ internal static class RevenueRecognitionRules
                 order.TotalAmount, duplicatePayments);
             if (paidAt.HasValue)
             {
-                sales.Add(order.Id, new RevenueEntry(order.TotalAmount, Later(order.DeliveredAt.Value, paidAt.Value)));
+                sales.Add(order.Id, new RevenueEntry(order.Id, order.TotalAmount, Later(order.DeliveredAt.Value, paidAt.Value)));
             }
         }
 
@@ -71,7 +71,7 @@ internal static class RevenueRecognitionRules
             if (paidAt.HasValue)
             {
                 DateTimeOffset lastDelivery = repair.Items.Max(item => item.DeliveredToCustomerAt!.Value);
-                repairs.Add(new RevenueEntry(fee, Later(lastDelivery, paidAt.Value)));
+                repairs.Add(new RevenueEntry(repair.Id, fee, Later(lastDelivery, paidAt.Value)));
             }
         }
 
@@ -94,7 +94,7 @@ internal static class RevenueRecognitionRules
 
             if (refund.Type == "ORDER_RETURN" && sales.ContainsKey(refund.OrderId!.Value))
             {
-                refunds.Add(new RevenueEntry(refund.Amount, refund.CompletedAt.Value));
+                refunds.Add(new RevenueEntry(refund.Id, refund.Amount, refund.CompletedAt.Value));
             }
         }
 
@@ -158,7 +158,7 @@ internal static class RevenueRecognitionRules
     }
 }
 
-internal sealed record RevenueEntry(long Amount, DateTimeOffset At);
+internal sealed record RevenueEntry(Guid SourceId, long Amount, DateTimeOffset At);
 
 internal sealed record RecognizedRevenue(List<RevenueEntry> Sales, List<RevenueEntry> Repairs,
     List<RevenueEntry> Refunds, List<RevenuePayment> DuplicatePayments);

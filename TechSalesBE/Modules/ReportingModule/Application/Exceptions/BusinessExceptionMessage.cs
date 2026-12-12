@@ -9,4 +9,6 @@ internal static class BusinessExceptionMessage
     internal const string RevenueSourceUnavailable = "Nguồn dữ liệu doanh thu hiện chưa sẵn sàng.";
     internal const string InvalidRevenueGrouping = "GroupBy phải là DAY, MONTH hoặc YEAR.";
     internal const string RefundStatisticsSourceUnavailable = "Nguồn dữ liệu thống kê hoàn tiền hiện chưa sẵn sàng.";
+    internal const string ProductSalesSourceUnavailable = "Nguồn dữ liệu bán hàng hoặc danh mục sản phẩm hiện chưa sẵn sàng.";
+    internal const string InvalidTopProductsLimit = "Top phải từ {From} đến {To}.";
 }

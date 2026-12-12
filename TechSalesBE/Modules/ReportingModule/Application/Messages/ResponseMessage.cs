@@ -7,4 +7,6 @@ internal static class ResponseMessage
     internal const string ReportOverviewRetrieved = "Lấy tổng quan doanh thu thành công.";
     internal const string RevenueTrendRetrieved = "Lấy doanh thu theo thời gian thành công.";
     internal const string RefundStatisticsRetrieved = "Lấy thống kê hoàn tiền thành công.";
+    internal const string TopSellingProductsRetrieved = "Lấy thống kê sản phẩm bán chạy thành công.";
+    internal const string UnknownProduct = "Không xác định";
 }

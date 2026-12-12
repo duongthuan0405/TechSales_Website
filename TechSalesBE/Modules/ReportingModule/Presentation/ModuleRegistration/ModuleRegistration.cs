@@ -24,6 +24,7 @@ public static class ModuleRegistration
         services.TryAddScoped<IOrderStatisticsSource, UnavailableOrderStatisticsSource>();
         services.TryAddScoped<IRevenueSource, UnavailableRevenueSource>();
         services.TryAddScoped<IRefundStatisticsSource, UnavailableRefundStatisticsSource>();
+        services.TryAddScoped<IProductSalesSource, UnavailableProductSalesSource>();
         services.AddControllers().AddApplicationPart(typeof(ModuleRegistration).Assembly);
         return services;
     }

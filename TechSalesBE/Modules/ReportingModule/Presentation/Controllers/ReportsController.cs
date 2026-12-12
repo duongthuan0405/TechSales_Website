@@ -12,6 +12,7 @@ using ReportingModule.Application.UseCases.Reports.GetOrderStatistics;
 using ReportingModule.Application.UseCases.Reports.GetReportOverview;
 using ReportingModule.Application.UseCases.Reports.GetRefundStatistics;
 using ReportingModule.Application.UseCases.Reports.GetRevenueTrend;
+using ReportingModule.Application.UseCases.Reports.GetTopSellingProducts;
 using ReportingModule.Domain.Exceptions;
 using ReportingModule.Domain.Rules;
 using ReportingModule.Presentation.Authorization;
@@ -181,6 +182,37 @@ public sealed class ReportsController : ControllerBase
             _logger.LogWarning(exception, "{Message}", exception.Message);
             return StatusCode(StatusCodes.Status503ServiceUnavailable,
                 new ApiErrorResponse(exception.Message) { Code = RefundStatisticsSourceUnavailableException.Code });
+        }
+        catch (DomainException exception) when (exception.Code == DomainExceptionCode.InvalidRevenueSourceData)
+        {
+            _logger.LogError(exception, "{Message}", exception.Message);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                new ApiErrorResponse(exception.Message) { Code = exception.Code });
+        }
+    }
+
+    [HttpGet("top-products")]
+    [ProducesResponseType(typeof(ApiSuccessResponse<List<TopSellingProduct>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetTopSellingProducts([FromQuery] TopSellingProductsQuery query,
+        CancellationToken cancellationToken)
+    {
+        GetTopSellingProducts_UCInput input = new GetTopSellingProducts_UCInput(query.FromDate, query.ToDate, query.Top);
+        try
+        {
+            GetTopSellingProducts_UCOutput output = await _sender.Send(input, cancellationToken);
+            return Ok(new ApiSuccessResponse<List<TopSellingProduct>>(output.Products,
+                ResponseMessage.TopSellingProductsRetrieved));
+        }
+        catch (ProductSalesSourceUnavailableException exception)
+        {
+            _logger.LogWarning(exception, "{Message}", exception.Message);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new ApiErrorResponse(exception.Message) { Code = ProductSalesSourceUnavailableException.Code });
         }
         catch (DomainException exception) when (exception.Code == DomainExceptionCode.InvalidRevenueSourceData)
         {

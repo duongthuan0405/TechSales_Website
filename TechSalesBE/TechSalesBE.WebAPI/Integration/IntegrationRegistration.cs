@@ -2,6 +2,7 @@ using AuthModule.Application.Ports;
 using OrderingModule.Application.Ports;
 using PaymentRefundModule.Application.Ports;
 using ReviewNotificationModule.Application.Ports;
+using ReportingModule.Application.Ports;
 
 namespace TechSalesBE.WebAPI.Integration;
 
@@ -29,6 +30,7 @@ internal static class IntegrationRegistration
         services.AddScoped<IOrderingShipping, OrderingShippingAdapter>();
         services.AddScoped<IOrderingPromotions, OrderingPromotionsAdapter>();
         services.AddScoped<IOrderingCart, OrderingCartAdapter>();
+        services.AddScoped<IReportingProductNames, ReportingProductNamesAdapter>();
         return services;
     }
 }
