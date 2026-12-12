@@ -87,26 +87,14 @@ internal static class RevenueRecognitionRules
                 continue;
             }
 
-            if (refund.Amount < 0 || !refund.OrderId.HasValue
-                || !orders.TryGetValue(refund.OrderId.Value, out RevenueOrder? order))
+            if (!IsValidRefundSource(orders, refund.Type, refund.OrderId, refund.ReturnTicketId, refund.Amount))
             {
                 throw InvalidData();
             }
 
-            switch (refund.Type)
+            if (refund.Type == "ORDER_RETURN" && sales.ContainsKey(refund.OrderId!.Value))
             {
-                case "ORDER_CANCELATION" when order.Status == ReportOrderStatus.CANCELLED
-                    && !refund.ReturnTicketId.HasValue:
-                    break;
-                case "ORDER_RETURN" when order.Status == ReportOrderStatus.DELIVERED
-                    && refund.ReturnTicketId.HasValue && refund.ReturnTicketId.Value != Guid.Empty:
-                    if (sales.ContainsKey(order.Id))
-                    {
-                        refunds.Add(new RevenueEntry(refund.Amount, refund.CompletedAt.Value));
-                    }
-                    break;
-                default:
-                    throw InvalidData();
+                refunds.Add(new RevenueEntry(refund.Amount, refund.CompletedAt.Value));
             }
         }
 
@@ -131,7 +119,24 @@ internal static class RevenueRecognitionRules
         return first >= second ? first : second;
     }
 
-    private static Dictionary<Guid, T> Index<T>(List<T> rows, Func<T, Guid> getId)
+    internal static bool IsValidRefundSource(Dictionary<Guid, RevenueOrder> orders, string? type, Guid? orderId,
+        Guid? returnTicketId, long amount)
+    {
+        if (amount < 0 || !orderId.HasValue || !orders.TryGetValue(orderId.Value, out RevenueOrder? order))
+        {
+            return false;
+        }
+
+        return type switch
+        {
+            "ORDER_CANCELATION" => order.Status == ReportOrderStatus.CANCELLED && !returnTicketId.HasValue,
+            "ORDER_RETURN" => order.Status == ReportOrderStatus.DELIVERED
+                && returnTicketId.HasValue && returnTicketId.Value != Guid.Empty,
+            _ => false
+        };
+    }
+
+    internal static Dictionary<Guid, T> Index<T>(List<T> rows, Func<T, Guid> getId)
     {
         Dictionary<Guid, T> indexed = new Dictionary<Guid, T>();
         foreach (T row in rows)
@@ -146,7 +151,7 @@ internal static class RevenueRecognitionRules
         return indexed;
     }
 
-    private static DomainException InvalidData()
+    internal static DomainException InvalidData()
     {
         return new DomainException(DomainExceptionCode.InvalidRevenueSourceData,
             DomainExceptionMessage.InvalidRevenueSourceData);

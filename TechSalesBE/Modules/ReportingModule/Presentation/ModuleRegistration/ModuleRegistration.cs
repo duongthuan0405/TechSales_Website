@@ -23,6 +23,7 @@ public static class ModuleRegistration
         services.TryAddScoped<ICashFlowTransactions, UnavailableCashFlowTransactions>();
         services.TryAddScoped<IOrderStatisticsSource, UnavailableOrderStatisticsSource>();
         services.TryAddScoped<IRevenueSource, UnavailableRevenueSource>();
+        services.TryAddScoped<IRefundStatisticsSource, UnavailableRefundStatisticsSource>();
         services.AddControllers().AddApplicationPart(typeof(ModuleRegistration).Assembly);
         return services;
     }

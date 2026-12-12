@@ -10,6 +10,7 @@ using ReportingModule.Application.Messages;
 using ReportingModule.Application.UseCases.Reports.GetCashFlowStatistics;
 using ReportingModule.Application.UseCases.Reports.GetOrderStatistics;
 using ReportingModule.Application.UseCases.Reports.GetReportOverview;
+using ReportingModule.Application.UseCases.Reports.GetRefundStatistics;
 using ReportingModule.Application.UseCases.Reports.GetRevenueTrend;
 using ReportingModule.Domain.Exceptions;
 using ReportingModule.Domain.Rules;
@@ -149,6 +150,37 @@ public sealed class ReportsController : ControllerBase
             _logger.LogWarning(exception, "{Message}", exception.Message);
             return StatusCode(StatusCodes.Status503ServiceUnavailable,
                 new ApiErrorResponse(exception.Message) { Code = RevenueSourceUnavailableException.Code });
+        }
+        catch (DomainException exception) when (exception.Code == DomainExceptionCode.InvalidRevenueSourceData)
+        {
+            _logger.LogError(exception, "{Message}", exception.Message);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                new ApiErrorResponse(exception.Message) { Code = exception.Code });
+        }
+    }
+
+    [HttpGet("refunds")]
+    [ProducesResponseType(typeof(ApiSuccessResponse<GetRefundStatistics_UCOutput>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetRefundStatistics([FromQuery] ReportPeriodQuery query,
+        CancellationToken cancellationToken)
+    {
+        GetRefundStatistics_UCInput input = new GetRefundStatistics_UCInput(query.FromDate, query.ToDate);
+        try
+        {
+            GetRefundStatistics_UCOutput output = await _sender.Send(input, cancellationToken);
+            return Ok(new ApiSuccessResponse<GetRefundStatistics_UCOutput>(output,
+                ResponseMessage.RefundStatisticsRetrieved));
+        }
+        catch (RefundStatisticsSourceUnavailableException exception)
+        {
+            _logger.LogWarning(exception, "{Message}", exception.Message);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new ApiErrorResponse(exception.Message) { Code = RefundStatisticsSourceUnavailableException.Code });
         }
         catch (DomainException exception) when (exception.Code == DomainExceptionCode.InvalidRevenueSourceData)
         {
