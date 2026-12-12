@@ -6,4 +6,5 @@ internal static class BusinessExceptionMessage
     internal const string InvalidDateRange = "ToDate phải lớn hơn hoặc bằng FromDate.";
     internal const string CashFlowSourceUnavailable = "Nguồn dữ liệu thu và hoàn tiền hiện chưa sẵn sàng.";
     internal const string OrderStatisticsSourceUnavailable = "Nguồn dữ liệu thống kê đơn hàng hiện chưa sẵn sàng.";
+    internal const string RevenueSourceUnavailable = "Nguồn dữ liệu doanh thu hiện chưa sẵn sàng.";
 }
