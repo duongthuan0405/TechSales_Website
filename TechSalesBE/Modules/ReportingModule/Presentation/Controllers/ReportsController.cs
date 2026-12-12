@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using ReportingModule.Application.Exceptions;
 using ReportingModule.Application.Messages;
+using ReportingModule.Application.UseCases.Reports.GetCategorySales;
 using ReportingModule.Application.UseCases.Reports.GetCashFlowStatistics;
 using ReportingModule.Application.UseCases.Reports.GetOrderStatistics;
 using ReportingModule.Application.UseCases.Reports.GetReportOverview;
@@ -207,6 +208,37 @@ public sealed class ReportsController : ControllerBase
             GetTopSellingProducts_UCOutput output = await _sender.Send(input, cancellationToken);
             return Ok(new ApiSuccessResponse<List<TopSellingProduct>>(output.Products,
                 ResponseMessage.TopSellingProductsRetrieved));
+        }
+        catch (ProductSalesSourceUnavailableException exception)
+        {
+            _logger.LogWarning(exception, "{Message}", exception.Message);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new ApiErrorResponse(exception.Message) { Code = ProductSalesSourceUnavailableException.Code });
+        }
+        catch (DomainException exception) when (exception.Code == DomainExceptionCode.InvalidRevenueSourceData)
+        {
+            _logger.LogError(exception, "{Message}", exception.Message);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                new ApiErrorResponse(exception.Message) { Code = exception.Code });
+        }
+    }
+
+    [HttpGet("category-sales")]
+    [ProducesResponseType(typeof(ApiSuccessResponse<List<CategorySalesItem>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetCategorySales([FromQuery] ReportPeriodQuery query,
+        CancellationToken cancellationToken)
+    {
+        GetCategorySales_UCInput input = new GetCategorySales_UCInput(query.FromDate, query.ToDate);
+        try
+        {
+            GetCategorySales_UCOutput output = await _sender.Send(input, cancellationToken);
+            return Ok(new ApiSuccessResponse<List<CategorySalesItem>>(output.Categories,
+                ResponseMessage.CategorySalesRetrieved));
         }
         catch (ProductSalesSourceUnavailableException exception)
         {

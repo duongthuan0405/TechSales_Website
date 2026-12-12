@@ -7,19 +7,29 @@ internal static class ProductSalesRules
 {
     internal static List<ProductSalesAmount> Calculate(ProductSalesSourceData source, ReportPeriod period)
     {
+        return CalculateLines(source, period).GroupBy(row => row.Line.ProductId)
+            .Select(group => new ProductSalesAmount(group.Key, group.Sum(row => (long)row.Line.Quantity),
+                group.Sum(row => row.GoodsSalesBeforeRefund)))
+            .ToList();
+    }
+
+    internal static List<ProductSalesLineAmount> CalculateLines(ProductSalesSourceData source, ReportPeriod period)
+    {
         Dictionary<Guid, ProductSalesOrder> orders = RevenueRecognitionRules.Index(source.Orders, order => order.Order.Id);
         RevenueSourceData revenueSource = new RevenueSourceData(orders.Values.Select(order => order.Order).ToList(),
             [], source.Payments, []);
         RecognizedRevenue revenue = RevenueRecognitionRules.Recognize(revenueSource, period);
 
         return revenue.Sales.SelectMany(entry => Allocate(orders[entry.SourceId]))
-            .GroupBy(line => line.ProductId)
-            .Select(group => new ProductSalesAmount(group.Key, group.Sum(line => line.QuantitySold),
-                group.Sum(line => line.GoodsSalesBeforeRefund)))
             .ToList();
     }
 
-    private static List<ProductSalesAmount> Allocate(ProductSalesOrder order)
+    internal static decimal SharePercentage(long amount, long total)
+    {
+        return total == 0 ? 0 : Math.Round(100m * amount / total, 1, MidpointRounding.AwayFromZero);
+    }
+
+    private static List<ProductSalesLineAmount> Allocate(ProductSalesOrder order)
     {
         if (order.Lines.Count == 0 || order.Lines.Any(line => line.ProductId == Guid.Empty
             || line.Quantity <= 0 || line.UnitSalePrice < 0))
@@ -67,9 +77,9 @@ internal static class ProductSalesRules
             .ToList();
     }
 
-    private static ProductSalesAmount ToAmount(ProductSalesLine line, long amount)
+    private static ProductSalesLineAmount ToAmount(ProductSalesLine line, long amount)
     {
-        return new ProductSalesAmount(line.ProductId, line.Quantity, amount);
+        return new ProductSalesLineAmount(line, amount);
     }
 
     private sealed record GoodsLine(ProductSalesLine Line, long Gross);
@@ -77,3 +87,4 @@ internal static class ProductSalesRules
 }
 
 internal sealed record ProductSalesAmount(Guid ProductId, long QuantitySold, long GoodsSalesBeforeRefund);
+internal sealed record ProductSalesLineAmount(ProductSalesLine Line, long GoodsSalesBeforeRefund);

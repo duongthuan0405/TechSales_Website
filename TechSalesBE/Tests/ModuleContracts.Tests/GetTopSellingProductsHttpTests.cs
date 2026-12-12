@@ -88,7 +88,7 @@ public sealed class GetTopSellingProductsHttpTests
         Assert.Equal("REPORTING_PRODUCT_SALES_SOURCE_UNAVAILABLE", result.GetProperty("code").GetString());
     }
 
-    private static async Task<JsonElement> GetAsync(IProductSalesSource? source, string query,
+    internal static async Task<JsonElement> GetAsync(IProductSalesSource? source, string query,
         HttpStatusCode expectedStatus, string route = Route, IProductCatalog? catalog = null)
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -126,7 +126,7 @@ public sealed class GetTopSellingProductsHttpTests
         return document.RootElement.Clone();
     }
 
-    private sealed class ProductSalesTestSource : IProductSalesSource
+    internal sealed class ProductSalesTestSource : IProductSalesSource
     {
         private readonly ProductSalesSourceData _data;
 
@@ -142,7 +142,7 @@ public sealed class GetTopSellingProductsHttpTests
         }
     }
 
-    private sealed class CatalogTestSource : IProductCatalog
+    internal sealed class CatalogTestSource : IProductCatalog
     {
         private readonly List<CatalogProduct> _products;
 

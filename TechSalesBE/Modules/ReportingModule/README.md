@@ -22,3 +22,5 @@ API `GET /api/admin/reports/revenue-trend` dùng cùng nguồn và quy tắc ghi
 API `GET /api/admin/reports/refunds` dùng port `IRefundStatisticsSource` để tách khoản hoàn thành công theo ngày hoàn và khoản chưa thành công theo ngày tạo. Adapter nguồn thật vẫn chờ contract; endpoint trả `503` cho yêu cầu hợp lệ trong lúc chờ.
 
 API `GET /api/admin/reports/top-products` dùng port `IProductSalesSource` để đọc đơn, dòng hàng và thanh toán. Adapter tên sản phẩm dùng contract Catalog hiện có. Endpoint trả `503` cho yêu cầu hợp lệ trong lúc chờ adapter dữ liệu bán hàng.
+
+API `GET /api/admin/reports/category-sales` dùng cùng phép tính tiền hàng cấp dòng. Danh mục lúc bán được ưu tiên, các dòng chưa có snapshot dùng danh mục hiện tại qua adapter Catalog.
