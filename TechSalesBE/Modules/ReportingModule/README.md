@@ -16,3 +16,5 @@ API `GET /api/admin/reports/cash-flow` đọc qua port `ICashFlowTransactions`. 
 API `GET /api/admin/reports/orders` đọc qua port `IOrderStatisticsSource`. Adapter WebAPI cần contract Ordering đọc đơn theo ngày tạo và contract PaymentRefund đọc các khoản thu thành công theo lô ID đơn. Trước khi có adapter, endpoint trả `503` cho yêu cầu hợp lệ.
 
 API `GET /api/admin/reports/overview` đọc qua port `IRevenueSource`. Adapter WebAPI cần dữ liệu giao đơn, phí và bàn giao từng máy, Payment/Refund thành công và liên kết lịch sử. Trước khi có adapter, endpoint trả `503` cho yêu cầu hợp lệ.
+
+API `GET /api/admin/reports/revenue-trend` dùng cùng nguồn và quy tắc ghi nhận với `overview`, sau đó nhóm theo ngày, tháng hoặc năm theo giờ Việt Nam.

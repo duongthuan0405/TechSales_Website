@@ -79,8 +79,8 @@ public sealed class GetReportOverviewHttpTests
         Assert.Equal("REPORTING_REVENUE_SOURCE_UNAVAILABLE", result.GetProperty("code").GetString());
     }
 
-    private static async Task<JsonElement> GetAsync(IRevenueSource? source, string query,
-        HttpStatusCode expectedStatus)
+    internal static async Task<JsonElement> GetAsync(IRevenueSource? source, string query,
+        HttpStatusCode expectedStatus, string route = Route)
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -105,7 +105,7 @@ public sealed class GetReportOverviewHttpTests
         await app.StartAsync();
 
         using HttpClient client = app.GetTestClient();
-        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, Route + query);
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, route + query);
         request.Headers.Add("X-Test-Actor", Guid.NewGuid().ToString());
         request.Headers.Add("X-Test-Role", "Staff");
         using HttpResponseMessage response = await client.SendAsync(request);
@@ -115,7 +115,7 @@ public sealed class GetReportOverviewHttpTests
         return document.RootElement.Clone();
     }
 
-    private sealed class RevenueTestSource : IRevenueSource
+    internal sealed class RevenueTestSource : IRevenueSource
     {
         private readonly RevenueSourceData _data;
 

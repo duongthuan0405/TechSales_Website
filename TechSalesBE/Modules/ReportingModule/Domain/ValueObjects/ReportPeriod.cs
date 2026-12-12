@@ -26,6 +26,11 @@ internal sealed class ReportPeriod
         return completedAt >= FromInclusive && completedAt < ToExclusive;
     }
 
+    internal static DateOnly ToVietnamDate(DateTimeOffset timestamp)
+    {
+        return DateOnly.FromDateTime(timestamp.ToOffset(VietnamOffset).DateTime);
+    }
+
     internal static bool TryParseDate(string? text, out DateOnly date)
     {
         return DateOnly.TryParseExact(text, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out date);

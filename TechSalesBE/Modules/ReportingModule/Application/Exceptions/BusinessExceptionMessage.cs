@@ -7,4 +7,5 @@ internal static class BusinessExceptionMessage
     internal const string CashFlowSourceUnavailable = "Nguồn dữ liệu thu và hoàn tiền hiện chưa sẵn sàng.";
     internal const string OrderStatisticsSourceUnavailable = "Nguồn dữ liệu thống kê đơn hàng hiện chưa sẵn sàng.";
     internal const string RevenueSourceUnavailable = "Nguồn dữ liệu doanh thu hiện chưa sẵn sàng.";
+    internal const string InvalidRevenueGrouping = "GroupBy phải là DAY, MONTH hoặc YEAR.";
 }
