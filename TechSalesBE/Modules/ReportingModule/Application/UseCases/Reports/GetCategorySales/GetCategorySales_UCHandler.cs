@@ -34,7 +34,7 @@ internal sealed class GetCategorySales_UCHandler : IRequestHandler<GetCategorySa
         }
 
         List<CategorySalesItem> items = CategorySalesRules.Calculate(lines, categories)
-            .Select(row => new CategorySalesItem(row.CategoryId, row.Name ?? ResponseMessage.UnknownProduct,
+            .Select(row => new CategorySalesItem(row.Id, row.Name ?? ResponseMessage.UnknownProduct,
                 row.QuantitySold, row.GoodsSalesBeforeRefund, row.SharePercentage))
             .ToList();
         return new GetCategorySales_UCOutput(items);

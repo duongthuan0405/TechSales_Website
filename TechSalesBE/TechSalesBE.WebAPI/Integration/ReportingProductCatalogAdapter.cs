@@ -5,7 +5,8 @@ using ReportingModule.Domain.ValueObjects;
 
 namespace TechSalesBE.WebAPI.Integration;
 
-internal sealed class ReportingProductCatalogAdapter : IReportingProductNames, IReportingProductCategories
+internal sealed class ReportingProductCatalogAdapter : IReportingProductNames, IReportingProductCategories,
+    IReportingProductBrands
 {
     private readonly IProductCatalog _catalog;
 
@@ -25,6 +26,14 @@ internal sealed class ReportingProductCatalogAdapter : IReportingProductNames, I
     {
         List<CatalogProduct> products = await ReadProductsAsync(productIds, cancellationToken);
         return products.Select(product => new ReportingProductCategory(product.Id, product.CategoryId, product.CategoryName))
+            .ToList();
+    }
+
+    public async Task<List<ReportingProductBrand>> ReadBrandsAsync(List<Guid> productIds,
+        CancellationToken cancellationToken)
+    {
+        List<CatalogProduct> products = await ReadProductsAsync(productIds, cancellationToken);
+        return products.Select(product => new ReportingProductBrand(product.Id, product.BrandId, product.BrandName))
             .ToList();
     }
 

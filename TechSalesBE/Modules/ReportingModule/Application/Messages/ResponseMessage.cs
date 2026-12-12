@@ -9,5 +9,6 @@ internal static class ResponseMessage
     internal const string RefundStatisticsRetrieved = "Lấy thống kê hoàn tiền thành công.";
     internal const string TopSellingProductsRetrieved = "Lấy thống kê sản phẩm bán chạy thành công.";
     internal const string CategorySalesRetrieved = "Lấy thống kê bán hàng theo danh mục thành công.";
+    internal const string BrandSalesRetrieved = "Lấy thống kê bán hàng theo hãng thành công.";
     internal const string UnknownProduct = "Không xác định";
 }

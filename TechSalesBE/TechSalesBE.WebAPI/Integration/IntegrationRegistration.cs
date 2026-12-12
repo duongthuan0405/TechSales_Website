@@ -33,6 +33,7 @@ internal static class IntegrationRegistration
         services.AddScoped<ReportingProductCatalogAdapter>();
         services.AddScoped<IReportingProductNames>(provider => provider.GetRequiredService<ReportingProductCatalogAdapter>());
         services.AddScoped<IReportingProductCategories>(provider => provider.GetRequiredService<ReportingProductCatalogAdapter>());
+        services.AddScoped<IReportingProductBrands>(provider => provider.GetRequiredService<ReportingProductCatalogAdapter>());
         return services;
     }
 }
