@@ -1,0 +1,6 @@
+namespace ReportingModule.Domain.Exceptions;
+
+internal static class DomainExceptionMessage
+{
+    internal const string InvalidCashFlowSourceData = "Dữ liệu thu hoặc hoàn tiền thiếu thông tin bắt buộc hoặc không nhất quán.";
+}

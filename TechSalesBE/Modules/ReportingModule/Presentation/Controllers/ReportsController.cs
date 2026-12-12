@@ -1,0 +1,63 @@
+using CommonModule.Domain.Exceptions;
+using CommonModule.Presentation.ApiResponseModels;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using ReportingModule.Application.Exceptions;
+using ReportingModule.Application.Messages;
+using ReportingModule.Application.UseCases.Reports.GetCashFlowStatistics;
+using ReportingModule.Domain.Exceptions;
+using ReportingModule.Presentation.Authorization;
+using ReportingModule.Presentation.DTOs;
+
+namespace ReportingModule.Presentation.Controllers;
+
+[ApiController]
+[Authorize(Roles = RoleAccess.ReportReaders)]
+[Route("api/admin/reports")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class ReportsController : ControllerBase
+{
+    private readonly ISender _sender;
+    private readonly ILogger<ReportsController> _logger;
+
+    public ReportsController(ISender sender, ILogger<ReportsController> logger)
+    {
+        _sender = sender;
+        _logger = logger;
+    }
+
+    [HttpGet("cash-flow")]
+    [ProducesResponseType(typeof(ApiSuccessResponse<GetCashFlowStatistics_UCOutput>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetCashFlowStatistics([FromQuery] CashFlowStatisticsQuery query,
+        CancellationToken cancellationToken)
+    {
+        GetCashFlowStatistics_UCInput input = new GetCashFlowStatistics_UCInput(query.FromDate, query.ToDate);
+
+        try
+        {
+            GetCashFlowStatistics_UCOutput output = await _sender.Send(input, cancellationToken);
+            return Ok(new ApiSuccessResponse<GetCashFlowStatistics_UCOutput>(output,
+                ResponseMessage.CashFlowStatisticsRetrieved));
+        }
+        catch (CashFlowSourceUnavailableException exception)
+        {
+            _logger.LogWarning(exception, "{Message}", exception.Message);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new ApiErrorResponse(exception.Message) { Code = CashFlowSourceUnavailableException.Code });
+        }
+        catch (DomainException exception) when (exception.Code == DomainExceptionCode.InvalidCashFlowSourceData)
+        {
+            _logger.LogError(exception, "{Message}", exception.Message);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                new ApiErrorResponse(exception.Message) { Code = exception.Code });
+        }
+    }
+}

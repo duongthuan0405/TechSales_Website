@@ -1,0 +1,8 @@
+namespace ReportingModule.Application.Exceptions;
+
+internal static class BusinessExceptionMessage
+{
+    internal const string InvalidReportDate = "Ngày báo cáo là bắt buộc và phải có định dạng yyyy-MM-dd.";
+    internal const string InvalidDateRange = "ToDate phải lớn hơn hoặc bằng FromDate.";
+    internal const string CashFlowSourceUnavailable = "Nguồn dữ liệu thu và hoàn tiền hiện chưa sẵn sàng.";
+}
