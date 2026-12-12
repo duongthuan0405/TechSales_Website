@@ -35,4 +35,9 @@ internal sealed class ReportPeriod
     {
         return DateOnly.ParseExact(text!, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None);
     }
+
+    internal static bool HasOrderedDates(string? from, string? to)
+    {
+        return !TryParseDate(from, out DateOnly first) || !TryParseDate(to, out DateOnly last) || first <= last;
+    }
 }

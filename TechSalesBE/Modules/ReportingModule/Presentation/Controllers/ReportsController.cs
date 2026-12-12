@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using ReportingModule.Application.Exceptions;
 using ReportingModule.Application.Messages;
 using ReportingModule.Application.UseCases.Reports.GetCashFlowStatistics;
+using ReportingModule.Application.UseCases.Reports.GetOrderStatistics;
 using ReportingModule.Domain.Exceptions;
 using ReportingModule.Presentation.Authorization;
 using ReportingModule.Presentation.DTOs;
@@ -36,7 +37,7 @@ public sealed class ReportsController : ControllerBase
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status503ServiceUnavailable)]
-    public async Task<IActionResult> GetCashFlowStatistics([FromQuery] CashFlowStatisticsQuery query,
+    public async Task<IActionResult> GetCashFlowStatistics([FromQuery] ReportPeriodQuery query,
         CancellationToken cancellationToken)
     {
         GetCashFlowStatistics_UCInput input = new GetCashFlowStatistics_UCInput(query.FromDate, query.ToDate);
@@ -54,6 +55,37 @@ public sealed class ReportsController : ControllerBase
                 new ApiErrorResponse(exception.Message) { Code = CashFlowSourceUnavailableException.Code });
         }
         catch (DomainException exception) when (exception.Code == DomainExceptionCode.InvalidCashFlowSourceData)
+        {
+            _logger.LogError(exception, "{Message}", exception.Message);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                new ApiErrorResponse(exception.Message) { Code = exception.Code });
+        }
+    }
+
+    [HttpGet("orders")]
+    [ProducesResponseType(typeof(ApiSuccessResponse<GetOrderStatistics_UCOutput>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetOrderStatistics([FromQuery] ReportPeriodQuery query,
+        CancellationToken cancellationToken)
+    {
+        GetOrderStatistics_UCInput input = new GetOrderStatistics_UCInput(query.FromDate, query.ToDate);
+        try
+        {
+            GetOrderStatistics_UCOutput output = await _sender.Send(input, cancellationToken);
+            return Ok(new ApiSuccessResponse<GetOrderStatistics_UCOutput>(output,
+                ResponseMessage.OrderStatisticsRetrieved));
+        }
+        catch (OrderStatisticsSourceUnavailableException exception)
+        {
+            _logger.LogWarning(exception, "{Message}", exception.Message);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new ApiErrorResponse(exception.Message) { Code = OrderStatisticsSourceUnavailableException.Code });
+        }
+        catch (DomainException exception) when (exception.Code == DomainExceptionCode.InvalidOrderStatisticsSourceData)
         {
             _logger.LogError(exception, "{Message}", exception.Message);
             return StatusCode(StatusCodes.Status500InternalServerError,

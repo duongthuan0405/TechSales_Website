@@ -16,8 +16,7 @@ internal sealed class GetCashFlowStatistics_UCInput_Validator : AbstractValidato
             .Cascade(CascadeMode.Stop)
             .Must(value => ReportPeriod.TryParseDate(value, out _))
             .WithMessage(BusinessExceptionMessage.InvalidReportDate)
-            .Must((input, value) => !ReportPeriod.TryParseDate(input.FromDate, out DateOnly fromDate)
-                || ReportPeriod.ParseDate(value) >= fromDate)
+            .Must((input, value) => ReportPeriod.HasOrderedDates(input.FromDate, value))
             .WithMessage(BusinessExceptionMessage.InvalidDateRange);
     }
 }

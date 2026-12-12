@@ -12,3 +12,5 @@ Module BE dành cho các use case báo cáo và thống kê, theo cấu trúc Mo
 Adapter đọc dữ liệu liên module đặt tại TechSalesBE.WebAPI/Integration, gọi contract của provider; Reporting không tham chiếu module nghiệp vụ khác hoặc đọc DbContext của module khác.
 
 API `GET /api/admin/reports/cash-flow` đọc qua port `ICashFlowTransactions`. Khi PaymentRefund công bố contract đọc theo kỳ, WebAPI đăng ký adapter cho port này. Trước khi có adapter, endpoint trả `503` cho yêu cầu hợp lệ. Reporting hiện không có DbContext, bảng hoặc migration.
+
+API `GET /api/admin/reports/orders` đọc qua port `IOrderStatisticsSource`. Adapter WebAPI cần contract Ordering đọc đơn theo ngày tạo và contract PaymentRefund đọc các khoản thu thành công theo lô ID đơn. Trước khi có adapter, endpoint trả `503` cho yêu cầu hợp lệ.

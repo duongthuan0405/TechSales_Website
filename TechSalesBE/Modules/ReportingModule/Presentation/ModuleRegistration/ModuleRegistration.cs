@@ -21,6 +21,7 @@ public static class ModuleRegistration
         services.TryAddEnumerable(
             ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>)));
         services.TryAddScoped<ICashFlowTransactions, UnavailableCashFlowTransactions>();
+        services.TryAddScoped<IOrderStatisticsSource, UnavailableOrderStatisticsSource>();
         services.AddControllers().AddApplicationPart(typeof(ModuleRegistration).Assembly);
         return services;
     }
