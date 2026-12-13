@@ -11,4 +11,20 @@ Module BE dành cho các use case báo cáo và thống kê, theo cấu trúc Mo
 
 Adapter đọc dữ liệu liên module đặt tại TechSalesBE.WebAPI/Integration, gọi contract của provider; Reporting không tham chiếu module nghiệp vụ khác hoặc đọc DbContext của module khác.
 
-Hiện mới có khung module và đăng ký WebAPI. Chưa có báo cáo, API, dữ liệu giả, DbContext, bảng hoặc migration. Bổ sung các thành phần này theo từng feature được giao, không tạo sẵn bảng lưu tổng hợp khi chưa có nhu cầu.
+API `GET /api/admin/reports/cash-flow` đọc Payment/Refund qua adapter `ICashFlowTransactions` và contract PaymentRefund. Reporting hiện không có DbContext, bảng hoặc migration.
+
+API `GET /api/admin/reports/orders` đọc đơn từ Ordering và tra Payment ORDER SUCCESS kèm số tiền theo lô ID qua PaymentRefund.
+
+API `GET /api/admin/reports/overview` đọc Ordering, AfterSale và PaymentRefund qua adapter `IRevenueSource`. Thiếu mốc giao thật của đơn đã giao và thu đủ sẽ trả lỗi dữ liệu.
+
+API `GET /api/admin/reports/revenue-trend` dùng cùng nguồn và quy tắc ghi nhận với `overview`, sau đó nhóm theo ngày, tháng hoặc năm theo giờ Việt Nam.
+
+API `GET /api/admin/reports/refunds` đọc hai tập Refund theo ngày hoàn và ngày tạo, rồi dùng dữ liệu Ordering và AfterSale để đối chiếu liên kết nguồn.
+
+API `GET /api/admin/reports/top-products` dùng adapter `IProductSalesSource` để đọc đơn, dòng hàng và thanh toán. Adapter tên sản phẩm dùng contract Catalog hiện có.
+
+API `GET /api/admin/reports/category-sales` dùng cùng phép tính tiền hàng cấp dòng. Danh mục lúc bán được ưu tiên, các dòng chưa có snapshot dùng danh mục hiện tại qua adapter Catalog.
+
+API `GET /api/admin/reports/brand-sales` tổng hợp độc lập theo hãng. Hãng lúc bán được ưu tiên, các dòng chưa có snapshot dùng hãng hiện tại qua adapter Catalog.
+
+Ordering hiện chưa cung cấp `DeliveredAt` thật. Ba API mặt hàng lấy giảm giá hàng từ bản ghi voucher đã áp dụng của Promotion và đối chiếu với số giảm đã chốt của đơn. Nếu chưa đối chiếu được giảm giá hoặc thiếu ngày giao thật, API trả lỗi dữ liệu. Truy vấn ứng viên giao hàng tạm lọc theo trạng thái hiện tại và ngày tạo trước cuối kỳ, nên có thể phải đọc nhiều đơn lịch sử.

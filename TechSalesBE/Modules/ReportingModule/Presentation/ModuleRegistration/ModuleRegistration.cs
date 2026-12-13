@@ -1,6 +1,11 @@
+using CommonModule.Application.Behaviors;
 using FluentValidation;
+using MediatR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using ReportingModule.Application.Ports;
+using ReportingModule.Infrastructure;
 
 namespace ReportingModule.Presentation.ModuleRegistration;
 
@@ -13,6 +18,14 @@ public static class ModuleRegistration
             options.RegisterServicesFromAssembly(typeof(ModuleRegistration).Assembly);
         });
         services.AddValidatorsFromAssembly(typeof(ModuleRegistration).Assembly, includeInternalTypes: true);
+        services.TryAddEnumerable(
+            ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>)));
+        services.TryAddScoped<ICashFlowTransactions, UnavailableCashFlowTransactions>();
+        services.TryAddScoped<IOrderStatisticsSource, UnavailableOrderStatisticsSource>();
+        services.TryAddScoped<IOrderStatisticsPayments, UnavailableOrderStatisticsSource>();
+        services.TryAddScoped<IRevenueSource, UnavailableRevenueSource>();
+        services.TryAddScoped<IRefundStatisticsSource, UnavailableRefundStatisticsSource>();
+        services.TryAddScoped<IProductSalesSource, UnavailableProductSalesSource>();
         services.AddControllers().AddApplicationPart(typeof(ModuleRegistration).Assembly);
         return services;
     }
