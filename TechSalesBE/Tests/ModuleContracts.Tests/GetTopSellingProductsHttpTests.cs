@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ReportingModule.Application.Ports;
 using ReportingModule.Domain.ValueObjects;
 using Xunit;
@@ -97,8 +98,9 @@ public sealed class GetTopSellingProductsHttpTests
         });
         builder.WebHost.UseTestServer();
         CommonRegistration.RegisterModule(builder.Services, builder.Configuration);
-        ReportingRegistration.RegisterModule(builder.Services, builder.Configuration);
         IntegrationRegistration.RegisterModule(builder.Services, builder.Environment);
+        builder.Services.RemoveAll<IProductSalesSource>();
+        ReportingRegistration.RegisterModule(builder.Services, builder.Configuration);
         builder.Services.AddSingleton<IProductCatalog>(catalog ?? new CatalogTestSource([]));
         if (source != null)
         {
