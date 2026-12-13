@@ -1,8 +1,12 @@
 using AuthModule.Application.Ports;
 using OrderingModule.Application.Ports;
+using OrderingModule.Presentation.ModuleRegistration;
 using PaymentRefundModule.Application.Ports;
+using PaymentRefundModule.Presentation.ModuleRegistration;
 using ReviewNotificationModule.Application.Ports;
 using ReportingModule.Application.Ports;
+using AfterSaleModule.Presentation.ModuleRegistration;
+using PromotionModule.Presentation.ModuleRegistration;
 
 namespace TechSalesBE.WebAPI.Integration;
 
@@ -34,6 +38,18 @@ internal static class IntegrationRegistration
         services.AddScoped<IReportingProductNames>(provider => provider.GetRequiredService<ReportingProductCatalogAdapter>());
         services.AddScoped<IReportingProductCategories>(provider => provider.GetRequiredService<ReportingProductCatalogAdapter>());
         services.AddScoped<IReportingProductBrands>(provider => provider.GetRequiredService<ReportingProductCatalogAdapter>());
+        services.AddOrderReportingQuery();
+        services.AddScoped<IOrderStatisticsSource, ReportingOrdersAdapter>();
+        services.AddAfterSaleReportingQuery();
+        services.AddPaymentRefundReportingQuery();
+        services.AddScoped<ReportingPaymentRefundAdapter>();
+        services.AddScoped<ICashFlowTransactions>(provider => provider.GetRequiredService<ReportingPaymentRefundAdapter>());
+        services.AddScoped<IOrderStatisticsPayments>(provider => provider.GetRequiredService<ReportingPaymentRefundAdapter>());
+        services.AddScoped<IRefundStatisticsSource, ReportingRefundStatisticsAdapter>();
+        services.AddScoped<ReportingRevenueInputs>();
+        services.AddScoped<IRevenueSource, ReportingRevenueAdapter>();
+        services.AddOrderVoucherReportingQuery();
+        services.AddScoped<IProductSalesSource, ReportingProductSalesAdapter>();
         return services;
     }
 }
