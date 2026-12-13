@@ -22,6 +22,7 @@ public static class ModuleRegistration
             ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>)));
         services.TryAddScoped<ICashFlowTransactions, UnavailableCashFlowTransactions>();
         services.TryAddScoped<IOrderStatisticsSource, UnavailableOrderStatisticsSource>();
+        services.TryAddScoped<IOrderStatisticsPayments, UnavailableOrderStatisticsSource>();
         services.TryAddScoped<IRevenueSource, UnavailableRevenueSource>();
         services.TryAddScoped<IRefundStatisticsSource, UnavailableRefundStatisticsSource>();
         services.TryAddScoped<IProductSalesSource, UnavailableProductSalesSource>();

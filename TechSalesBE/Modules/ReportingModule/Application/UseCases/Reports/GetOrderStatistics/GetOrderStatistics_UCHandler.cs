@@ -9,10 +9,12 @@ internal sealed class GetOrderStatistics_UCHandler
     : IRequestHandler<GetOrderStatistics_UCInput, GetOrderStatistics_UCOutput>
 {
     private readonly IOrderStatisticsSource _source;
+    private readonly IOrderStatisticsPayments _payments;
 
-    public GetOrderStatistics_UCHandler(IOrderStatisticsSource source)
+    public GetOrderStatistics_UCHandler(IOrderStatisticsSource source, IOrderStatisticsPayments payments)
     {
         _source = source;
+        _payments = payments;
     }
 
     public async Task<GetOrderStatistics_UCOutput> Handle(GetOrderStatistics_UCInput request,
@@ -28,7 +30,7 @@ internal sealed class GetOrderStatistics_UCHandler
         List<SuccessfulOrderPayment> payments = [];
         if (deliveredOrderIds.Count > 0)
         {
-            payments = await _source.ReadSuccessfulPaymentsAsync(deliveredOrderIds, cancellationToken);
+            payments = await _payments.ReadSuccessfulPaymentsAsync(deliveredOrderIds, cancellationToken);
         }
 
         OrderStatisticsTotals totals = OrderStatisticsRules.Calculate(orders, payments);

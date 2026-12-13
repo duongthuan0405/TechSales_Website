@@ -5,8 +5,15 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using OrderingModule.Contracts;
+using OrderingModule.Domain.Enums;
+using OrderingModule.Infrastructure.Persistence;
+using OrderingModule.Infrastructure.Services;
 using ReportingModule.Application.Ports;
+using ReportingModule.Application.Exceptions;
 using ReportingModule.Domain.ValueObjects;
+using TechSalesBE.WebAPI.Integration;
 using Xunit;
 using CommonRegistration = CommonModule.Presentation.ModuleRegistration.ModuleRegistration;
 using ReportingRegistration = ReportingModule.Presentation.ModuleRegistration.ModuleRegistration;
@@ -103,8 +110,44 @@ public sealed class GetOrderStatisticsHttpTests
         Assert.Equal("REPORTING_ORDERS_SOURCE_UNAVAILABLE", result.GetProperty("code").GetString());
     }
 
-    private static async Task<JsonElement> GetAsync(IOrderStatisticsSource? source, string query,
-        HttpStatusCode expectedStatus)
+    [Fact]
+    public async Task Reads_orders_from_ordering_and_requests_payments_only_for_delivered_orders()
+    {
+        await using OrderSqliteStore store = await OrderSqliteStore.CreateAsync();
+        DateTimeOffset from = new DateTimeOffset(2026, 11, 30, 17, 0, 0, TimeSpan.Zero);
+        DateTimeOffset to = from.AddDays(31);
+        Guid customer = Guid.NewGuid();
+        await store.AddOrderAsync(customer, OrderStatus.APPROVED, from);
+        await store.AddOrderAsync(customer, OrderStatus.DELIVERED, to);
+        Guid historicalId = await store.AddOrderAsync(customer, OrderStatus.DELIVERED, from.AddTicks(-1));
+        OrderReportingQuery orderQuery = new OrderReportingQuery(store.Db);
+        List<OrderReportingRow> historicalRows = await orderQuery.GetByIdsAsync([historicalId, Guid.NewGuid()],
+            CancellationToken.None);
+        OrderReportingRow historical = Assert.Single(historicalRows);
+        Assert.Equal(historicalId, historical.Id);
+        Assert.Equal("DELIVERED", historical.Status);
+        Assert.Equal(from.AddTicks(-1), historical.CreatedAt);
+        Action<IServiceCollection> configure = services =>
+        {
+            services.AddSingleton<OrderingDbContext>(store.Db);
+            IntegrationRegistration.RegisterModule(services);
+            services.RemoveAll<IOrderStatisticsPayments>();
+            services.AddSingleton<IOrderStatisticsPayments, UnavailablePaymentsForTest>();
+        };
+
+        JsonElement result = await GetAsync(null, December, HttpStatusCode.OK, configure);
+        JsonElement data = result.GetProperty("data");
+        Assert.Equal(1, data.GetProperty("totalOrders").GetInt32());
+        Assert.Equal(210_000L, data.GetProperty("pendingOrderValue").GetInt64());
+        Assert.Equal(0, data.GetProperty("deliveredAndPaidOrderCount").GetInt32());
+
+        JsonElement unavailable = await GetAsync(null, "?FromDate=2027-01-01&ToDate=2027-01-01",
+            HttpStatusCode.ServiceUnavailable, configure);
+        Assert.Equal("REPORTING_ORDERS_SOURCE_UNAVAILABLE", unavailable.GetProperty("code").GetString());
+    }
+
+    private static async Task<JsonElement> GetAsync(OrderStatisticsTestSource? source, string query,
+        HttpStatusCode expectedStatus, Action<IServiceCollection>? configure = null)
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -115,8 +158,10 @@ public sealed class GetOrderStatisticsHttpTests
         ReportingRegistration.RegisterModule(builder.Services, builder.Configuration);
         if (source != null)
         {
-            builder.Services.AddSingleton(source);
+            builder.Services.AddSingleton<IOrderStatisticsSource>(source);
+            builder.Services.AddSingleton<IOrderStatisticsPayments>(source);
         }
+        configure?.Invoke(builder.Services);
 
         builder.Services.AddAuthentication("ReportingTest")
             .AddScheme<AuthenticationSchemeOptions, OrderingTestAuthenticationHandler>("ReportingTest", _ => { });
@@ -139,7 +184,16 @@ public sealed class GetOrderStatisticsHttpTests
         return document.RootElement.Clone();
     }
 
-    private sealed class OrderStatisticsTestSource : IOrderStatisticsSource
+    private sealed class UnavailablePaymentsForTest : IOrderStatisticsPayments
+    {
+        public Task<List<SuccessfulOrderPayment>> ReadSuccessfulPaymentsAsync(List<Guid> orderIds,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromException<List<SuccessfulOrderPayment>>(new OrderStatisticsSourceUnavailableException());
+        }
+    }
+
+    private sealed class OrderStatisticsTestSource : IOrderStatisticsSource, IOrderStatisticsPayments
     {
         private readonly List<StatisticsOrder> _orders;
         private readonly List<SuccessfulOrderPayment> _payments;
