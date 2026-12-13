@@ -9,11 +9,18 @@ internal static class RevenueRecognitionRules
     internal static RecognizedRevenue Recognize(RevenueSourceData data, ReportPeriod period)
     {
         Dictionary<Guid, RevenueOrder> orders = Index(data.Orders, order => order.Id);
+        Dictionary<Guid, RevenueRepair> repairTickets = Index(data.Repairs, repair => repair.Id);
         Dictionary<Guid, RevenuePayment> payments = Index(data.Payments, payment => payment.Id);
         if (payments.Values.Any(payment => payment.SourceId == Guid.Empty || payment.Amount < 0
             || !payment.PaidAt.HasValue || !Enum.IsDefined(payment.Type)))
         {
             throw InvalidData();
+        }
+
+        if (payments.Values.Any(payment => payment.Type == RevenuePaymentType.REPAIR
+            && period.Contains(payment.PaidAt!.Value) && !repairTickets.ContainsKey(payment.SourceId)))
+        {
+            throw InvalidData(DomainExceptionMessage.MissingPaidRepairTicket);
         }
 
         var bySource = payments.Values.ToLookup(payment => (payment.Type, payment.SourceId));
@@ -34,20 +41,27 @@ internal static class RevenueRecognitionRules
                 continue;
             }
 
-            if (!order.DeliveredAt.HasValue)
-            {
-                throw InvalidData();
-            }
-
             DateTimeOffset? paidAt = FirstPayment(bySource[(RevenuePaymentType.ORDER, order.Id)],
                 order.TotalAmount, duplicatePayments);
-            if (paidAt.HasValue)
+            if (!paidAt.HasValue)
             {
-                sales.Add(order.Id, new RevenueEntry(order.Id, order.TotalAmount, Later(order.DeliveredAt.Value, paidAt.Value)));
+                continue;
             }
+
+            if (!order.DeliveredAt.HasValue)
+            {
+                if (paidAt.Value >= period.ToExclusive)
+                {
+                    continue;
+                }
+
+                throw InvalidData(DomainExceptionMessage.MissingOrderDeliveryTime);
+            }
+
+            sales.Add(order.Id, new RevenueEntry(order.Id, order.TotalAmount, Later(order.DeliveredAt.Value, paidAt.Value)));
         }
 
-        foreach (RevenueRepair repair in Index(data.Repairs, repair => repair.Id).Values)
+        foreach (RevenueRepair repair in repairTickets.Values)
         {
             if (repair.Items.Count == 0 || repair.Items.Any(item => !item.IsCompletedOrCancelled
                 || !item.DeliveredToCustomerAt.HasValue || !item.FinalAmount.HasValue))
@@ -92,7 +106,8 @@ internal static class RevenueRecognitionRules
                 throw InvalidData();
             }
 
-            if (refund.Type == "ORDER_RETURN" && sales.ContainsKey(refund.OrderId!.Value))
+            if (refund.Type == "ORDER_RETURN" && sales.TryGetValue(refund.OrderId!.Value, out RevenueEntry? sale)
+                && sale.At <= refund.CompletedAt.Value)
             {
                 refunds.Add(new RevenueEntry(refund.Id, refund.Amount, refund.CompletedAt.Value));
             }
@@ -151,10 +166,9 @@ internal static class RevenueRecognitionRules
         return indexed;
     }
 
-    internal static DomainException InvalidData()
+    internal static DomainException InvalidData(string message = DomainExceptionMessage.InvalidRevenueSourceData)
     {
-        return new DomainException(DomainExceptionCode.InvalidRevenueSourceData,
-            DomainExceptionMessage.InvalidRevenueSourceData);
+        return new DomainException(DomainExceptionCode.InvalidRevenueSourceData, message);
     }
 }
 

@@ -1,4 +1,5 @@
 using System.Numerics;
+using ReportingModule.Domain.Exceptions;
 using ReportingModule.Domain.ValueObjects;
 
 namespace ReportingModule.Domain.Rules;
@@ -52,8 +53,12 @@ internal static class ProductSalesRules
         }
 
         long total = gross.Sum(row => row.Gross);
-        if (gross.Any(row => row.Line.GoodsAmountAfterDiscount.HasValue) || !order.GoodsDiscountAmount.HasValue
-            || order.GoodsDiscountAmount.Value < 0 || order.GoodsDiscountAmount.Value > total)
+        if (gross.Any(row => row.Line.GoodsAmountAfterDiscount.HasValue) || !order.GoodsDiscountAmount.HasValue)
+        {
+            throw RevenueRecognitionRules.InvalidData(DomainExceptionMessage.MissingGoodsDiscount);
+        }
+
+        if (order.GoodsDiscountAmount.Value < 0 || order.GoodsDiscountAmount.Value > total)
         {
             throw RevenueRecognitionRules.InvalidData();
         }

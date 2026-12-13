@@ -40,6 +40,11 @@ internal static class OrderStatisticsRules
 
     internal static OrderStatisticsTotals Calculate(List<StatisticsOrder> orders, List<SuccessfulOrderPayment> payments)
     {
+        if (payments.Any(payment => payment.OrderId == Guid.Empty || payment.Amount < 0))
+        {
+            throw InvalidSourceData();
+        }
+
         Dictionary<ReportOrderStatus, int> counts = Enum.GetValues<ReportOrderStatus>()
             .ToDictionary(status => status, _ => 0);
         HashSet<(Guid OrderId, long Amount)> paidOrders = payments

@@ -78,6 +78,23 @@ public sealed class GetRefundStatisticsHttpTests
         Assert.Equal("REPORTING_REFUNDS_SOURCE_UNAVAILABLE", result.GetProperty("code").GetString());
     }
 
+    [Fact]
+    public async Task Pending_returns_do_not_require_the_delivery_timestamp_used_for_revenue()
+    {
+        DateTimeOffset at = new DateTimeOffset(2026, 12, 3, 0, 0, 0, TimeSpan.Zero);
+        Guid historicalOrder = Guid.NewGuid();
+        RefundStatisticsSourceData source = new RefundStatisticsSourceData(
+            [new RevenueOrder(historicalOrder, ReportOrderStatus.DELIVERED, 500_000, null)], [], [],
+            [new NonSuccessfulRefund(Guid.NewGuid(), "ORDER_RETURN", historicalOrder, Guid.NewGuid(),
+                "PENDING", 100_000, at)]);
+
+        JsonElement result = (await GetAsync(new RefundTestSource(source), December, HttpStatusCode.OK))
+            .GetProperty("data");
+        Assert.Equal(100_000L, result.GetProperty("pendingRefundAmount").GetInt64());
+        Assert.Equal(0L, result.GetProperty("recognizedRevenueRefundAmount").GetInt64());
+        Assert.Equal(0L, result.GetProperty("totalSuccessfulRefundAmount").GetInt64());
+    }
+
     private static async Task<JsonElement> GetAsync(IRefundStatisticsSource? source, string query,
         HttpStatusCode expectedStatus, string route = Route)
     {

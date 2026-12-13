@@ -66,8 +66,11 @@ public sealed class GetReportOverviewHttpTests
     [Fact]
     public async Task A_delivered_order_without_a_real_delivery_timestamp_fails_the_report()
     {
+        Guid orderId = Guid.NewGuid();
+        DateTimeOffset paidAt = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
         RevenueSourceData data = new RevenueSourceData(
-            [new RevenueOrder(Guid.NewGuid(), ReportOrderStatus.DELIVERED, 100_000, null)], [], [], []);
+            [new RevenueOrder(orderId, ReportOrderStatus.DELIVERED, 100_000, null)], [],
+            [new RevenuePayment(Guid.NewGuid(), RevenuePaymentType.ORDER, orderId, 100_000, paidAt)], []);
         JsonElement result = await GetAsync(new RevenueTestSource(data), December, HttpStatusCode.InternalServerError);
         Assert.Equal("REPORTING_REVENUE_INVALID_SOURCE_DATA", result.GetProperty("code").GetString());
     }
@@ -77,6 +80,24 @@ public sealed class GetReportOverviewHttpTests
     {
         JsonElement result = await GetAsync(null, December, HttpStatusCode.ServiceUnavailable);
         Assert.Equal("REPORTING_REVENUE_SOURCE_UNAVAILABLE", result.GetProperty("code").GetString());
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(0, 200_000)]
+    [InlineData(1, 200_000)]
+    public async Task Refund_offsets_revenue_only_at_or_after_recognition(int refundOffset, int expected)
+    {
+        DateTimeOffset paid = new DateTimeOffset(2026, 12, 15, 0, 0, 0, TimeSpan.Zero);
+        Guid order = Guid.NewGuid();
+        RevenueTestSource source = new RevenueTestSource(new RevenueSourceData(
+            [new RevenueOrder(order, ReportOrderStatus.DELIVERED, 1_000_000, paid.AddDays(-2))], [],
+            [new RevenuePayment(Guid.NewGuid(), RevenuePaymentType.ORDER, order, 1_000_000, paid)],
+            [new CashFlowRefund(Guid.NewGuid(), "ORDER_RETURN", order, Guid.NewGuid(), 200_000,
+                paid.AddDays(refundOffset))]));
+
+        JsonElement result = await GetAsync(source, December, HttpStatusCode.OK);
+        Assert.Equal((long)expected, result.GetProperty("data").GetProperty("recognizedRevenueRefundAmount").GetInt64());
     }
 
     internal static async Task<JsonElement> GetAsync(IRevenueSource? source, string query,
