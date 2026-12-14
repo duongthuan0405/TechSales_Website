@@ -1,0 +1,3 @@
+using AfterSaleModule.Contracts;
+namespace AfterSaleModule.Application.UseCases.GetReturnRefundSummary;
+internal sealed record GetReturnRefundSummary_UCOutput(ReturnRefundSummary? Summary);

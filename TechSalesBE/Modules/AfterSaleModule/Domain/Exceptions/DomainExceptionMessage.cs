@@ -4,6 +4,11 @@ namespace AfterSaleModule.Domain.Exceptions;
 
 internal static partial class DomainExceptionMessage
 {
+    public const string ReturnCancelled = "Phiếu đã hủy, không đủ điều kiện hoàn tiền.";
+    public const string ReturnReviewRequired = "Chờ chốt kiểm tra và tiền được duyệt.";
+    public const string ReturnInventoryRequired = "Chờ xác nhận nhận chiếc hàng vào kho.";
+    public const string ReturnRejectedHandoverRequired = "Chờ giao lại chiếc bị từ chối cho khách.";
+    public const string ReturnRefundIntegrationRequired = "Có tiền được duyệt dương; chờ chủ dự án ghép xử lý Refund thực tế, chưa thể hoàn tất phiếu.";
     public const string InvalidReturnIdentity = "Mã phiếu, đơn hàng, chủ hàng, sản phẩm hoặc nhân viên không hợp lệ.";
     public static string InvalidReturnContact =>
         $"Tên người liên hệ và số điện thoại không được để trống; tối đa {AfterSaleFieldLimits.ContactNameLength} và {AfterSaleFieldLimits.ContactPhoneLength} ký tự.";

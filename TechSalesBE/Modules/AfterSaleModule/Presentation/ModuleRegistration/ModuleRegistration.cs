@@ -20,6 +20,7 @@ public static class ModuleRegistration
         this IServiceCollection services, IConfiguration configuration)
     {
         services.AddAfterSalePersistence(configuration);
+        services.AddScoped<AfterSaleModule.Contracts.IReturnRefundSummary, ReturnRefundSummaryQuery>();
         services.AddVietnameseResponses();
         services.AddScoped<IAfterSaleSerialHistoryRepository, AfterSaleSerialHistoryRepository>();
         services.AddScoped<AfterSaleSerialLookup>();

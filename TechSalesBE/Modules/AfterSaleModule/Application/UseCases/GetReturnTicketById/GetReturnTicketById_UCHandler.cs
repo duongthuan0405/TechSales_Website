@@ -30,6 +30,7 @@ internal sealed class GetReturnTicketById_UCHandler : IRequestHandler<GetReturnT
         return new GetReturnTicketById_UCOutput(ticket.Id, ticket.OrderId, ticket.CustomerId,
             ticket.ContactName, ticket.ContactPhone, ticket.ContactNote, ticket.CreatedBy, ticket.ReasonDescription,
             ticket.Status.ToString(), ticket.CreatedAt, ticket.UpdatedAt, ticket.ReviewedBy, ticket.ReviewedAt,
-            ticket.CompletedAt, ticket.ApprovedRefundAmount, ticket.ReadyForRefund, items);
+            ticket.CompletedAt, ticket.ApprovedRefundAmount, ticket.ReadyForRefund, items,
+            ticket.CancellationReason, ticket.CancelledBy, ticket.CancelledAt);
     }
 }

@@ -218,3 +218,76 @@ ReturnProgressHttpTests kiểm tra API với contract/adapter/store thật trên
 mất phản hồi sau commit, lỗi ghi AfterSale/Inventory và partial retry. ReturnStockPostgresTests
 kiểm tra gọi đồng thời cùng mã và cùng sản phẩm khác mã, dùng TECHSALES_TEST_POSTGRES trên
 DB test riêng như phần trước; thiếu cấu hình thì skip. SQLite không chứng minh khóa PostgreSQL.
+
+## Hủy, dữ liệu bàn giao Refund và hoàn tất (phần 7–9)
+
+Các API quản lý cùng yêu cầu Staff, Business Admin hoặc Technical Admin:
+
+| HTTP | Route | Body |
+|---|---|---|
+| POST | `/api/after-sale/returns/management/{ticketId}/cancel` | `{ "cancellationReason": "Khách đổi ý", "allItemsReturned": true }` |
+| POST | `/api/after-sale/returns/management/{ticketId}/complete` | Không cần body |
+
+Chỉ hủy khi CHECKING và staff đã thực trả đủ hàng. Lý do bắt buộc; AllItemsReturned phải true.
+Backend lấy CancelledBy từ token, CancelledAt từ giờ server, ghi cùng mốc bàn giao toàn bộ items
+và Status=CANCELLED dưới khóa phiếu. Không xóa phiếu, không đổi kho hoặc tiền. Gọi lại cùng lý do
+đã trim giữ nguyên audit và mốc; đổi lịch sử sau hủy trả 409. PROCESSING không được hủy để đảo
+kết quả duyệt. API chi tiết management/my bổ sung CancellationReason, CancelledBy, CancelledAt,
+giữ nguyên phạm vi xem theo token. Serial đã trả khi hủy có thể được tiếp nhận lại theo lookup.
+
+Complete chỉ xử lý PROCESSING hoặc trả nguyên kết quả COMPLETED khi retry. Mọi ACCEPTED phải
+có InventoryProcessedAt, mọi REJECTED phải có ReturnedToCustomerAt, không còn PENDING và tổng
+được duyệt phải bằng 0 mới ghi COMPLETED/CompletedAt. Còn việc hoặc tổng tiền dương thì HTTP 200
+giữ PROCESSING và trả RemainingSteps; phải đọc status/remainingSteps để biết đã đóng hay chưa.
+Boolean đã hoàn tiền, RefundStatus=SUCCESS hay số tiền do client gửi không được dùng để đóng phiếu.
+
+Contract nội bộ công khai: `AfterSaleModule.Contracts.IReturnRefundSummary.GetAsync(ticketId, ct)`.
+Contract gọi UC qua MediatR, chỉ đọc repository AfterSale; không có HTTP endpoint riêng và không
+gọi Payment/Refund. TicketId không tồn tại trả null; Guid rỗng bị validation chặn. Caller tại Refund
+cần tự kiểm tra quyền/ownership cho API của mình trước khi dùng contract nội bộ này.
+
+```csharp
+ReturnRefundSummary? summary = await returnRefundSummary.GetAsync(ticketId, cancellationToken);
+```
+
+Kết quả gồm TicketId/OrderId/CustomerId, contact, Status, ApprovedRefundAmount, ReadyForRefund,
+Items (tiền từng chiếc và mốc kho/bàn giao) cùng RemainingSteps. ReadyForRefund nói dữ liệu hàng
+đã sẵn sàng: phiếu đã chốt, không hủy, mọi ACCEPTED đã nhập kho; không có nghĩa đã chi tiền hoặc
+đủ hạn mức thực thu. Tổng bằng 0 không cần tạo Refund. Các chiếc REJECTED còn chờ giao vẫn được
+liệt kê riêng, có thể ReadyForRefund=true nhưng chưa đủ điều kiện Complete.
+
+| RemainingSteps.Code | Ý nghĩa |
+|---|---|
+| REVIEW_REQUIRED | Chưa chốt đầy đủ kiểm tra và tiền |
+| INVENTORY_REQUIRED | ItemId còn chờ nhận kho |
+| HANDOVER_REQUIRED | ItemId bị từ chối còn chờ trả khách |
+| REFUND_INTEGRATION_REQUIRED | Tổng dương, chờ chủ dự án nối xử lý Refund thực tế |
+| CANCELLED | Phiếu đã hủy, không sẵn sàng cho Refund |
+
+Không sinh RefundStatus hoặc cờ chi tiền giả. Nhánh đóng phiếu sau hoàn tiền thật do chủ dự án
+ghép tiếp; phạm vi Task 04 ở đây kết thúc ở dữ liệu bàn giao và đóng nhánh không cần chi tiền.
+
+Migration `AddReturnCancellationAudit` chỉ thêm ba cột nullable vào ReturnTicket. Cần áp migration
+này vào DB đích trước khi chạy bản mới; không migration nào được áp vào DB nghiệp vụ khi làm task.
+Các migration bắt buộc của cả luồng: Ordering `AddOrderProductDiscountSnapshot`, Inventory
+`AddReturnStockOperations`, AfterSale `AddReturnCancellationAudit`. Không chạy lại hoặc sửa các
+migration lịch sử để thay thế; kiểm tra lịch sử migration của DB đích khi triển khai.
+
+### Kiểm thử và luồng chạy mẫu
+
+```powershell
+dotnet test TechSalesBE/Tests/ModuleContracts.Tests/ModuleContracts.Tests.csproj
+```
+
+Luồng không cần chi tiền: lookup → tạo → review REJECTED → deliver-rejected → complete.
+Luồng có tiền dương: lookup → tạo → review ACCEPTED → inventory → đọc IReturnRefundSummary;
+gọi complete vẫn PROCESSING và báo REFUND_INTEGRATION_REQUIRED.
+Nhánh hủy: tạo → trả thực tế toàn bộ hàng → cancel → xem chi tiết giữ audit; có thể tạo phiếu mới.
+
+ReturnClosureHttpTests kiểm tra ba role quản lý, chặn customer/anonymous, rollback sau SQL,
+retry giữ audit/CompletedAt, giao từng phần, zero-price accepted cần nhập kho và client không
+được đóng phiếu có tiền bằng cờ giả. Contract được kiểm tra chỉ đọc dưới interceptor cấm ghi.
+ReturnCancellationMigrationTests kiểm tra chỉ ba AddColumn nullable và model khớp snapshot.
+ReturnClosurePostgresTests kiểm tra tranh chấp cancel/review dưới khóa phiếu, dùng cùng
+TECHSALES_TEST_POSTGRES và DB test riêng; thiếu cấu hình thì skip. SQLite không thay thế xác minh
+khóa PostgreSQL và các kiểm thử không chứng minh việc hoàn tiền thật (ngoài phạm vi Task 04).

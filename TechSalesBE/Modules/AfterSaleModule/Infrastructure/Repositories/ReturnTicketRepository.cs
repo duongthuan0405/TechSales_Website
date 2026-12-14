@@ -71,6 +71,22 @@ internal sealed class ReturnTicketRepository : IReturnTicketRepository
         await _db.ReturnTickets.AddAsync(row, cancellationToken);
     }
 
+    public async Task SaveClosureAsync(ReturnTicket ticket, CancellationToken cancellationToken)
+    {
+        _transaction.EnsureLocked(ticket.Id);
+        ReturnTicketDbModel row = await _db.ReturnTickets.Include(row => row.Items).SingleAsync(row => row.Id == ticket.Id, cancellationToken);
+        row.Status = ticket.Status;
+        row.UpdatedAt = ticket.UpdatedAt;
+        row.CancellationReason = ticket.CancellationReason;
+        row.CancelledBy = ticket.CancelledBy;
+        row.CancelledAt = ticket.CancelledAt;
+        row.CompletedAt = ticket.CompletedAt;
+        foreach (ReturnTicketItem item in ticket.Items)
+        {
+            row.Items.Single(stored => stored.Id == item.Id).ReturnedToCustomerAt = item.ReturnedToCustomerAt;
+        }
+    }
+
     public async Task<ReturnTicket?> GetByIdAsync(Guid ticketId, Guid? customerId, CancellationToken cancellationToken)
     {
         IQueryable<ReturnTicketDbModel> query = _db.ReturnTickets.AsNoTracking().Where(ticket => ticket.Id == ticketId);
@@ -134,6 +150,6 @@ internal sealed class ReturnTicketRepository : IReturnTicketRepository
                 item.InventoryProcessedAt, item.ReturnedToCustomerAt)).ToList();
         return ReturnTicket.Restore(row.Id, row.OrderId, row.CustomerId, row.CreatedBy, row.ReasonDescription,
             row.ContactName, row.ContactPhone, row.ContactNote, row.CreatedAt, row.UpdatedAt, row.Status,
-            row.ReviewedBy, row.ReviewedAt, row.CompletedAt, items);
+            row.ReviewedBy, row.ReviewedAt, row.CompletedAt, items, row.CancellationReason, row.CancelledBy, row.CancelledAt);
     }
 }

@@ -69,7 +69,8 @@ internal sealed class ReturnTicket
     internal static ReturnTicket Restore(Guid id, Guid orderId, Guid customerId, Guid createdBy,
         string reasonDescription, string contactName, string contactPhone, string? contactNote,
         DateTimeOffset createdAt, DateTimeOffset updatedAt, ReturnTicketStatus status,
-        Guid? reviewedBy, DateTimeOffset? reviewedAt, DateTimeOffset? completedAt, List<ReturnTicketItem> items)
+        Guid? reviewedBy, DateTimeOffset? reviewedAt, DateTimeOffset? completedAt, List<ReturnTicketItem> items,
+        string? cancellationReason = null, Guid? cancelledBy = null, DateTimeOffset? cancelledAt = null)
     {
         ReturnTicket ticket = new ReturnTicket(id, orderId, customerId, createdBy,
             reasonDescription, contactName, contactPhone, contactNote, createdAt);
@@ -78,6 +79,9 @@ internal sealed class ReturnTicket
         ticket.ReviewedBy = reviewedBy;
         ticket.ReviewedAt = reviewedAt;
         ticket.CompletedAt = completedAt;
+        ticket.CancellationReason = cancellationReason;
+        ticket.CancelledBy = cancelledBy;
+        ticket.CancelledAt = cancelledAt;
         ticket._items.AddRange(items);
         return ticket;
     }
