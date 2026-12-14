@@ -76,6 +76,7 @@ internal sealed class AfterSaleLookupTestApp : IAsyncDisposable
         builder.Services.AddDbContext<AfterSaleDbContext>(options => options.AddInterceptors(saveFailure));
         builder.Services.AddSingleton<AfterSaleSqliteWriteGate>();
         builder.Services.AddScoped<IAfterSaleIntakeTransaction, SqliteAfterSaleIntakeTransaction>();
+        builder.Services.AddScoped<IAfterSaleTicketTransaction, SqliteAfterSaleTicketTransaction>();
         builder.Services.AddTransient<GlobalExceptionMiddleware>();
         builder.Services.AddAuthentication("AfterSaleTest")
             .AddScheme<AuthenticationSchemeOptions, OrderingTestAuthenticationHandler>("AfterSaleTest", options => { });

@@ -17,6 +17,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<OrderDbModel
         builder.Property(e => e.TotalProductAmount).HasColumnName("TotalProductAmount").HasColumnType("bigint").IsRequired().HasDefaultValue(0L);
         builder.Property(e => e.ShippingFee).HasColumnName("ShippingFee").HasColumnType("bigint").IsRequired().HasDefaultValue(0L);
         builder.Property(e => e.DiscountAmount).HasColumnName("DiscountAmount").HasColumnType("bigint").IsRequired().HasDefaultValue(0L);
+        builder.Property(e => e.ProductDiscountAmount).HasColumnName("ProductDiscountAmount").HasColumnType("bigint").IsRequired(false);
         builder.Property(e => e.TotalAmount).HasColumnName("TotalAmount").HasColumnType("bigint").IsRequired().HasDefaultValue(0L);
         builder.Property(e => e.ShippingAddressSnapshot).HasColumnName("ShippingAddressSnapshot").HasColumnType("text").IsRequired();
         builder.Property(e => e.CreatedAt).HasColumnName("CreatedAt").HasColumnType("timestamp with time zone").IsRequired().HasDefaultValueSql("now()");

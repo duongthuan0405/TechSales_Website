@@ -9,6 +9,7 @@ internal static partial class DomainExceptionMessage
         $"Tên người liên hệ và số điện thoại không được để trống; tối đa {AfterSaleFieldLimits.ContactNameLength} và {AfterSaleFieldLimits.ContactPhoneLength} ký tự.";
     public const string InvalidReturnReason = "Vui lòng nhập lý do tiếp nhận hoặc hủy phiếu trả hàng.";
     public const string InvalidReturnContactNote = "Ghi chú liên hệ chứa ký tự không hợp lệ.";
+    public const string ReturnPricingUnavailable = "Snapshot giá mua, serial đã giao hoặc phần giảm tiền hàng bị thiếu/không nhất quán; không thể tính tiền được duyệt.";
     public const string InvalidReturnItems = "Phiếu trả hàng phải có hàng, không được trùng sản phẩm và serial.";
     public static string InvalidReturnSerial =>
         $"Serial không được để trống, chứa ký tự rỗng hoặc vượt quá {AfterSaleFieldLimits.SerialNumberLength} ký tự.";

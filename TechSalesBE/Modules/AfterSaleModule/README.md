@@ -116,3 +116,67 @@ Mỗi test tạo database `aftersale_test_<guid>` riêng, kiểm tra chờ khóa
 cleanup chỉ xóa database do test đó tạo. Không cấu hình biến này thì các test PostgreSQL được bỏ qua rõ ràng.
 Không tự tạo/áp migration hoặc thay đổi schema nghiệp vụ trong phần 3. Mapping dấu vết hủy và thao tác
 kiểm tra/kho/bàn giao/hoàn tất sẽ được bổ sung ở các phần tiếp theo.
+
+## Kiểm tra và tính tiền được duyệt (phần 4)
+
+`PUT /api/after-sale/returns/management/{ticketId}/review` dành cho Staff, Business Admin,
+Technical Admin. Gửi đủ tất cả items của phiếu, mỗi item đúng một lần:
+
+```json
+{
+  "items": [
+    {
+      "itemId": "00000000-0000-0000-0000-000000000001",
+      "decision": "ACCEPTED",
+      "checkingDescription": "Đã kiểm tra lỗi thực tế",
+      "stockDisposition": "DAMAGED"
+    },
+    {
+      "itemId": "00000000-0000-0000-0000-000000000002",
+      "decision": "REJECTED",
+      "checkingDescription": "Không đủ điều kiện nhận trả",
+      "stockDisposition": null
+    }
+  ]
+}
+```
+
+ACCEPTED cần IN_STOCK hoặc DAMAGED; REJECTED cần lý do và không có hướng kho.
+Không nhận RefundAmount từ client. Backend lấy snapshot đơn gốc qua contract IOrderReturnPricing
+của Ordering và adapter tại WebAPI, không đọc bảng module khác hoặc lấy giá catalog hiện tại.
+Giảm tiền hàng chung chia theo tỷ lệ giá trị dòng, làm tròn xuống rồi chia dư theo phần lẻ
+giảm dần, hòa theo ProductId. Tiền ròng mỗi dòng chia cho **tất cả serial đã giao**, kể cả
+serial không được trả trong phiếu này hoặc đã inactive, chia dư theo serial ordinal tăng dần.
+Không hoàn ship/giảm ship; snapshot dòng đã ròng dùng trực tiếp, không giảm hai lần.
+Thiếu giá gốc, serial gốc hoặc không tách được giảm hàng/ship trả lỗi
+`AFTERSALE.RETURN_PRICING_UNAVAILABLE` (422), không đoán số tiền.
+Nếu tất cả bị từ chối thì tiền được duyệt bằng 0 và không cần truy vấn giá.
+
+IAfterSaleTicketTransaction dùng PostgreSQL `SELECT ... FOR UPDATE` trên header phiếu,
+đọc lại trạng thái sau khi giữ khóa. Quyết định/tiền từng chiếc và Status=PROCESSING,
+ReviewedBy lấy từ token, ReviewedAt/UpdatedAt lấy giờ server được lưu trong một transaction.
+Repository từ chối ghi kết quả duyệt ngoài transaction đã khóa đúng phiếu. Lỗi ghi rollback
+cả header/items. Request lặp cùng nội dung trả quyết định, tiền và audit đã lưu, không đọc/tính
+lại giá; nội dung khác trả 409. Bước này chưa nhập kho, chưa bàn giao và chưa tạo/chi Refund;
+phiếu vẫn PROCESSING kể cả toàn bộ bị từ chối hoặc có tiền bằng 0.
+
+### Snapshot giảm giá và triển khai
+
+Ordering bổ sung nullable ProductDiscountAmount bằng migration `AddOrderProductDiscountSnapshot`.
+**Cần áp migration này vào DB đích trước khi chạy phiên bản mới**; phần 4 chỉ tạo file migration,
+không tự áp lên DB nghiệp vụ. Migration Up chỉ thêm một cột nullable, không xóa/ghi đè dữ liệu cũ.
+Checkout mới ghi đúng phần giảm hàng theo scope voucher (giảm ship ghi 0), giữ nguyên phép tính
+và hợp đồng checkout hiện tại. Đơn cũ giữ null: nếu tổng giảm bằng 0 có thể tính như không giảm;
+nếu có giảm nhưng thiếu cách tách hàng/ship thì báo thiếu dữ liệu, không tự backfill theo voucher hiện tại.
+
+### Kiểm tra phần 4
+
+```powershell
+dotnet test TechSalesBE/Tests/ModuleContracts.Tests/ModuleContracts.Tests.csproj --filter "FullyQualifiedName~ReturnRefundAllocation|FullyQualifiedName~ReviewReturnTicket|FullyQualifiedName~ReturnReviewPostgres|FullyQualifiedName~OrderReturnPricingSnapshot"
+```
+
+HTTP tests dùng DB SQLite tạm, adapter/contract/repository thật; test transaction SQLite chỉ dành
+cho test, không chứng minh row lock PostgreSQL. ReturnReviewPostgresTests dùng cùng
+TECHSALES_TEST_POSTGRES và database test riêng như phần 3: kiểm tra hai review đồng thời
+(cùng nội dung/khác nội dung), rollback sau SQL và hủy request chờ khóa. Thiếu cấu hình thì skip;
+không dùng DB nghiệp vụ để chạy các test này.

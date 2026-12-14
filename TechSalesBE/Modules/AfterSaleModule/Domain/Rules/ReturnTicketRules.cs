@@ -137,15 +137,22 @@ internal static class ReturnTicketRules
             throw new DomainException(DomainExceptionCode.InvalidReturnAmount, DomainExceptionMessage.InvalidReturnAmount);
         }
 
-        bool accepted = review.Decision == ReturnItemDecision.ACCEPTED
-            && review.StockDisposition.HasValue && Enum.IsDefined(review.StockDisposition.Value);
-        bool rejected = review.Decision == ReturnItemDecision.REJECTED
-            && !review.StockDisposition.HasValue && review.RefundAmount == ReturnTicketLimits.MinimumRefundAmount
-            && ValidReason(review.CheckingDescription);
-        if (!accepted && !rejected)
+        if (!ValidReviewDetails(review.Decision, review.CheckingDescription, review.StockDisposition)
+            || (review.Decision == ReturnItemDecision.REJECTED && review.RefundAmount != ReturnTicketLimits.MinimumRefundAmount))
         {
             throw new DomainException(DomainExceptionCode.InvalidReturnReview, DomainExceptionMessage.InvalidReturnReview);
         }
+    }
+
+    public static bool ValidReviewDetails(ReturnItemDecision decision, string? description, ReturnStockDisposition? disposition)
+    {
+        if (!ValidContactNote(description))
+        {
+            return false;
+        }
+        bool accepted = decision == ReturnItemDecision.ACCEPTED && disposition.HasValue && Enum.IsDefined(disposition.Value);
+        bool rejected = decision == ReturnItemDecision.REJECTED && !disposition.HasValue && ValidReason(description);
+        return accepted || rejected;
     }
 
     public static void EnsureSelection(List<ReturnTicketItem> items, List<Guid> ids, bool requireAll)

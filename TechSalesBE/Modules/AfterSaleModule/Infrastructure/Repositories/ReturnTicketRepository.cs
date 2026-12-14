@@ -1,4 +1,5 @@
 using AfterSaleModule.Application.Repositories;
+using AfterSaleModule.Application.Services;
 using AfterSaleModule.Domain.Entities;
 using AfterSaleModule.Domain.Rules;
 using AfterSaleModule.Domain.ValueObjects;
@@ -11,10 +12,31 @@ namespace AfterSaleModule.Infrastructure.Repositories;
 internal sealed class ReturnTicketRepository : IReturnTicketRepository
 {
     private readonly AfterSaleDbContext _db;
+    private readonly IAfterSaleTicketTransaction _transaction;
 
-    public ReturnTicketRepository(AfterSaleDbContext db)
+    public ReturnTicketRepository(AfterSaleDbContext db, IAfterSaleTicketTransaction transaction)
     {
         _db = db;
+        _transaction = transaction;
+    }
+
+    public async Task SaveReviewAsync(ReturnTicket ticket, CancellationToken cancellationToken)
+    {
+        _transaction.EnsureLocked(ticket.Id);
+        ReturnTicketDbModel row = await _db.ReturnTickets.Include(row => row.Items)
+            .SingleAsync(row => row.Id == ticket.Id, cancellationToken);
+        row.Status = ticket.Status;
+        row.ReviewedBy = ticket.ReviewedBy;
+        row.ReviewedAt = ticket.ReviewedAt;
+        row.UpdatedAt = ticket.UpdatedAt;
+        foreach (ReturnTicketItem item in ticket.Items)
+        {
+            ReturnTicketItemDbModel stored = row.Items.Single(stored => stored.Id == item.Id);
+            stored.Decision = item.Decision;
+            stored.CheckingDescription = item.CheckingDescription;
+            stored.RefundAmount = item.RefundAmount;
+            stored.StockDisposition = item.StockDisposition;
+        }
     }
 
     public async Task AddAsync(ReturnTicket ticket, CancellationToken cancellationToken)

@@ -92,9 +92,13 @@ public sealed class ReturnIntakePostgresTests
         }
     }
 
-    private sealed class SerialData : IAfterSaleOrders, IAfterSaleInventory
+    internal sealed class SerialData : IAfterSaleOrders, IAfterSaleInventory, IReturnOrderPricing
     {
         private int _lookups;
+        internal int PriceReads;
+        internal bool PauseFirstPrice { get; set; }
+        internal TaskCompletionSource<bool> PriceEntered { get; } = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource<bool> ReleasePrice { get; } = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         internal bool PauseFirstLookup { get; set; }
         internal Guid OrderId { get; } = Guid.NewGuid();
         internal Guid CustomerId { get; } = Guid.NewGuid();
@@ -124,9 +128,21 @@ public sealed class ReturnIntakePostgresTests
             return Task.FromResult(Keys.Where(key => key.SerialNumber == serialNumber && (!productId.HasValue || key.ProductId == productId.Value))
                 .Select(key => new AfterSaleUnit(key.ProductId, key.SerialNumber, "SOLD")).ToList());
         }
+
+        public async Task<ReturnOrderPricing?> GetAsync(Guid orderId, CancellationToken cancellationToken)
+        {
+            int reads = Interlocked.Increment(ref PriceReads);
+            if (PauseFirstPrice && reads == 1)
+            {
+                PriceEntered.TrySetResult(true);
+                await ReleasePrice.Task.WaitAsync(cancellationToken);
+            }
+            return new ReturnOrderPricing(OrderId, CustomerId, "DELIVERED", 200000, 0, 0, 200000, 0,
+                Keys.Select(key => new ReturnOrderLinePricing(key.ProductId, 100000, 1, new List<string> { key.SerialNumber })).ToList());
+        }
     }
 
-    private sealed class PostgresStore : IAsyncDisposable
+    internal sealed class PostgresStore : IAsyncDisposable
     {
         private readonly string _maintenanceConnection;
         private readonly string _databaseName;
@@ -170,6 +186,7 @@ public sealed class ReturnIntakePostgresTests
             SerialData data = new SerialData();
             services.AddSingleton<IAfterSaleOrders>(data);
             services.AddSingleton<IAfterSaleInventory>(data);
+            services.AddSingleton<IReturnOrderPricing>(data);
             AfterSaleSaveFailureInterceptor saveFailure = new AfterSaleSaveFailureInterceptor();
             services.AddDbContext<AfterSaleDbContext>(options => options.AddInterceptors(saveFailure));
             PostgresStore store = new PostgresStore(maintenance, name, connection.ConnectionString,
@@ -199,14 +216,15 @@ public sealed class ReturnIntakePostgresTests
                 Guid.NewGuid(), "Hàng lỗi", "Người mang hàng", "0901234567", null, keys), cancellationToken);
         }
 
-        internal async Task WaitForLockAsync()
+        internal async Task WaitForLockAsync(bool ticketLock = false)
         {
             await using NpgsqlConnection observer = new NpgsqlConnection(_connection);
             await observer.OpenAsync();
             await using NpgsqlCommand query = new NpgsqlCommand("""
                 SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database()
-                    AND wait_event_type = 'Lock' AND query LIKE '%pg_advisory_xact_lock%')
+                    AND wait_event_type = 'Lock' AND query LIKE @queryPattern)
                 """, observer);
+            query.Parameters.AddWithValue("queryPattern", ticketLock ? "%ReturnTicket%FOR UPDATE%" : "%pg_advisory_xact_lock%");
             using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             while (!Equals(await query.ExecuteScalarAsync(timeout.Token), true))
             {

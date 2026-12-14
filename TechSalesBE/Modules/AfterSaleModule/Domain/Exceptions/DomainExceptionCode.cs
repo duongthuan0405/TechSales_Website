@@ -17,4 +17,5 @@ internal static partial class DomainExceptionCode
     public const string InvalidReturnSelection = "AFTERSALE.INVALID_RETURN_SELECTION";
     public const string ReturnHandoverRequired = "AFTERSALE.RETURN_HANDOVER_REQUIRED";
     public const string ReturnCancellationConflict = "AFTERSALE.RETURN_CANCELLATION_CONFLICT";
+    public const string ReturnPricingUnavailable = "AFTERSALE.RETURN_PRICING_UNAVAILABLE";
 }
