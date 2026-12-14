@@ -21,4 +21,10 @@ internal static partial class DomainExceptionMessage
     public const string InvalidReturnSelection = "Danh sách hàng phải đúng phiếu, không rỗng, không trùng và phù hợp thao tác.";
     public const string ReturnHandoverRequired = "Chỉ được hủy sau khi đã thực trả toàn bộ hàng cho khách.";
     public const string ReturnCancellationConflict = "Phiếu đã hủy; không được thay đổi lý do hoặc dấu vết hủy.";
+    public const string SerialNoSale = "Chưa tìm thấy đơn mua của chiếc hàng này.";
+    public const string SerialOrderNotDelivered = "Lần bán hiện tại chưa ở trạng thái đã giao; không được dùng lại chủ của đơn cũ.";
+    public const string SerialUnitNotFound = "Không tìm thấy thiết bị tương ứng trong Inventory.";
+    public const string SerialUnitNotSold = "Thiết bị không còn ở trạng thái đã bán.";
+    public const string SerialAlreadyReturned = "Chiếc hàng đã được nhận trả ở lần bán hiện tại.";
+    public const string SerialHeldByTicket = "Chiếc hàng đang được phiếu Return hoặc Repair giữ, chưa xử lý kho hoặc giao lại khách.";
 }
