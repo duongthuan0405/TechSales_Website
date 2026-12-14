@@ -8,6 +8,22 @@ namespace AfterSaleModule.Domain.Rules;
 
 internal static class ReturnTicketLifecycleRules
 {
+    public static List<Guid> InventoryItemIds(List<ReturnTicketItem> items)
+    {
+        return items.Where(item => item.Decision == ReturnItemDecision.ACCEPTED).Select(item => item.Id).ToList();
+    }
+
+    public static List<ReturnTicketItem> RejectedItems(List<ReturnTicketItem> items)
+    {
+        return items.Where(item => item.Decision == ReturnItemDecision.REJECTED).ToList();
+    }
+
+    public static bool ValidHandoverIds(List<Guid>? ids)
+    {
+        return ids != null && ids.Count >= Constants.ReturnTicketLimits.MinimumItemCount
+            && ids.All(ReturnTicketRules.ValidId) && ids.Distinct().Count() == ids.Count;
+    }
+
     public static void EnsureReview(ReturnTicketStatus status, List<ReturnTicketItem> items, List<ReturnItemReview> reviews)
     {
         if (reviews == null || reviews.Any(review => review == null))

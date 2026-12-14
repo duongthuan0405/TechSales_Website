@@ -39,6 +39,19 @@ internal sealed class ReturnTicketRepository : IReturnTicketRepository
         }
     }
 
+    public async Task SaveProgressAsync(ReturnTicket ticket, CancellationToken cancellationToken)
+    {
+        _transaction.EnsureLocked(ticket.Id);
+        ReturnTicketDbModel row = await _db.ReturnTickets.Include(row => row.Items).SingleAsync(row => row.Id == ticket.Id, cancellationToken);
+        row.UpdatedAt = ticket.UpdatedAt;
+        foreach (ReturnTicketItem item in ticket.Items)
+        {
+            ReturnTicketItemDbModel stored = row.Items.Single(stored => stored.Id == item.Id);
+            stored.InventoryProcessedAt = item.InventoryProcessedAt;
+            stored.ReturnedToCustomerAt = item.ReturnedToCustomerAt;
+        }
+    }
+
     public async Task AddAsync(ReturnTicket ticket, CancellationToken cancellationToken)
     {
         ReturnTicketDbModel row = new ReturnTicketDbModel

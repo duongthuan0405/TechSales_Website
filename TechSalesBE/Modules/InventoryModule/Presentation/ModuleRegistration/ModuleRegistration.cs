@@ -18,6 +18,8 @@ public static class ModuleRegistration
         this IServiceCollection services, IConfiguration configuration)
     {
         services.AddInventoryPersistence(configuration);
+        services.AddScoped<InventoryModule.Contracts.IReturnInventory, ReturnInventory>();
+        services.AddScoped<IReturnStockStore, ReturnStockStore>();
         services.AddScoped<InventoryModule.Contracts.ISerialUnitQuery, SerialUnitQuery>();
         services.AddScoped<InventoryModule.Contracts.IInventoryQuery, InventoryQuery>();
         services.AddScoped<InventoryModule.Contracts.IAvailableProductUnits, AvailableProductUnits>();

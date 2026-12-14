@@ -5,6 +5,8 @@ namespace AfterSaleModule.Application.Exceptions;
 
 internal static class BusinessExceptionMessage
 {
+    public const string ReturnInventoryRetryCode = "AFTERSALE.INVENTORY_RETRY_REQUIRED";
+    public const string ReturnInventoryRetry = "Chưa xác nhận được kết quả nhận kho. Thử lại cùng phiếu; hệ thống dùng lại mã từng chiếc để tránh cộng kho trùng.";
     public static string InvalidSerial => DomainExceptionMessage.InvalidReturnSerial;
     public const string InvalidProductId = "Mã sản phẩm dùng để tra cứu không hợp lệ.";
     public const string InvalidActorId = "Danh tính người thực hiện không hợp lệ.";

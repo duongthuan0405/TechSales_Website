@@ -4,6 +4,8 @@ namespace InventoryModule.Domain.Exceptions;
 
 internal static class DomainExceptionMessage
 {
+    public const string InvalidReturn = "Không thể nhận trả: mã thao tác, thiết bị hoặc hướng kho không hợp lệ; thiết bị phải đang SOLD.";
+    public const string ReturnConflict = "Mã nhận trả đã được dùng với nội dung khác.";
     public const string InsufficientAvailableSerials = "Không đủ serial còn trong kho để gợi ý đúng số lượng của đơn hàng.";
     public const string InvalidProductId = "Mã sản phẩm không hợp lệ.";
     public const string InvalidStockQuantity = "Số lượng tồn khả dụng và số lượng giữ chỗ phải lớn hơn hoặc bằng 0.";

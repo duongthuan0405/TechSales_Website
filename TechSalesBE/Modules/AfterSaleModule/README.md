@@ -180,3 +180,41 @@ cho test, không chứng minh row lock PostgreSQL. ReturnReviewPostgresTests dù
 TECHSALES_TEST_POSTGRES và database test riêng như phần 3: kiểm tra hai review đồng thời
 (cùng nội dung/khác nội dung), rollback sau SQL và hủy request chờ khóa. Thiếu cấu hình thì skip;
 không dùng DB nghiệp vụ để chạy các test này.
+
+## Nhận kho và bàn giao hàng bị từ chối (phần 5–6)
+
+Hai API chỉ dành cho Staff, Business Admin, Technical Admin:
+
+| HTTP | Route | Đầu vào |
+|---|---|---|
+| POST | `/api/after-sale/returns/management/{ticketId}/inventory` | Không cần body |
+| POST | `/api/after-sale/returns/management/{ticketId}/deliver-rejected` | `{ "itemIds": ["guid-cua-item-da-thuc-giao"] }` |
+
+Nhận kho lấy các chiếc ACCEPTED và hướng kho đã chốt từ DB, không nhận hướng mới từ client.
+Contract IReturnInventory của Inventory nhận ItemId làm OperationId; cùng mã/cùng payload
+trả receipt cũ, cùng mã/khác payload trả xung đột. Receipt, SOLD→IN_STOCK/DAMAGED và thay đổi
+Quantity được commit cùng transaction Inventory. Chỉ IN_STOCK tăng tồn bán được, ReservedQuantity
+giữ nguyên. Receipt vẫn được giữ sau khi thiết bị bán lại, vì thế retry cũ không nhận hàng lần nữa.
+PostgreSQL khóa mã thao tác, dòng tồn rồi dòng thiết bị; không dùng OrderReservation.Release
+và không sửa lịch sử serial Ordering.
+
+AfterSale xử lý từng chiếc trong transaction khóa phiếu riêng. Chỉ khi provider xác nhận mới
+ghi InventoryProcessedAt. HTTP 200 trả Items gồm ItemId, InventoryProcessedAt, ErrorCode,
+ErrorMessage: phải kiểm tra từng item, không coi HTTP 200 là tất cả thành công. Chiếc lỗi để
+timestamp null và thử lại cùng phiếu; các chiếc đã xác nhận được bỏ qua. Provider thành công
+nhưng mất phản hồi hoặc AfterSale rollback thì receipt chống cộng kho lần hai khi retry.
+Hai module không có transaction phân tán; tiến độ có thể tạm lệch và được phục hồi bằng retry.
+
+Bàn giao kiểm tra toàn bộ ItemIds trước khi ghi: không rỗng/trùng/ngoài phiếu hoặc chứa chiếc
+ACCEPTED/PENDING. Chỉ ghi ReturnedToCustomerAt cho chiếc REJECTED đã thực giao; response
+chứa tất cả chiếc REJECTED với timestamp null nếu còn chờ. Có thể giao từng đợt; gửi lại giữ
+nguyên mốc cũ. Hai thao tác không tạo Refund và không tự hoàn tất phiếu.
+
+Trước khi chạy bản này cần áp migration Inventory `AddReturnStockOperations` vào DB đích.
+Migration Up chỉ thêm bảng ReturnStockOperation; không chỉnh/xóa dữ liệu cũ. Không có migration
+nào được tự áp vào DB nghiệp vụ trong quá trình triển khai phần 5–6.
+
+ReturnProgressHttpTests kiểm tra API với contract/adapter/store thật trên SQLite tạm, bao gồm
+mất phản hồi sau commit, lỗi ghi AfterSale/Inventory và partial retry. ReturnStockPostgresTests
+kiểm tra gọi đồng thời cùng mã và cùng sản phẩm khác mã, dùng TECHSALES_TEST_POSTGRES trên
+DB test riêng như phần trước; thiếu cấu hình thì skip. SQLite không chứng minh khóa PostgreSQL.

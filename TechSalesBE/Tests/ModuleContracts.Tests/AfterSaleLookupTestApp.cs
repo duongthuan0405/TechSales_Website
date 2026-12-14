@@ -46,7 +46,7 @@ internal sealed class AfterSaleLookupTestApp : IAsyncDisposable
         SaveFailure = saveFailure;
     }
 
-    internal static async Task<AfterSaleLookupTestApp> CreateAsync()
+    internal static async Task<AfterSaleLookupTestApp> CreateAsync(Action<IServiceCollection>? configure = null)
     {
         List<SqliteConnection> connections = new List<SqliteConnection>();
         for (int index = 0; index < 3; index++)
@@ -81,6 +81,7 @@ internal sealed class AfterSaleLookupTestApp : IAsyncDisposable
         builder.Services.AddAuthentication("AfterSaleTest")
             .AddScheme<AuthenticationSchemeOptions, OrderingTestAuthenticationHandler>("AfterSaleTest", options => { });
         builder.Services.AddAuthorization();
+        configure?.Invoke(builder.Services);
         WebApplication app = builder.Build();
         app.UseMiddleware<GlobalExceptionMiddleware>();
         app.UseAuthentication();
