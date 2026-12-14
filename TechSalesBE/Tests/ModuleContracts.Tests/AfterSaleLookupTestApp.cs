@@ -1,6 +1,8 @@
 using AfterSaleModule.Infrastructure.Persistence;
 using AfterSaleModule.Infrastructure.Persistence.Models;
 using AfterSaleModule.Domain.Enums;
+using AfterSaleModule.Application.Services;
+using System.Net.Http.Json;
 using InventoryModule.Domain.Enums;
 using InventoryModule.Infrastructure.Persistence;
 using InventoryModule.Infrastructure.Persistence.Models;
@@ -32,14 +34,16 @@ internal sealed class AfterSaleLookupTestApp : IAsyncDisposable
     private readonly List<SqliteConnection> _connections;
     private readonly HttpClient _client;
     internal OrderingSaveFailureInterceptor WriteGuard { get; }
+    internal AfterSaleSaveFailureInterceptor SaveFailure { get; }
 
     private AfterSaleLookupTestApp(WebApplication app, List<SqliteConnection> connections,
-        OrderingSaveFailureInterceptor writeGuard)
+        OrderingSaveFailureInterceptor writeGuard, AfterSaleSaveFailureInterceptor saveFailure)
     {
         _app = app;
         _connections = connections;
         _client = app.GetTestClient();
         WriteGuard = writeGuard;
+        SaveFailure = saveFailure;
     }
 
     internal static async Task<AfterSaleLookupTestApp> CreateAsync()
@@ -65,9 +69,13 @@ internal sealed class AfterSaleLookupTestApp : IAsyncDisposable
         InventoryRegistration.RegisterModule(builder.Services, builder.Configuration);
         IntegrationRegistration.RegisterModule(builder.Services, builder.Environment);
         OrderingSaveFailureInterceptor writeGuard = new OrderingSaveFailureInterceptor();
+        AfterSaleSaveFailureInterceptor saveFailure = new AfterSaleSaveFailureInterceptor();
         ReplaceDatabase<OrderingDbContext>(builder.Services, connections[0], writeGuard, convertOrderingTimes: true);
         ReplaceDatabase<InventoryDbContext>(builder.Services, connections[1], writeGuard);
         ReplaceDatabase<AfterSaleDbContext>(builder.Services, connections[2], writeGuard);
+        builder.Services.AddDbContext<AfterSaleDbContext>(options => options.AddInterceptors(saveFailure));
+        builder.Services.AddSingleton<AfterSaleSqliteWriteGate>();
+        builder.Services.AddScoped<IAfterSaleIntakeTransaction, SqliteAfterSaleIntakeTransaction>();
         builder.Services.AddTransient<GlobalExceptionMiddleware>();
         builder.Services.AddAuthentication("AfterSaleTest")
             .AddScheme<AuthenticationSchemeOptions, OrderingTestAuthenticationHandler>("AfterSaleTest", options => { });
@@ -84,7 +92,7 @@ internal sealed class AfterSaleLookupTestApp : IAsyncDisposable
             await scope.ServiceProvider.GetRequiredService<InventoryDbContext>().Database.EnsureCreatedAsync();
             await scope.ServiceProvider.GetRequiredService<AfterSaleDbContext>().Database.EnsureCreatedAsync();
         }
-        return new AfterSaleLookupTestApp(app, connections, writeGuard);
+        return new AfterSaleLookupTestApp(app, connections, writeGuard, saveFailure);
     }
 
     private static void ReplaceDatabase<TContext>(IServiceCollection services, SqliteConnection connection,
@@ -99,6 +107,10 @@ internal sealed class AfterSaleLookupTestApp : IAsyncDisposable
             if (convertOrderingTimes)
             {
                 options.ReplaceService<IModelCustomizer, OrderSqliteModelCustomizer>();
+            }
+            if (typeof(TContext) == typeof(AfterSaleDbContext))
+            {
+                options.ReplaceService<IModelCustomizer, AfterSaleSqliteModelCustomizer>();
             }
         });
     }
@@ -117,11 +129,21 @@ internal sealed class AfterSaleLookupTestApp : IAsyncDisposable
 
     internal async Task<HttpResponseMessage> GetAsync(string query, string? role = "Staff", Guid? actor = null)
     {
-        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "/api/after-sale/serials/lookup?" + query);
+        return await SendAsync(HttpMethod.Get, "/api/after-sale/serials/lookup?" + query, role: role, actor: actor);
+    }
+
+    internal async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body = null,
+        string? role = "Staff", Guid? actor = null)
+    {
+        using HttpRequestMessage request = new HttpRequestMessage(method, path);
         if (role != null)
         {
             request.Headers.Add("X-Test-Actor", (actor ?? Guid.NewGuid()).ToString());
             request.Headers.Add("X-Test-Role", role);
+        }
+        if (body != null)
+        {
+            request.Content = JsonContent.Create(body);
         }
         return await _client.SendAsync(request);
     }

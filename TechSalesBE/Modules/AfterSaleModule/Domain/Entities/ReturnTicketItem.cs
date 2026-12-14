@@ -45,6 +45,14 @@ internal sealed class ReturnTicketItem
             ReturnItemDecision.PENDING, null, null, null, null, null);
     }
 
+    internal static ReturnTicketItem Restore(Guid id, Guid ticketId, Guid productId, string serialNumber,
+        ReturnItemDecision decision, string? checkingDescription, long? refundAmount,
+        ReturnStockDisposition? stockDisposition, DateTimeOffset? inventoryProcessedAt, DateTimeOffset? returnedToCustomerAt)
+    {
+        return new ReturnTicketItem(id, ticketId, productId, serialNumber, decision, checkingDescription,
+            refundAmount, stockDisposition, inventoryProcessedAt, returnedToCustomerAt);
+    }
+
     internal ReturnTicketItem WithReview(ReturnItemReview review)
     {
         ReturnTicketRules.EnsureReviewTarget(Id, review);

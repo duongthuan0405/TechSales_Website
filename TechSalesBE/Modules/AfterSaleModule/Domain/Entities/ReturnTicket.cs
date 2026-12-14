@@ -51,6 +51,7 @@ internal sealed class ReturnTicket
     {
         ReturnTicketRules.EnsureId(createdBy);
         ReturnTicketRules.EnsureContact(contactName, contactPhone);
+        ReturnTicketRules.EnsureContactNote(contactNote);
         ReturnTicketRules.EnsureReason(reasonDescription);
         ReturnTicketRules.EnsureIntake(orderId, customerId, units);
 
@@ -62,6 +63,22 @@ internal sealed class ReturnTicket
             ticket._items.Add(ReturnTicketItem.Create(ticket.Id, unit.ProductId, unit.SerialNumber));
         }
 
+        return ticket;
+    }
+
+    internal static ReturnTicket Restore(Guid id, Guid orderId, Guid customerId, Guid createdBy,
+        string reasonDescription, string contactName, string contactPhone, string? contactNote,
+        DateTimeOffset createdAt, DateTimeOffset updatedAt, ReturnTicketStatus status,
+        Guid? reviewedBy, DateTimeOffset? reviewedAt, DateTimeOffset? completedAt, List<ReturnTicketItem> items)
+    {
+        ReturnTicket ticket = new ReturnTicket(id, orderId, customerId, createdBy,
+            reasonDescription, contactName, contactPhone, contactNote, createdAt);
+        ticket.UpdatedAt = updatedAt;
+        ticket.Status = status;
+        ticket.ReviewedBy = reviewedBy;
+        ticket.ReviewedAt = reviewedAt;
+        ticket.CompletedAt = completedAt;
+        ticket._items.AddRange(items);
         return ticket;
     }
 

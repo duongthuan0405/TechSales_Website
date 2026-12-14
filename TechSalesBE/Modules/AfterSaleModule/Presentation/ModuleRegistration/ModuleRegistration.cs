@@ -2,6 +2,7 @@ using AfterSaleModule.Infrastructure.Persistence;
 using AfterSaleModule.Application.Repositories;
 using AfterSaleModule.Application.Services;
 using AfterSaleModule.Infrastructure.Repositories;
+using AfterSaleModule.Infrastructure.Services;
 using CommonModule.Application.Behaviors;
 using CommonModule.Presentation.Configuration;
 using FluentValidation;
@@ -22,6 +23,9 @@ public static class ModuleRegistration
         services.AddVietnameseResponses();
         services.AddScoped<IAfterSaleSerialHistoryRepository, AfterSaleSerialHistoryRepository>();
         services.AddScoped<AfterSaleSerialLookup>();
+        services.AddScoped<IReturnTicketRepository, ReturnTicketRepository>();
+        services.AddScoped<IAfterSaleIntakeTransaction, AfterSaleIntakeTransaction>();
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.AddMediatR(options =>
         {
             options.RegisterServicesFromAssembly(typeof(ModuleRegistration).Assembly);

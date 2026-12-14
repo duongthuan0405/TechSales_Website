@@ -42,6 +42,19 @@ internal static class ReturnTicketRules
         }
     }
 
+    public static bool ValidContactNote(string? value)
+    {
+        return value == null || !value.Contains('\0');
+    }
+
+    public static void EnsureContactNote(string? value)
+    {
+        if (!ValidContactNote(value))
+        {
+            throw new DomainException(DomainExceptionCode.InvalidReturnContact, DomainExceptionMessage.InvalidReturnContactNote);
+        }
+    }
+
     public static bool ValidReason(string? value)
     {
         return !string.IsNullOrWhiteSpace(value) && !value.Contains('\0');
