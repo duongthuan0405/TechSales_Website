@@ -49,6 +49,9 @@ internal sealed class RepairTicketRepository : IRepairTicketRepository
                 CustomerApprovalRecordedBy = item.CustomerApprovalRecordedBy,
                 RepairFinishedAt = item.RepairFinishedAt,
                 DeliveredToCustomerAt = item.DeliveredToCustomerAt,
+                CancellationReason = item.CancellationReason,
+                CancelledBy = item.CancelledBy,
+                CancelledAt = item.CancelledAt,
                 UpdatedAt = item.UpdatedAt
             }).ToList()
         };
@@ -73,7 +76,8 @@ internal sealed class RepairTicketRepository : IRepairTicketRepository
                 item.ReceivedCondition, item.RepairType, item.CheckingResult,
                 item.SolutionDescription, item.TotalAmount, item.CustomerApprovedAt,
                 item.CustomerApprovalRecordedBy, item.RepairFinishedAt,
-                item.DeliveredToCustomerAt, item.UpdatedAt))
+                item.DeliveredToCustomerAt, item.UpdatedAt, item.CancellationReason,
+                item.CancelledBy, item.CancelledAt))
             .ToList();
         return RepairTicket.Restore(row.Id, row.CustomerId, row.ContactName, row.ContactPhone,
             row.ContactNote, row.CreatedBy, row.Note, row.CreatedAt, row.UpdatedAt,
@@ -155,5 +159,25 @@ internal sealed class RepairTicketRepository : IRepairTicketRepository
             storedItem.DeliveredToCustomerAt = item.DeliveredToCustomerAt;
             storedItem.UpdatedAt = item.UpdatedAt;
         }
+    }
+
+    public async Task SaveCancellationAsync(RepairTicket ticket, Guid itemId,
+        CancellationToken cancellationToken)
+    {
+        _transaction.EnsureRepairLocked(ticket.Id);
+        RepairTicketDbModel row = await _db.RepairTickets.Include(stored => stored.Items)
+            .SingleAsync(stored => stored.Id == ticket.Id, cancellationToken);
+        RepairTicketItem item = ticket.Items.Single(stored => stored.Id == itemId);
+        RepairTicketItemDbModel storedItem = row.Items.Single(stored => stored.Id == itemId);
+
+        row.UpdatedAt = ticket.UpdatedAt;
+        row.CompletedAt = ticket.CompletedAt;
+        storedItem.Status = item.Status;
+        storedItem.TotalAmount = item.TotalAmount;
+        storedItem.CancellationReason = item.CancellationReason;
+        storedItem.CancelledBy = item.CancelledBy;
+        storedItem.CancelledAt = item.CancelledAt;
+        storedItem.DeliveredToCustomerAt = item.DeliveredToCustomerAt;
+        storedItem.UpdatedAt = item.UpdatedAt;
     }
 }

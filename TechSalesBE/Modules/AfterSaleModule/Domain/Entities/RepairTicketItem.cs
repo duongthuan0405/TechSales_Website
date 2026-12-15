@@ -22,6 +22,9 @@ internal sealed class RepairTicketItem
     public Guid? CustomerApprovalRecordedBy { get; }
     public DateTimeOffset? RepairFinishedAt { get; }
     public DateTimeOffset? DeliveredToCustomerAt { get; }
+    public string? CancellationReason { get; }
+    public Guid? CancelledBy { get; }
+    public DateTimeOffset? CancelledAt { get; }
     public DateTimeOffset UpdatedAt { get; }
 
     private RepairTicketItem(Guid id, Guid repairTicketId, RepairIntakeItemData data, DateTimeOffset now)
@@ -42,7 +45,9 @@ internal sealed class RepairTicketItem
         string receivedCondition, RepairType? repairType, string? checkingResult,
         string? solutionDescription, long? totalAmount, DateTimeOffset? customerApprovedAt,
         Guid? customerApprovalRecordedBy, DateTimeOffset? repairFinishedAt,
-        DateTimeOffset? deliveredToCustomerAt, DateTimeOffset updatedAt)
+        DateTimeOffset? deliveredToCustomerAt, DateTimeOffset updatedAt,
+        string? cancellationReason = null, Guid? cancelledBy = null,
+        DateTimeOffset? cancelledAt = null)
     {
         Id = id;
         RepairTicketId = repairTicketId;
@@ -60,6 +65,9 @@ internal sealed class RepairTicketItem
         CustomerApprovalRecordedBy = customerApprovalRecordedBy;
         RepairFinishedAt = repairFinishedAt;
         DeliveredToCustomerAt = deliveredToCustomerAt;
+        CancellationReason = cancellationReason;
+        CancelledBy = cancelledBy;
+        CancelledAt = cancelledAt?.ToUniversalTime();
         UpdatedAt = updatedAt.ToUniversalTime();
     }
 
@@ -75,12 +83,13 @@ internal sealed class RepairTicketItem
         string? checkingResult, string? solutionDescription, long? totalAmount,
         DateTimeOffset? customerApprovedAt, Guid? customerApprovalRecordedBy,
         DateTimeOffset? repairFinishedAt, DateTimeOffset? deliveredToCustomerAt,
-        DateTimeOffset updatedAt)
+        DateTimeOffset updatedAt, string? cancellationReason = null,
+        Guid? cancelledBy = null, DateTimeOffset? cancelledAt = null)
     {
         return new RepairTicketItem(id, repairTicketId, orderId, productId, serialNumber, status,
             problemDescription, receivedCondition, repairType, checkingResult, solutionDescription,
             totalAmount, customerApprovedAt, customerApprovalRecordedBy, repairFinishedAt,
-            deliveredToCustomerAt, updatedAt);
+            deliveredToCustomerAt, updatedAt, cancellationReason, cancelledBy, cancelledAt);
     }
 
     internal RepairTicketItem WithReview(RepairItemReview review, DateTimeOffset now)
@@ -90,7 +99,7 @@ internal sealed class RepairTicketItem
             ProblemDescription, ReceivedCondition, review.RepairType,
             review.CheckingResult!.Trim(), review.SolutionDescription!.Trim(), review.TotalAmount,
             CustomerApprovedAt, CustomerApprovalRecordedBy, RepairFinishedAt,
-            DeliveredToCustomerAt, now);
+            DeliveredToCustomerAt, now, CancellationReason, CancelledBy, CancelledAt);
     }
 
     internal RepairTicketItem ApproveQuote(Guid actorId, DateTimeOffset now)
@@ -104,7 +113,8 @@ internal sealed class RepairTicketItem
         DateTimeOffset approvedAt = now.ToUniversalTime();
         return new RepairTicketItem(Id, RepairTicketId, OrderId, ProductId, SerialNumber, Status,
             ProblemDescription, ReceivedCondition, RepairType, CheckingResult, SolutionDescription,
-            TotalAmount, approvedAt, actorId, RepairFinishedAt, DeliveredToCustomerAt, approvedAt);
+            TotalAmount, approvedAt, actorId, RepairFinishedAt, DeliveredToCustomerAt, approvedAt,
+            CancellationReason, CancelledBy, CancelledAt);
     }
 
     internal RepairTicketItem StartRepair(DateTimeOffset now)
@@ -118,7 +128,8 @@ internal sealed class RepairTicketItem
         return new RepairTicketItem(Id, RepairTicketId, OrderId, ProductId, SerialNumber,
             RepairTicketItemStatus.IN_PROGRESS, ProblemDescription, ReceivedCondition,
             RepairType, CheckingResult, SolutionDescription, TotalAmount, CustomerApprovedAt,
-            CustomerApprovalRecordedBy, RepairFinishedAt, DeliveredToCustomerAt, now);
+            CustomerApprovalRecordedBy, RepairFinishedAt, DeliveredToCustomerAt, now,
+            CancellationReason, CancelledBy, CancelledAt);
     }
 
     internal RepairTicketItem FinishRepair(string? solutionDescription, DateTimeOffset now)
@@ -134,7 +145,7 @@ internal sealed class RepairTicketItem
             RepairTicketItemStatus.READY_FOR_PICKUP, ProblemDescription, ReceivedCondition,
             RepairType, CheckingResult, solutionDescription!.Trim(), TotalAmount,
             CustomerApprovedAt, CustomerApprovalRecordedBy, finishedAt,
-            DeliveredToCustomerAt, finishedAt);
+            DeliveredToCustomerAt, finishedAt, CancellationReason, CancelledBy, CancelledAt);
     }
 
     internal RepairTicketItem Deliver(DateTimeOffset now)
@@ -150,6 +161,25 @@ internal sealed class RepairTicketItem
             RepairTicketItemStatus.COMPLETED, ProblemDescription, ReceivedCondition,
             RepairType, CheckingResult, SolutionDescription, TotalAmount,
             CustomerApprovedAt, CustomerApprovalRecordedBy, RepairFinishedAt,
-            deliveredAt, deliveredAt);
+            deliveredAt, deliveredAt, CancellationReason, CancelledBy, CancelledAt);
+    }
+
+    internal RepairTicketItem Cancel(string? cancellationReason, Guid cancelledBy,
+        bool returnedToCustomer, DateTimeOffset now)
+    {
+        bool alreadyCancelled = RepairTicketCancellationRules.EnsureCanCancel(
+            this, cancellationReason, cancelledBy);
+        if (alreadyCancelled)
+        {
+            return this;
+        }
+
+        DateTimeOffset cancelledAt = now.ToUniversalTime();
+        DateTimeOffset? deliveredAt = returnedToCustomer ? cancelledAt : null;
+        return new RepairTicketItem(Id, RepairTicketId, OrderId, ProductId, SerialNumber,
+            RepairTicketItemStatus.CANCELLED, ProblemDescription, ReceivedCondition,
+            RepairType, CheckingResult, SolutionDescription, 0, CustomerApprovedAt,
+            CustomerApprovalRecordedBy, RepairFinishedAt, deliveredAt, cancelledAt,
+            cancellationReason!.Trim(), cancelledBy, cancelledAt);
     }
 }

@@ -18,4 +18,5 @@ internal static class ResponseMessage
     public const string RepairItemFinished = "Đã ghi nhận thiết bị sửa xong và chờ khách nhận.";
     public const string RepairBillingRetrieved = "Lấy thông tin phí sửa chữa thành công.";
     public const string RepairItemsDelivered = "Đã ghi nhận bàn giao thiết bị sửa chữa.";
+    public const string RepairItemCancelled = "Đã hủy tiếp nhận thiết bị sửa chữa.";
 }

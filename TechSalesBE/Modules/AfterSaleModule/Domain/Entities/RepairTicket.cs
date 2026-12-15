@@ -162,6 +162,38 @@ internal sealed class RepairTicket
         return finishedItem;
     }
 
+    internal RepairTicketItem CancelRepairItem(Guid itemId, string? cancellationReason,
+        Guid cancelledBy, bool returnedToCustomer, DateTimeOffset now)
+    {
+        if (itemId == Guid.Empty)
+        {
+            throw new DomainException(DomainExceptionCode.InvalidRepairCancellation,
+                DomainExceptionMessage.InvalidRepairCancellation);
+        }
+
+        int itemIndex = _items.FindIndex(item => item.Id == itemId);
+        if (itemIndex < 0)
+        {
+            throw new DomainException(DomainExceptionCode.InvalidRepairCancellation,
+                DomainExceptionMessage.InvalidRepairCancellation);
+        }
+
+        RepairTicketItem existingItem = _items[itemIndex];
+        RepairTicketItem cancelledItem = existingItem.Cancel(cancellationReason, cancelledBy,
+            returnedToCustomer, now);
+        if (!ReferenceEquals(existingItem, cancelledItem))
+        {
+            _items[itemIndex] = cancelledItem;
+            UpdatedAt = now.ToUniversalTime();
+            if (RepairTicketDeliveryRules.IsTicketClosed(Status) && !CompletedAt.HasValue)
+            {
+                CompletedAt = UpdatedAt;
+            }
+        }
+
+        return cancelledItem;
+    }
+
     internal List<RepairTicketItem> DeliverItems(List<Guid>? itemIds, DateTimeOffset now)
     {
         RepairTicketDeliveryRules.EnsureValidSelection(itemIds, _items);
