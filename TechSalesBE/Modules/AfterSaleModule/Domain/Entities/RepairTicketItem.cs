@@ -120,4 +120,20 @@ internal sealed class RepairTicketItem
             RepairType, CheckingResult, SolutionDescription, TotalAmount, CustomerApprovedAt,
             CustomerApprovalRecordedBy, RepairFinishedAt, DeliveredToCustomerAt, now);
     }
+
+    internal RepairTicketItem FinishRepair(string? solutionDescription, DateTimeOffset now)
+    {
+        bool alreadyFinished = RepairTicketRules.EnsureCanFinishRepair(this, solutionDescription);
+        if (alreadyFinished)
+        {
+            return this;
+        }
+
+        DateTimeOffset finishedAt = now.ToUniversalTime();
+        return new RepairTicketItem(Id, RepairTicketId, OrderId, ProductId, SerialNumber,
+            RepairTicketItemStatus.READY_FOR_PICKUP, ProblemDescription, ReceivedCondition,
+            RepairType, CheckingResult, solutionDescription!.Trim(), TotalAmount,
+            CustomerApprovedAt, CustomerApprovalRecordedBy, finishedAt,
+            DeliveredToCustomerAt, finishedAt);
+    }
 }

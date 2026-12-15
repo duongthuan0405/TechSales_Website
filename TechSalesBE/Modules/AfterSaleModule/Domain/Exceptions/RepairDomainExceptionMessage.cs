@@ -13,4 +13,6 @@ internal static partial class DomainExceptionMessage
     public const string RepairQuoteNotReady = "Chưa thể ghi nhận đồng ý vì báo giá chưa đầy đủ hoặc không hợp lệ.";
     public const string RepairApprovalConflict = "Không thể ghi nhận đồng ý báo giá do trạng thái hoặc dữ liệu chấp thuận không hợp lệ.";
     public const string RepairStartConflict = "Chỉ được bắt đầu sửa khi thiết bị đang kiểm tra và khách đã chấp thuận báo giá.";
+    public const string InvalidRepairFinish = "Nội dung công việc sửa chữa thực tế không được để trống hoặc chỉ chứa khoảng trắng.";
+    public const string RepairFinishConflict = "Chỉ được hoàn thành thiết bị đang sửa; nội dung gửi lại phải trùng với nội dung đã ghi nhận.";
 }

@@ -165,6 +165,48 @@ internal static class RepairTicketRules
         return false;
     }
 
+    public static bool ValidFinishDescription(string? solutionDescription)
+    {
+        return ValidItemText(solutionDescription);
+    }
+
+    public static bool EnsureCanFinishRepair(RepairTicketItem? item, string? solutionDescription)
+    {
+        if (item == null)
+        {
+            throw new DomainException(DomainExceptionCode.InvalidRepairFinish,
+                DomainExceptionMessage.InvalidRepairFinish);
+        }
+        if (!ValidFinishDescription(solutionDescription))
+        {
+            throw new DomainException(DomainExceptionCode.InvalidRepairFinish,
+                DomainExceptionMessage.InvalidRepairFinish);
+        }
+
+        string normalizedDescription = solutionDescription!.Trim();
+        if (item.Status == RepairTicketItemStatus.READY_FOR_PICKUP)
+        {
+            if (item.RepairFinishedAt.HasValue && ValidFinishDescription(item.SolutionDescription))
+            {
+                string storedDescription = item.SolutionDescription!.Trim();
+                if (string.Equals(storedDescription, normalizedDescription, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            throw new DomainException(DomainExceptionCode.RepairFinishConflict,
+                DomainExceptionMessage.RepairFinishConflict);
+        }
+        if (item.Status != RepairTicketItemStatus.IN_PROGRESS)
+        {
+            throw new DomainException(DomainExceptionCode.RepairFinishConflict,
+                DomainExceptionMessage.RepairFinishConflict);
+        }
+
+        return false;
+    }
+
     public static RepairIntakeItemData ResolveUnit(AfterSaleSerialAssessment? assessment,
         string problemDescription, string receivedCondition)
     {

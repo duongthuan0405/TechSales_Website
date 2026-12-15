@@ -15,4 +15,5 @@ internal static class ResponseMessage
     public const string RepairItemReviewed = "Đã cập nhật kết quả kiểm tra và báo giá thiết bị sửa chữa.";
     public const string RepairQuoteApproved = "Đã ghi nhận khách hàng đồng ý với báo giá sửa chữa.";
     public const string RepairItemStarted = "Đã bắt đầu sửa chữa thiết bị.";
+    public const string RepairItemFinished = "Đã ghi nhận thiết bị sửa xong và chờ khách nhận.";
 }
