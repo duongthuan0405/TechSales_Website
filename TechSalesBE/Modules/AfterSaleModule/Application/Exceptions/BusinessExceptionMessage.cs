@@ -26,6 +26,9 @@ internal static class BusinessExceptionMessage
     public const string InvalidRepairId = "Mã phiếu sửa chữa hoặc thiết bị không hợp lệ.";
     public const string RepairTicketNotFound = "Không tìm thấy phiếu sửa chữa.";
     public const string RepairTicketItemNotFound = "Không tìm thấy thiết bị thuộc phiếu sửa chữa.";
+    public const string InvalidRepairTicketFilter = "Bộ lọc phiếu sửa chữa không hợp lệ.";
+    public static string InvalidRepairTicketPage =>
+        $"Trang và số dòng không hợp lệ; mỗi trang tối đa {RepairReadLimits.MaximumPageSize} phiếu.";
     public const string InvalidReturnReason = DomainExceptionMessage.InvalidReturnReason;
     public const string InvalidReturnItems = DomainExceptionMessage.InvalidReturnItems;
     public const string InvalidReturnContactNote = DomainExceptionMessage.InvalidReturnContactNote;

@@ -20,4 +20,6 @@ internal static class ResponseMessage
     public const string RepairItemsDelivered = "Đã ghi nhận bàn giao thiết bị sửa chữa.";
     public const string RepairItemCancelled = "Đã hủy tiếp nhận thiết bị sửa chữa.";
     public const string CancelledRepairItemsDelivered = "Đã ghi nhận trả lại các thiết bị sửa chữa đã hủy.";
+    public const string RepairTicketsRetrieved = "Lấy danh sách phiếu sửa chữa thành công.";
+    public const string RepairTicketRetrieved = "Lấy chi tiết phiếu sửa chữa thành công.";
 }
