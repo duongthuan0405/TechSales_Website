@@ -16,7 +16,7 @@ public sealed class RepairTicketBillingRulesTests
 
     [Theory]
     [InlineData(null)]
-    [InlineData(-1)]
+    [InlineData(-1L)]
     public void Returns_null_when_a_fee_is_not_finalized_or_is_negative(long? amount)
     {
         RepairBillingItem item = ApprovedItem(amount);
