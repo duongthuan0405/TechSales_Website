@@ -77,6 +77,15 @@ namespace AfterSaleModule.Migrations
                     b.Property<Guid?>("CustomerApprovalRecordedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CancellationReason")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CancelledBy")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset?>("CustomerApprovedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -149,6 +158,15 @@ namespace AfterSaleModule.Migrations
             modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.ReturnTicketDbModel", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CancellationReason")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CancelledBy")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset?>("CompletedAt")

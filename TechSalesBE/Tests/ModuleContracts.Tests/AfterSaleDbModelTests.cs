@@ -1,3 +1,4 @@
+using AfterSaleModule.Contracts;
 using AfterSaleModule.Domain.Enums;
 using AfterSaleModule.Infrastructure;
 using AfterSaleModule.Infrastructure.Persistence;
@@ -45,6 +46,103 @@ public sealed class AfterSaleDbModelTests
         await database.Db.SaveChangesAsync();
         Assert.Equal(0, (await query.GetAsync(ticket.Id))!.Amount);
         Assert.Null(await query.GetAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task Payment_query_waits_for_customer_approval_of_every_repair_item()
+    {
+        await using Database database = await Database.CreateAsync();
+        RepairTicketDbModel ticket = NewRepairTicket(Guid.NewGuid());
+        RepairTicketItemDbModel item = NewRepairItem(ticket.Id, "WAITING-APPROVAL", 120000);
+        item.CustomerApprovedAt = null;
+        item.CustomerApprovalRecordedBy = null;
+        ticket.Items.Add(item);
+        database.Db.RepairTickets.Add(ticket);
+        await database.Db.SaveChangesAsync();
+
+        RepairPaymentQuery query = new RepairPaymentQuery(database.Db);
+        Assert.Null((await query.GetAsync(ticket.Id))!.Amount);
+
+        item.CustomerApprovedAt = DateTimeOffset.UtcNow;
+        item.CustomerApprovalRecordedBy = Guid.NewGuid();
+        await database.Db.SaveChangesAsync();
+
+        Assert.Equal(120000, (await query.GetAsync(ticket.Id))!.Amount);
+    }
+
+    [Fact]
+    public async Task Payment_query_accepts_valid_cancelled_item_without_approval_or_delivery()
+    {
+        await using Database database = await Database.CreateAsync();
+        RepairTicketDbModel ticket = NewRepairTicket(Guid.NewGuid());
+        RepairTicketItemDbModel item = NewRepairItem(ticket.Id, "CANCELLED-FREE", 0);
+        item.Status = RepairTicketItemStatus.CANCELLED;
+        item.RepairType = null;
+        item.CheckingResult = null;
+        item.SolutionDescription = null;
+        item.CustomerApprovedAt = null;
+        item.CustomerApprovalRecordedBy = null;
+        item.RepairFinishedAt = null;
+        item.DeliveredToCustomerAt = DateTimeOffset.UtcNow;
+        ticket.Items.Add(item);
+        database.Db.RepairTickets.Add(ticket);
+        await database.Db.SaveChangesAsync();
+
+        RepairPaymentQuery query = new RepairPaymentQuery(database.Db);
+        RepairPaymentSnapshot? result = await query.GetAsync(ticket.Id);
+
+        Assert.NotNull(result);
+        Assert.Equal(ticket.CustomerId, result.CustomerId);
+        Assert.Equal(0, result.Amount);
+    }
+
+    [Fact]
+    public async Task Payment_query_returns_null_amount_for_invalid_quote_data()
+    {
+        await using Database database = await Database.CreateAsync();
+        RepairTicketDbModel ticket = NewRepairTicket(Guid.NewGuid());
+        RepairTicketItemDbModel item = NewRepairItem(ticket.Id, "INVALID-QUOTE", 100);
+        item.SolutionDescription = "  ";
+        ticket.Items.Add(item);
+        database.Db.RepairTickets.Add(ticket);
+        await database.Db.SaveChangesAsync();
+
+        RepairPaymentQuery query = new RepairPaymentQuery(database.Db);
+        RepairPaymentSnapshot? result = await query.GetAsync(ticket.Id);
+
+        Assert.NotNull(result);
+        Assert.Null(result.Amount);
+    }
+
+    [Fact]
+    public async Task Payment_query_returns_null_amount_when_total_overflows()
+    {
+        await using Database database = await Database.CreateAsync();
+        RepairTicketDbModel ticket = NewRepairTicket(Guid.NewGuid());
+        ticket.Items.Add(NewRepairItem(ticket.Id, "OVERFLOW-A", long.MaxValue));
+        ticket.Items.Add(NewRepairItem(ticket.Id, "OVERFLOW-B", 1));
+        database.Db.RepairTickets.Add(ticket);
+        await database.Db.SaveChangesAsync();
+
+        RepairPaymentQuery query = new RepairPaymentQuery(database.Db);
+        RepairPaymentSnapshot? result = await query.GetAsync(ticket.Id);
+
+        Assert.NotNull(result);
+        Assert.Equal(ticket.CustomerId, result.CustomerId);
+        Assert.Null(result.Amount);
+    }
+
+    [Fact]
+    public void Payment_query_contract_and_snapshot_keep_the_existing_shape()
+    {
+        System.Reflection.MethodInfo? method = typeof(IRepairPaymentQuery).GetMethod(nameof(IRepairPaymentQuery.GetAsync));
+
+        Assert.NotNull(method);
+        Assert.Equal(typeof(Task<RepairPaymentSnapshot?>), method.ReturnType);
+        Assert.Equal(new[] { "repairId", "cancellationToken" },
+            method.GetParameters().Select(parameter => parameter.Name).ToArray());
+        Assert.Equal(typeof(Guid), typeof(RepairPaymentSnapshot).GetProperty(nameof(RepairPaymentSnapshot.CustomerId))!.PropertyType);
+        Assert.Equal(typeof(long?), typeof(RepairPaymentSnapshot).GetProperty(nameof(RepairPaymentSnapshot.Amount))!.PropertyType);
     }
 
     [Theory]
@@ -141,11 +239,14 @@ public sealed class AfterSaleDbModelTests
 
     internal static RepairTicketItemDbModel NewRepairItem(Guid ticketId, string serial, long? amount)
     {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
         return new RepairTicketItemDbModel
         {
             Id = Guid.NewGuid(), RepairTicketId = ticketId, OrderId = Guid.NewGuid(), ProductId = Guid.NewGuid(),
             SerialNumber = serial, ProblemDescription = "Máy không khởi động", ReceivedCondition = "Nhận máy và sạc",
-            TotalAmount = amount, UpdatedAt = DateTimeOffset.UtcNow
+            RepairType = RepairType.REPAIR, CheckingResult = "Đã kiểm tra thiết bị",
+            SolutionDescription = "Thay linh kiện bị lỗi", TotalAmount = amount,
+            CustomerApprovedAt = now, CustomerApprovalRecordedBy = Guid.NewGuid(), UpdatedAt = now
         };
     }
 

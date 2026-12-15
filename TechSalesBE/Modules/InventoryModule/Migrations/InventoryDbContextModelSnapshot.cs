@@ -90,6 +90,32 @@ namespace InventoryModule.Migrations
 
                     b.ToTable("ProductUnit", "inventory");
                 });
+
+            modelBuilder.Entity("InventoryModule.Infrastructure.Persistence.Models.ReturnStockOperationDbModel", b =>
+                {
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SerialNumber")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("TargetStatus")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("OperationId");
+
+                    b.ToTable("ReturnStockOperation", "inventory");
+                });
 #pragma warning restore 612, 618
         }
     }
