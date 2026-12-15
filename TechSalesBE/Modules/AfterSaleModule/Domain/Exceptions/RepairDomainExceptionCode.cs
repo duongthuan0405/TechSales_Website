@@ -20,4 +20,6 @@ internal static partial class DomainExceptionCode
     public const string RepairDeliveryBillingConflict = "AFTERSALE.REPAIR_DELIVERY_BILLING_CONFLICT";
     public const string InvalidRepairCancellation = "AFTERSALE.INVALID_REPAIR_CANCELLATION";
     public const string RepairCancellationConflict = "AFTERSALE.REPAIR_CANCELLATION_CONFLICT";
+    public const string InvalidCancelledRepairHandover = "AFTERSALE.INVALID_CANCELLED_REPAIR_HANDOVER";
+    public const string CancelledRepairHandoverConflict = "AFTERSALE.CANCELLED_REPAIR_HANDOVER_CONFLICT";
 }

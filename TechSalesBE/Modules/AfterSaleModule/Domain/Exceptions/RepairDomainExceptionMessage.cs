@@ -20,4 +20,6 @@ internal static partial class DomainExceptionMessage
     public const string RepairDeliveryBillingConflict = "Chỉ được dùng nhánh bàn giao miễn phí khi toàn phiếu đã chốt phí hợp lệ và tổng phí bằng 0.";
     public const string InvalidRepairCancellation = "Lý do hủy hoặc danh tính nhân viên không hợp lệ.";
     public const string RepairCancellationConflict = "Chỉ được hủy thiết bị đang kiểm tra và chưa được khách chấp thuận; lý do gửi lại phải khớp với lý do đã lưu.";
+    public const string InvalidCancelledRepairHandover = "Danh sách thiết bị hủy cần bàn giao không hợp lệ.";
+    public const string CancelledRepairHandoverConflict = "Chỉ được bàn giao thiết bị đã hủy và chưa được trả khách.";
 }

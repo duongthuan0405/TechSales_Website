@@ -235,4 +235,44 @@ internal sealed class RepairTicket
 
         return deliveredItems;
     }
+
+    internal List<RepairTicketItem> DeliverCancelledItems(List<Guid>? itemIds, DateTimeOffset now)
+    {
+        RepairTicketDeliveryRules.EnsureValidSelection(itemIds, _items);
+
+        List<RepairTicketItem> selectedItems = itemIds!
+            .Select(itemId => _items.Single(item => item.Id == itemId))
+            .ToList();
+        foreach (RepairTicketItem item in selectedItems)
+        {
+            RepairTicketDeliveryRules.EnsureCancelledItemCanBeDelivered(item);
+        }
+
+        DateTimeOffset timestamp = now.ToUniversalTime();
+        List<RepairTicketItem> deliveredItems = new List<RepairTicketItem>();
+        bool changed = false;
+        foreach (RepairTicketItem existingItem in selectedItems)
+        {
+            RepairTicketItem deliveredItem = existingItem.DeliverCancelled(timestamp);
+            if (!ReferenceEquals(existingItem, deliveredItem))
+            {
+                int itemIndex = _items.FindIndex(item => item.Id == deliveredItem.Id);
+                _items[itemIndex] = deliveredItem;
+                changed = true;
+            }
+
+            deliveredItems.Add(deliveredItem);
+        }
+
+        if (changed)
+        {
+            UpdatedAt = timestamp;
+            if (RepairTicketDeliveryRules.IsTicketClosed(Status) && !CompletedAt.HasValue)
+            {
+                CompletedAt = timestamp;
+            }
+        }
+
+        return deliveredItems;
+    }
 }

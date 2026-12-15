@@ -78,4 +78,20 @@ internal static class RepairTicketDeliveryRules
     {
         return status == RepairTicketStatus.COMPLETED || status == RepairTicketStatus.CANCELLED;
     }
+
+    public static void EnsureCancelledItemCanBeDelivered(RepairTicketItem? item)
+    {
+        if (item == null)
+        {
+            throw new DomainException(DomainExceptionCode.InvalidCancelledRepairHandover,
+                DomainExceptionMessage.InvalidCancelledRepairHandover);
+        }
+
+        bool validAmount = item.TotalAmount.HasValue && item.TotalAmount.Value == 0;
+        if (item.Status != RepairTicketItemStatus.CANCELLED || !validAmount)
+        {
+            throw new DomainException(DomainExceptionCode.CancelledRepairHandoverConflict,
+                DomainExceptionMessage.CancelledRepairHandoverConflict);
+        }
+    }
 }

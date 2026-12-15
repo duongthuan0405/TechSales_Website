@@ -182,4 +182,20 @@ internal sealed class RepairTicketItem
             CustomerApprovalRecordedBy, RepairFinishedAt, deliveredAt, cancelledAt,
             cancellationReason!.Trim(), cancelledBy, cancelledAt);
     }
+
+    internal RepairTicketItem DeliverCancelled(DateTimeOffset now)
+    {
+        RepairTicketDeliveryRules.EnsureCancelledItemCanBeDelivered(this);
+        if (DeliveredToCustomerAt.HasValue)
+        {
+            return this;
+        }
+
+        DateTimeOffset deliveredAt = now.ToUniversalTime();
+        return new RepairTicketItem(Id, RepairTicketId, OrderId, ProductId, SerialNumber,
+            RepairTicketItemStatus.CANCELLED, ProblemDescription, ReceivedCondition,
+            RepairType, CheckingResult, SolutionDescription, TotalAmount,
+            CustomerApprovedAt, CustomerApprovalRecordedBy, RepairFinishedAt,
+            deliveredAt, deliveredAt, CancellationReason, CancelledBy, CancelledAt);
+    }
 }

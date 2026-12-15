@@ -180,4 +180,22 @@ internal sealed class RepairTicketRepository : IRepairTicketRepository
         storedItem.DeliveredToCustomerAt = item.DeliveredToCustomerAt;
         storedItem.UpdatedAt = item.UpdatedAt;
     }
+
+    public async Task SaveCancelledDeliveryAsync(RepairTicket ticket, List<Guid> itemIds,
+        CancellationToken cancellationToken)
+    {
+        _transaction.EnsureRepairLocked(ticket.Id);
+        RepairTicketDbModel row = await _db.RepairTickets.Include(stored => stored.Items)
+            .SingleAsync(stored => stored.Id == ticket.Id, cancellationToken);
+
+        row.UpdatedAt = ticket.UpdatedAt;
+        row.CompletedAt = ticket.CompletedAt;
+        foreach (Guid itemId in itemIds)
+        {
+            RepairTicketItem item = ticket.Items.Single(stored => stored.Id == itemId);
+            RepairTicketItemDbModel storedItem = row.Items.Single(stored => stored.Id == itemId);
+            storedItem.DeliveredToCustomerAt = item.DeliveredToCustomerAt;
+            storedItem.UpdatedAt = item.UpdatedAt;
+        }
+    }
 }
