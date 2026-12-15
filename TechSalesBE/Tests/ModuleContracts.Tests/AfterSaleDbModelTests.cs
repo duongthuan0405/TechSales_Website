@@ -47,6 +47,28 @@ public sealed class AfterSaleDbModelTests
         Assert.Null(await query.GetAsync(Guid.NewGuid()));
     }
 
+    [Fact]
+    public async Task Payment_query_waits_for_customer_approval_of_every_repair_item()
+    {
+        await using Database database = await Database.CreateAsync();
+        RepairTicketDbModel ticket = NewRepairTicket(Guid.NewGuid());
+        RepairTicketItemDbModel item = NewRepairItem(ticket.Id, "WAITING-APPROVAL", 120000);
+        item.CustomerApprovedAt = null;
+        item.CustomerApprovalRecordedBy = null;
+        ticket.Items.Add(item);
+        database.Db.RepairTickets.Add(ticket);
+        await database.Db.SaveChangesAsync();
+
+        RepairPaymentQuery query = new RepairPaymentQuery(database.Db);
+        Assert.Null((await query.GetAsync(ticket.Id))!.Amount);
+
+        item.CustomerApprovedAt = DateTimeOffset.UtcNow;
+        item.CustomerApprovalRecordedBy = Guid.NewGuid();
+        await database.Db.SaveChangesAsync();
+
+        Assert.Equal(120000, (await query.GetAsync(ticket.Id))!.Amount);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -141,11 +163,14 @@ public sealed class AfterSaleDbModelTests
 
     internal static RepairTicketItemDbModel NewRepairItem(Guid ticketId, string serial, long? amount)
     {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
         return new RepairTicketItemDbModel
         {
             Id = Guid.NewGuid(), RepairTicketId = ticketId, OrderId = Guid.NewGuid(), ProductId = Guid.NewGuid(),
             SerialNumber = serial, ProblemDescription = "Máy không khởi động", ReceivedCondition = "Nhận máy và sạc",
-            TotalAmount = amount, UpdatedAt = DateTimeOffset.UtcNow
+            RepairType = RepairType.REPAIR, CheckingResult = "Đã kiểm tra thiết bị",
+            SolutionDescription = "Thay linh kiện bị lỗi", TotalAmount = amount,
+            CustomerApprovedAt = now, CustomerApprovalRecordedBy = Guid.NewGuid(), UpdatedAt = now
         };
     }
 

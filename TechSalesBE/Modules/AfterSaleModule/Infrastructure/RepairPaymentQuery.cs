@@ -1,5 +1,6 @@
 using AfterSaleModule.Contracts;
 using AfterSaleModule.Domain.Rules;
+using AfterSaleModule.Domain.ValueObjects;
 using AfterSaleModule.Infrastructure.Persistence;
 using AfterSaleModule.Infrastructure.Persistence.Models;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +25,16 @@ internal sealed class RepairPaymentQuery : IRepairPaymentQuery
             return null;
         }
 
-        long? amount = RepairTicketBillingRules.GetTotalAmount(ticket.Items.Select(item => item.TotalAmount).ToList());
+        List<RepairBillingItem> billingItems = ticket.Items.Select(item => new RepairBillingItem(
+            item.Status,
+            item.RepairType,
+            item.CheckingResult,
+            item.SolutionDescription,
+            item.TotalAmount,
+            item.CustomerApprovedAt,
+            item.CustomerApprovalRecordedBy,
+            item.RepairFinishedAt)).ToList();
+        long? amount = RepairTicketBillingRules.GetTotalAmount(billingItems);
         return new RepairPaymentSnapshot(ticket.CustomerId, amount);
     }
 }
