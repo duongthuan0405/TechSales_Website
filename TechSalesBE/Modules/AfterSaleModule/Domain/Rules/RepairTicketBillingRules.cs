@@ -5,67 +5,116 @@ namespace AfterSaleModule.Domain.Rules;
 
 internal static class RepairTicketBillingRules
 {
-    public static long? GetTotalAmount(List<RepairBillingItem>? items)
+    public static RepairBillingAssessment Assess(List<RepairBillingItem>? items)
     {
         if (items == null || items.Count == 0)
         {
-            return null;
+            return new RepairBillingAssessment(null, false,
+                new List<RepairBillingItemAssessment>(),
+                new List<RepairBillingReasonCode> { RepairBillingReasonCode.NoItems });
+        }
+
+        List<RepairBillingItemAssessment> itemAssessments = new List<RepairBillingItemAssessment>();
+        List<RepairBillingReasonCode> reasons = new List<RepairBillingReasonCode>();
+        bool allItemsValid = true;
+
+        foreach (RepairBillingItem item in items)
+        {
+            List<RepairBillingReasonCode> itemReasons = AssessItem(item);
+            bool itemIsValid = itemReasons.Count == 0;
+            if (!itemIsValid)
+            {
+                allItemsValid = false;
+                reasons.AddRange(itemReasons);
+            }
+
+            itemAssessments.Add(new RepairBillingItemAssessment(item.ItemId, item.Status,
+                item.TotalAmount, itemIsValid, itemReasons));
+        }
+
+        if (!allItemsValid)
+        {
+            return new RepairBillingAssessment(null, false, itemAssessments, reasons);
         }
 
         long total = 0;
-        foreach (RepairBillingItem item in items)
+        try
         {
-            if (!Enum.IsDefined(item.Status))
+            foreach (RepairBillingItemAssessment item in itemAssessments)
             {
-                return null;
+                total = checked(total + item.Amount!.Value);
             }
-
-            if (!item.TotalAmount.HasValue || item.TotalAmount.Value < 0)
-            {
-                return null;
-            }
-
-            if (item.Status == RepairTicketItemStatus.CANCELLED)
-            {
-                if (item.TotalAmount.Value != 0
-                    || item.CustomerApprovedAt.HasValue
-                    || item.CustomerApprovalRecordedBy.HasValue
-                    || item.RepairFinishedAt.HasValue)
-                {
-                    return null;
-                }
-            }
-            else if (!IsApprovedQuote(item))
-            {
-                return null;
-            }
-
-            total = checked(total + item.TotalAmount.Value);
+        }
+        catch (OverflowException)
+        {
+            reasons.Add(RepairBillingReasonCode.TotalOverflow);
+            return new RepairBillingAssessment(null, false, itemAssessments, reasons);
         }
 
-        return total;
+        bool readyToPay = total > 0;
+        return new RepairBillingAssessment(total, readyToPay, itemAssessments, reasons);
     }
 
-    private static bool IsApprovedQuote(RepairBillingItem item)
+    public static long? GetTotalAmount(List<RepairBillingItem>? items)
     {
+        RepairBillingAssessment assessment = Assess(items);
+        return assessment.AmountPayable;
+    }
+
+    private static List<RepairBillingReasonCode> AssessItem(RepairBillingItem item)
+    {
+        List<RepairBillingReasonCode> reasons = new List<RepairBillingReasonCode>();
+        if (!Enum.IsDefined(item.Status))
+        {
+            reasons.Add(RepairBillingReasonCode.InvalidItemStatus);
+        }
+
+        if (!item.TotalAmount.HasValue)
+        {
+            reasons.Add(RepairBillingReasonCode.AmountNotFinalized);
+        }
+        else if (item.TotalAmount.Value < 0)
+        {
+            reasons.Add(RepairBillingReasonCode.NegativeAmount);
+        }
+
+        if (item.Status == RepairTicketItemStatus.CANCELLED)
+        {
+            if (item.TotalAmount != 0
+                || item.CustomerApprovedAt.HasValue
+                || item.CustomerApprovalRecordedBy.HasValue
+                || item.RepairFinishedAt.HasValue)
+            {
+                reasons.Add(RepairBillingReasonCode.InvalidCancelledItem);
+            }
+            return reasons;
+        }
+
         if (!item.RepairType.HasValue || !Enum.IsDefined(item.RepairType.Value))
         {
-            return false;
+            reasons.Add(RepairBillingReasonCode.InvalidRepairType);
         }
 
-        if (string.IsNullOrWhiteSpace(item.CheckingResult)
-            || string.IsNullOrWhiteSpace(item.SolutionDescription))
+        if (string.IsNullOrWhiteSpace(item.CheckingResult))
         {
-            return false;
+            reasons.Add(RepairBillingReasonCode.CheckingResultMissing);
         }
 
-        if (!item.CustomerApprovedAt.HasValue
-            || !item.CustomerApprovalRecordedBy.HasValue
-            || item.CustomerApprovalRecordedBy.Value == Guid.Empty)
+        if (string.IsNullOrWhiteSpace(item.SolutionDescription))
         {
-            return false;
+            reasons.Add(RepairBillingReasonCode.SolutionDescriptionMissing);
         }
 
-        return true;
+        if (!item.CustomerApprovedAt.HasValue)
+        {
+            reasons.Add(RepairBillingReasonCode.CustomerApprovalMissing);
+        }
+
+        if (!item.CustomerApprovalRecordedBy.HasValue || item.CustomerApprovalRecordedBy.Value == Guid.Empty)
+        {
+            reasons.Add(RepairBillingReasonCode.CustomerApprovalActorMissing);
+        }
+
+        return reasons;
     }
 }

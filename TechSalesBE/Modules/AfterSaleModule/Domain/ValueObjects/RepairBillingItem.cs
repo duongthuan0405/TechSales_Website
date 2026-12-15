@@ -10,4 +10,5 @@ internal sealed record RepairBillingItem(
     long? TotalAmount,
     DateTimeOffset? CustomerApprovedAt,
     Guid? CustomerApprovalRecordedBy,
-    DateTimeOffset? RepairFinishedAt);
+    DateTimeOffset? RepairFinishedAt,
+    Guid ItemId = default);

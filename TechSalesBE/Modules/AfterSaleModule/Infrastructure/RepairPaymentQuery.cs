@@ -33,8 +33,9 @@ internal sealed class RepairPaymentQuery : IRepairPaymentQuery
             item.TotalAmount,
             item.CustomerApprovedAt,
             item.CustomerApprovalRecordedBy,
-            item.RepairFinishedAt)).ToList();
-        long? amount = RepairTicketBillingRules.GetTotalAmount(billingItems);
-        return new RepairPaymentSnapshot(ticket.CustomerId, amount);
+            item.RepairFinishedAt,
+            item.Id)).ToList();
+        RepairBillingAssessment assessment = RepairTicketBillingRules.Assess(billingItems);
+        return new RepairPaymentSnapshot(ticket.CustomerId, assessment.AmountPayable);
     }
 }
