@@ -18,6 +18,10 @@ internal static class BusinessExceptionMessage
     public static string InvalidRepairContact => DomainExceptionMessage.InvalidRepairContact;
     public static string InvalidRepairOptionalText => DomainExceptionMessage.InvalidRepairOptionalText;
     public static string InvalidRepairItems => DomainExceptionMessage.InvalidRepairItems;
+    public static string InvalidRepairReview => DomainExceptionMessage.InvalidRepairReview;
+    public const string InvalidRepairId = "Mã phiếu sửa chữa hoặc thiết bị không hợp lệ.";
+    public const string RepairTicketNotFound = "Không tìm thấy phiếu sửa chữa.";
+    public const string RepairTicketItemNotFound = "Không tìm thấy thiết bị thuộc phiếu sửa chữa.";
     public const string InvalidReturnReason = DomainExceptionMessage.InvalidReturnReason;
     public const string InvalidReturnItems = DomainExceptionMessage.InvalidReturnItems;
     public const string InvalidReturnContactNote = DomainExceptionMessage.InvalidReturnContactNote;

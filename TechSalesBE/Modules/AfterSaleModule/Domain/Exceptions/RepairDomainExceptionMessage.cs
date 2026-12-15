@@ -8,4 +8,6 @@ internal static partial class DomainExceptionMessage
     public const string InvalidRepairItems = "Danh sách thiết bị sửa chữa không hợp lệ hoặc có serial trùng.";
     public const string RepairCustomerMismatch = "Các thiết bị phải thuộc cùng một chủ hàng.";
     public const string RepairUnitUnavailable = "Thiết bị chưa được giao, không còn trạng thái đã bán hoặc đang được phiếu khác giữ.";
+    public const string InvalidRepairReview = "Loại sửa chữa, kết quả kiểm tra, phương án hoặc phí sửa chữa không hợp lệ.";
+    public const string RepairReviewConflict = "Chỉ được cập nhật báo giá khi thiết bị đang kiểm tra và khách chưa xác nhận.";
 }

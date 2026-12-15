@@ -2,16 +2,20 @@ using AfterSaleModule.Application.Repositories;
 using AfterSaleModule.Domain.Entities;
 using AfterSaleModule.Infrastructure.Persistence;
 using AfterSaleModule.Infrastructure.Persistence.Models;
+using AfterSaleModule.Application.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace AfterSaleModule.Infrastructure.Repositories;
 
 internal sealed class RepairTicketRepository : IRepairTicketRepository
 {
     private readonly AfterSaleDbContext _db;
+    private readonly IAfterSaleTicketTransaction _transaction;
 
-    public RepairTicketRepository(AfterSaleDbContext db)
+    public RepairTicketRepository(AfterSaleDbContext db, IAfterSaleTicketTransaction transaction)
     {
         _db = db;
+        _transaction = transaction;
     }
 
     public async Task AddAsync(RepairTicket ticket, CancellationToken cancellationToken)
@@ -49,5 +53,46 @@ internal sealed class RepairTicketRepository : IRepairTicketRepository
             }).ToList()
         };
         await _db.RepairTickets.AddAsync(row, cancellationToken);
+    }
+
+    public async Task<RepairTicket?> GetByIdAsync(Guid ticketId, CancellationToken cancellationToken)
+    {
+        RepairTicketDbModel? row = await _db.RepairTickets.AsNoTracking()
+            .Include(ticket => ticket.Items)
+            .SingleOrDefaultAsync(ticket => ticket.Id == ticketId, cancellationToken);
+        if (row == null)
+        {
+            return null;
+        }
+
+        List<RepairTicketItem> items = row.Items
+            .OrderBy(item => item.ProductId)
+            .ThenBy(item => item.SerialNumber, StringComparer.Ordinal)
+            .Select(item => RepairTicketItem.Restore(item.Id, item.RepairTicketId, item.OrderId,
+                item.ProductId, item.SerialNumber, item.Status, item.ProblemDescription,
+                item.ReceivedCondition, item.RepairType, item.CheckingResult,
+                item.SolutionDescription, item.TotalAmount, item.CustomerApprovedAt,
+                item.CustomerApprovalRecordedBy, item.RepairFinishedAt,
+                item.DeliveredToCustomerAt, item.UpdatedAt))
+            .ToList();
+        return RepairTicket.Restore(row.Id, row.CustomerId, row.ContactName, row.ContactPhone,
+            row.ContactNote, row.CreatedBy, row.Note, row.CreatedAt, row.UpdatedAt,
+            row.CompletedAt, items);
+    }
+
+    public async Task SaveReviewAsync(RepairTicket ticket, Guid itemId, CancellationToken cancellationToken)
+    {
+        _transaction.EnsureRepairLocked(ticket.Id);
+        RepairTicketDbModel row = await _db.RepairTickets.Include(stored => stored.Items)
+            .SingleAsync(stored => stored.Id == ticket.Id, cancellationToken);
+        RepairTicketItem item = ticket.Items.Single(stored => stored.Id == itemId);
+        RepairTicketItemDbModel storedItem = row.Items.Single(stored => stored.Id == itemId);
+
+        row.UpdatedAt = ticket.UpdatedAt;
+        storedItem.RepairType = item.RepairType;
+        storedItem.CheckingResult = item.CheckingResult;
+        storedItem.SolutionDescription = item.SolutionDescription;
+        storedItem.TotalAmount = item.TotalAmount;
+        storedItem.UpdatedAt = item.UpdatedAt;
     }
 }

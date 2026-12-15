@@ -1,4 +1,6 @@
 using AfterSaleModule.Domain.Exceptions;
+using AfterSaleModule.Domain.Enums;
+using AfterSaleModule.Domain.Entities;
 using AfterSaleModule.Domain.ValueObjects;
 using CommonModule.Domain.Exceptions;
 
@@ -15,6 +17,65 @@ internal static class RepairTicketRules
     public static bool ValidItemText(string? value) => !string.IsNullOrWhiteSpace(value) && !value.Contains('\0');
 
     public static bool ValidId(Guid id) => id != Guid.Empty;
+
+    public static bool ValidRepairType(string? value)
+    {
+        return string.Equals(value, nameof(RepairType.WARRANTY), StringComparison.Ordinal)
+            || string.Equals(value, nameof(RepairType.REPAIR), StringComparison.Ordinal);
+    }
+
+    public static RepairType ParseRepairType(string? value)
+    {
+        if (string.Equals(value, nameof(RepairType.WARRANTY), StringComparison.Ordinal))
+        {
+            return RepairType.WARRANTY;
+        }
+        if (string.Equals(value, nameof(RepairType.REPAIR), StringComparison.Ordinal))
+        {
+            return RepairType.REPAIR;
+        }
+
+        throw new DomainException(DomainExceptionCode.InvalidRepairReview, DomainExceptionMessage.InvalidRepairReview);
+    }
+
+    public static bool ValidReviewDetails(RepairType repairType, string? checkingResult,
+        string? solutionDescription, long? totalAmount)
+    {
+        bool validRepairType = Enum.IsDefined(repairType)
+            && (repairType == RepairType.WARRANTY || repairType == RepairType.REPAIR);
+        bool validTexts = ValidItemText(checkingResult) && ValidItemText(solutionDescription);
+        bool validAmount = totalAmount.HasValue && totalAmount.Value >= 0;
+        return validRepairType && validTexts && validAmount;
+    }
+
+    public static bool ValidReviewInput(string? repairType, string? checkingResult,
+        string? solutionDescription, long? totalAmount)
+    {
+        if (!ValidRepairType(repairType))
+        {
+            return false;
+        }
+
+        RepairType parsedRepairType = ParseRepairType(repairType);
+        return ValidReviewDetails(parsedRepairType, checkingResult, solutionDescription, totalAmount);
+    }
+
+    public static void EnsureCanReview(RepairTicketItem? item, RepairItemReview? review)
+    {
+        if (item == null || review == null)
+        {
+            throw new DomainException(DomainExceptionCode.InvalidRepairReview, DomainExceptionMessage.InvalidRepairReview);
+        }
+        if (item.Status != RepairTicketItemStatus.CHECKING || item.CustomerApprovedAt.HasValue)
+        {
+            throw new DomainException(DomainExceptionCode.RepairReviewConflict, DomainExceptionMessage.RepairReviewConflict);
+        }
+        if (!ValidReviewDetails(review.RepairType, review.CheckingResult,
+            review.SolutionDescription, review.TotalAmount))
+        {
+            throw new DomainException(DomainExceptionCode.InvalidRepairReview, DomainExceptionMessage.InvalidRepairReview);
+        }
+    }
 
     public static RepairIntakeItemData ResolveUnit(AfterSaleSerialAssessment? assessment,
         string problemDescription, string receivedCondition)

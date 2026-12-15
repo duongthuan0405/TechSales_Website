@@ -37,9 +37,59 @@ internal sealed class RepairTicketItem
         UpdatedAt = now.ToUniversalTime();
     }
 
+    private RepairTicketItem(Guid id, Guid repairTicketId, Guid orderId, Guid productId,
+        string serialNumber, RepairTicketItemStatus status, string problemDescription,
+        string receivedCondition, RepairType? repairType, string? checkingResult,
+        string? solutionDescription, long? totalAmount, DateTimeOffset? customerApprovedAt,
+        Guid? customerApprovalRecordedBy, DateTimeOffset? repairFinishedAt,
+        DateTimeOffset? deliveredToCustomerAt, DateTimeOffset updatedAt)
+    {
+        Id = id;
+        RepairTicketId = repairTicketId;
+        OrderId = orderId;
+        ProductId = productId;
+        SerialNumber = serialNumber;
+        Status = status;
+        ProblemDescription = problemDescription;
+        ReceivedCondition = receivedCondition;
+        RepairType = repairType;
+        CheckingResult = checkingResult;
+        SolutionDescription = solutionDescription;
+        TotalAmount = totalAmount;
+        CustomerApprovedAt = customerApprovedAt;
+        CustomerApprovalRecordedBy = customerApprovalRecordedBy;
+        RepairFinishedAt = repairFinishedAt;
+        DeliveredToCustomerAt = deliveredToCustomerAt;
+        UpdatedAt = updatedAt.ToUniversalTime();
+    }
+
     internal static RepairTicketItem Create(Guid repairTicketId, RepairIntakeItemData data, DateTimeOffset now)
     {
         RepairTicketRules.EnsureValidItem(repairTicketId, data);
         return new RepairTicketItem(Guid.NewGuid(), repairTicketId, data, now);
+    }
+
+    internal static RepairTicketItem Restore(Guid id, Guid repairTicketId, Guid orderId,
+        Guid productId, string serialNumber, RepairTicketItemStatus status,
+        string problemDescription, string receivedCondition, RepairType? repairType,
+        string? checkingResult, string? solutionDescription, long? totalAmount,
+        DateTimeOffset? customerApprovedAt, Guid? customerApprovalRecordedBy,
+        DateTimeOffset? repairFinishedAt, DateTimeOffset? deliveredToCustomerAt,
+        DateTimeOffset updatedAt)
+    {
+        return new RepairTicketItem(id, repairTicketId, orderId, productId, serialNumber, status,
+            problemDescription, receivedCondition, repairType, checkingResult, solutionDescription,
+            totalAmount, customerApprovedAt, customerApprovalRecordedBy, repairFinishedAt,
+            deliveredToCustomerAt, updatedAt);
+    }
+
+    internal RepairTicketItem WithReview(RepairItemReview review, DateTimeOffset now)
+    {
+        RepairTicketRules.EnsureCanReview(this, review);
+        return new RepairTicketItem(Id, RepairTicketId, OrderId, ProductId, SerialNumber, Status,
+            ProblemDescription, ReceivedCondition, review.RepairType,
+            review.CheckingResult!.Trim(), review.SolutionDescription!.Trim(), review.TotalAmount,
+            CustomerApprovedAt, CustomerApprovalRecordedBy, RepairFinishedAt,
+            DeliveredToCustomerAt, now);
     }
 }

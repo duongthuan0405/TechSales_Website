@@ -8,4 +8,6 @@ internal static partial class DomainExceptionCode
     public const string InvalidRepairItems = "AFTERSALE.INVALID_REPAIR_ITEMS";
     public const string RepairCustomerMismatch = "AFTERSALE.REPAIR_CUSTOMER_MISMATCH";
     public const string RepairUnitUnavailable = "AFTERSALE.REPAIR_UNIT_UNAVAILABLE";
+    public const string InvalidRepairReview = "AFTERSALE.INVALID_REPAIR_REVIEW";
+    public const string RepairReviewConflict = "AFTERSALE.REPAIR_REVIEW_CONFLICT";
 }

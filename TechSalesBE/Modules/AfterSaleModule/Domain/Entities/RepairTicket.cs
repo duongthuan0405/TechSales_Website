@@ -1,6 +1,8 @@
 using AfterSaleModule.Domain.Enums;
+using AfterSaleModule.Domain.Exceptions;
 using AfterSaleModule.Domain.Rules;
 using AfterSaleModule.Domain.ValueObjects;
+using CommonModule.Domain.Exceptions;
 
 namespace AfterSaleModule.Domain.Entities;
 
@@ -16,8 +18,8 @@ internal sealed class RepairTicket
     public Guid CreatedBy { get; }
     public string? Note { get; }
     public DateTimeOffset CreatedAt { get; }
-    public DateTimeOffset UpdatedAt { get; }
-    public DateTimeOffset? CompletedAt { get; }
+    public DateTimeOffset UpdatedAt { get; private set; }
+    public DateTimeOffset? CompletedAt { get; private set; }
     public List<RepairTicketItem> Items => _items.ToList();
     public RepairTicketStatus Status => RepairTicketStatusRules.GetStatus(
         _items.Select(item => (item.Status, item.DeliveredToCustomerAt.HasValue)).ToList());
@@ -48,5 +50,39 @@ internal sealed class RepairTicket
             ticket._items.Add(RepairTicketItem.Create(ticket.Id, item, now));
         }
         return ticket;
+    }
+
+    internal static RepairTicket Restore(Guid id, Guid customerId, string contactName,
+        string contactPhone, string? contactNote, Guid createdBy, string? note,
+        DateTimeOffset createdAt, DateTimeOffset updatedAt, DateTimeOffset? completedAt,
+        List<RepairTicketItem> items)
+    {
+        RepairTicket ticket = new RepairTicket(id, customerId, contactName, contactPhone,
+            contactNote, createdBy, note, createdAt);
+        ticket.UpdatedAt = updatedAt.ToUniversalTime();
+        ticket.CompletedAt = completedAt?.ToUniversalTime();
+        ticket._items.AddRange(items);
+        return ticket;
+    }
+
+    internal RepairTicketItem ReviewItem(Guid itemId, RepairItemReview review, DateTimeOffset now)
+    {
+        if (itemId == Guid.Empty)
+        {
+            throw new DomainException(DomainExceptionCode.InvalidRepairReview,
+                DomainExceptionMessage.InvalidRepairReview);
+        }
+
+        int itemIndex = _items.FindIndex(item => item.Id == itemId);
+        if (itemIndex < 0)
+        {
+            throw new DomainException(DomainExceptionCode.InvalidRepairReview,
+                DomainExceptionMessage.InvalidRepairReview);
+        }
+
+        RepairTicketItem reviewedItem = _items[itemIndex].WithReview(review, now);
+        _items[itemIndex] = reviewedItem;
+        UpdatedAt = now.ToUniversalTime();
+        return reviewedItem;
     }
 }
