@@ -11,6 +11,7 @@ internal sealed class Order
     public long TotalProductAmount { get; }
     public long ShippingFee { get; }
     public long DiscountAmount { get; }
+    public long? ProductDiscountAmount { get; }
     public long TotalAmount { get; }
     public string ShippingAddressSnapshot { get; }
     public DateTimeOffset CreatedAt { get; }
@@ -19,19 +20,21 @@ internal sealed class Order
 
     public Order(Guid id, Guid userId, OrderStatus status, long totalProductAmount, long shippingFee,
         long discountAmount, long totalAmount, string shippingAddressSnapshot, DateTimeOffset createdAt,
-        DateTimeOffset? updatedAt, List<OrderItem> items)
+        DateTimeOffset? updatedAt, List<OrderItem> items, long? productDiscountAmount = null)
     {
         OrderRules.EnsureValidId(id);
         OrderRules.EnsureValidId(userId);
         OrderRules.EnsureSnapshot(shippingAddressSnapshot);
         OrderRules.EnsureItemsBelongToOrder(id, items);
         OrderRules.EnsureTotals(totalProductAmount, shippingFee, discountAmount, totalAmount);
+        OrderRules.EnsureProductDiscount(totalProductAmount, shippingFee, discountAmount, productDiscountAmount);
         Id = id;
         UserId = userId;
         Status = status;
         TotalProductAmount = totalProductAmount;
         ShippingFee = shippingFee;
         DiscountAmount = discountAmount;
+        ProductDiscountAmount = productDiscountAmount;
         TotalAmount = totalAmount;
         ShippingAddressSnapshot = shippingAddressSnapshot;
         CreatedAt = createdAt;
@@ -40,13 +43,13 @@ internal sealed class Order
     }
 
     public static Order Create(Guid id, Guid userId, List<OrderItem> items, long shippingFee,
-        long discountAmount, string shippingAddressSnapshot, DateTimeOffset createdAt)
+        long discountAmount, string shippingAddressSnapshot, DateTimeOffset createdAt, long? productDiscountAmount = null)
     {
         OrderRules.EnsureNonEmptyItems(items);
         long productAmount = OrderRules.GetProductAmount(items);
         long totalAmount = OrderRules.GetTotalAmount(productAmount, shippingFee, discountAmount);
         return new Order(id, userId, OrderStatus.PENDING, productAmount, shippingFee, discountAmount,
-            totalAmount, shippingAddressSnapshot, createdAt, null, items);
+            totalAmount, shippingAddressSnapshot, createdAt, null, items, productDiscountAmount);
     }
 
     public void TransitionTo(OrderStatus targetStatus, DateTimeOffset updatedAt)

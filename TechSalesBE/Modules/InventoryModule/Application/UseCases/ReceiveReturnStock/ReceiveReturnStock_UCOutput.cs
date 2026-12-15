@@ -1,0 +1,3 @@
+using InventoryModule.Domain.ValueObjects;
+namespace InventoryModule.Application.UseCases.ReceiveReturnStock;
+internal sealed record ReceiveReturnStock_UCOutput(ReturnStockReceipt Receipt);

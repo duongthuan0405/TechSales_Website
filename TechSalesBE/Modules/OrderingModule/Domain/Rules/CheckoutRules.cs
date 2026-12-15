@@ -173,4 +173,17 @@ internal static class CheckoutRules
             throw new DomainException(DomainExceptionCode.CheckoutAmountOverflow, DomainExceptionMessage.CheckoutAmountOverflow, exception);
         }
     }
+
+    public static long GetProductDiscount(string scope, long discountAmount)
+    {
+        if (scope == CheckoutConstants.ProductDiscountScope)
+        {
+            return discountAmount;
+        }
+        if (scope == CheckoutConstants.ShippingDiscountScope)
+        {
+            return 0;
+        }
+        throw new DomainException(DomainExceptionCode.CheckoutInvalidVoucher, DomainExceptionMessage.CheckoutVoucherInvalidPolicy);
+    }
 }
