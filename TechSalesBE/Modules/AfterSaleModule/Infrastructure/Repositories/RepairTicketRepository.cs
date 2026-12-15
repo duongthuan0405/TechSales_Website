@@ -95,4 +95,18 @@ internal sealed class RepairTicketRepository : IRepairTicketRepository
         storedItem.TotalAmount = item.TotalAmount;
         storedItem.UpdatedAt = item.UpdatedAt;
     }
+
+    public async Task SaveApprovalAsync(RepairTicket ticket, Guid itemId, CancellationToken cancellationToken)
+    {
+        _transaction.EnsureRepairLocked(ticket.Id);
+        RepairTicketDbModel row = await _db.RepairTickets.Include(stored => stored.Items)
+            .SingleAsync(stored => stored.Id == ticket.Id, cancellationToken);
+        RepairTicketItem item = ticket.Items.Single(stored => stored.Id == itemId);
+        RepairTicketItemDbModel storedItem = row.Items.Single(stored => stored.Id == itemId);
+
+        row.UpdatedAt = ticket.UpdatedAt;
+        storedItem.CustomerApprovedAt = item.CustomerApprovedAt;
+        storedItem.CustomerApprovalRecordedBy = item.CustomerApprovalRecordedBy;
+        storedItem.UpdatedAt = item.UpdatedAt;
+    }
 }

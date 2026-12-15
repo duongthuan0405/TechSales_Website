@@ -10,4 +10,6 @@ internal static partial class DomainExceptionMessage
     public const string RepairUnitUnavailable = "Thiết bị chưa được giao, không còn trạng thái đã bán hoặc đang được phiếu khác giữ.";
     public const string InvalidRepairReview = "Loại sửa chữa, kết quả kiểm tra, phương án hoặc phí sửa chữa không hợp lệ.";
     public const string RepairReviewConflict = "Chỉ được cập nhật báo giá khi thiết bị đang kiểm tra và khách chưa xác nhận.";
+    public const string RepairQuoteNotReady = "Chưa thể ghi nhận đồng ý vì báo giá chưa đầy đủ hoặc không hợp lệ.";
+    public const string RepairApprovalConflict = "Không thể ghi nhận đồng ý báo giá do trạng thái hoặc dữ liệu chấp thuận không hợp lệ.";
 }

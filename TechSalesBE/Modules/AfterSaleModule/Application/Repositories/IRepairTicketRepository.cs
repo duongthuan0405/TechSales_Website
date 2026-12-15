@@ -7,4 +7,5 @@ internal interface IRepairTicketRepository
     Task AddAsync(RepairTicket ticket, CancellationToken cancellationToken);
     Task<RepairTicket?> GetByIdAsync(Guid ticketId, CancellationToken cancellationToken);
     Task SaveReviewAsync(RepairTicket ticket, Guid itemId, CancellationToken cancellationToken);
+    Task SaveApprovalAsync(RepairTicket ticket, Guid itemId, CancellationToken cancellationToken);
 }

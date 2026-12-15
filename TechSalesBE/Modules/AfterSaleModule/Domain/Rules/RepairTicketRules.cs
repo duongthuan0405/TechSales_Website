@@ -77,6 +77,62 @@ internal static class RepairTicketRules
         }
     }
 
+    public static bool EnsureCanApproveQuote(RepairTicketItem? item, Guid actorId)
+    {
+        if (item == null)
+        {
+            throw new DomainException(DomainExceptionCode.InvalidRepairReview,
+                DomainExceptionMessage.InvalidRepairReview);
+        }
+        if (actorId == Guid.Empty)
+        {
+            throw new DomainException(DomainExceptionCode.InvalidRepairIdentity,
+                DomainExceptionMessage.InvalidRepairIdentity);
+        }
+
+        bool hasApprovalTime = item.CustomerApprovedAt.HasValue;
+        bool hasApprover = item.CustomerApprovalRecordedBy.HasValue;
+        if (hasApprovalTime || hasApprover)
+        {
+            bool validApprovalState = item.Status == RepairTicketItemStatus.CHECKING
+                || item.Status == RepairTicketItemStatus.IN_PROGRESS
+                || item.Status == RepairTicketItemStatus.READY_FOR_PICKUP
+                || item.Status == RepairTicketItemStatus.COMPLETED;
+            bool validApprovalData = false;
+            if (item.CustomerApprovedAt.HasValue && item.CustomerApprovalRecordedBy.HasValue
+                && item.RepairType.HasValue)
+            {
+                Guid recordedBy = item.CustomerApprovalRecordedBy.Value;
+                RepairType repairType = item.RepairType.Value;
+                validApprovalData = recordedBy != Guid.Empty
+                    && ValidReviewDetails(repairType, item.CheckingResult,
+                        item.SolutionDescription, item.TotalAmount);
+            }
+            if (validApprovalState && validApprovalData)
+            {
+                return true;
+            }
+
+            throw new DomainException(DomainExceptionCode.RepairApprovalConflict,
+                DomainExceptionMessage.RepairApprovalConflict);
+        }
+
+        if (item.Status != RepairTicketItemStatus.CHECKING)
+        {
+            throw new DomainException(DomainExceptionCode.RepairApprovalConflict,
+                DomainExceptionMessage.RepairApprovalConflict);
+        }
+        if (!item.RepairType.HasValue
+            || !ValidReviewDetails(item.RepairType.Value, item.CheckingResult,
+                item.SolutionDescription, item.TotalAmount))
+        {
+            throw new DomainException(DomainExceptionCode.RepairQuoteNotReady,
+                DomainExceptionMessage.RepairQuoteNotReady);
+        }
+
+        return false;
+    }
+
     public static RepairIntakeItemData ResolveUnit(AfterSaleSerialAssessment? assessment,
         string problemDescription, string receivedCondition)
     {

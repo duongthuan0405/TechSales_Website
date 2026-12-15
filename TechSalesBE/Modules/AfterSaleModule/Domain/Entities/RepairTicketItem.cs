@@ -92,4 +92,18 @@ internal sealed class RepairTicketItem
             CustomerApprovedAt, CustomerApprovalRecordedBy, RepairFinishedAt,
             DeliveredToCustomerAt, now);
     }
+
+    internal RepairTicketItem ApproveQuote(Guid actorId, DateTimeOffset now)
+    {
+        bool alreadyApproved = RepairTicketRules.EnsureCanApproveQuote(this, actorId);
+        if (alreadyApproved)
+        {
+            return this;
+        }
+
+        DateTimeOffset approvedAt = now.ToUniversalTime();
+        return new RepairTicketItem(Id, RepairTicketId, OrderId, ProductId, SerialNumber, Status,
+            ProblemDescription, ReceivedCondition, RepairType, CheckingResult, SolutionDescription,
+            TotalAmount, approvedAt, actorId, RepairFinishedAt, DeliveredToCustomerAt, approvedAt);
+    }
 }
