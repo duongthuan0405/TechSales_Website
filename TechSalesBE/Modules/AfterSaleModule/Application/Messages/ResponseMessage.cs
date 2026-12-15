@@ -14,4 +14,5 @@ internal static class ResponseMessage
     public const string RepairTicketCreated = "Tạo phiếu tiếp nhận sửa chữa thành công.";
     public const string RepairItemReviewed = "Đã cập nhật kết quả kiểm tra và báo giá thiết bị sửa chữa.";
     public const string RepairQuoteApproved = "Đã ghi nhận khách hàng đồng ý với báo giá sửa chữa.";
+    public const string RepairItemStarted = "Đã bắt đầu sửa chữa thiết bị.";
 }

@@ -133,6 +133,38 @@ internal static class RepairTicketRules
         return false;
     }
 
+    public static bool EnsureCanStartRepair(RepairTicketItem? item)
+    {
+        if (item == null)
+        {
+            throw new DomainException(DomainExceptionCode.InvalidRepairReview,
+                DomainExceptionMessage.InvalidRepairReview);
+        }
+        if (item.Status == RepairTicketItemStatus.IN_PROGRESS)
+        {
+            return true;
+        }
+        if (item.Status != RepairTicketItemStatus.CHECKING)
+        {
+            throw new DomainException(DomainExceptionCode.RepairStartConflict,
+                DomainExceptionMessage.RepairStartConflict);
+        }
+        if (!item.RepairType.HasValue
+            || !ValidReviewDetails(item.RepairType.Value, item.CheckingResult,
+                item.SolutionDescription, item.TotalAmount))
+        {
+            throw new DomainException(DomainExceptionCode.RepairQuoteNotReady,
+                DomainExceptionMessage.RepairQuoteNotReady);
+        }
+        if (!item.CustomerApprovedAt.HasValue)
+        {
+            throw new DomainException(DomainExceptionCode.RepairStartConflict,
+                DomainExceptionMessage.RepairStartConflict);
+        }
+
+        return false;
+    }
+
     public static RepairIntakeItemData ResolveUnit(AfterSaleSerialAssessment? assessment,
         string problemDescription, string receivedCondition)
     {

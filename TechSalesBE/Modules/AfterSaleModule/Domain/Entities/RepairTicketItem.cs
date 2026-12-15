@@ -106,4 +106,18 @@ internal sealed class RepairTicketItem
             ProblemDescription, ReceivedCondition, RepairType, CheckingResult, SolutionDescription,
             TotalAmount, approvedAt, actorId, RepairFinishedAt, DeliveredToCustomerAt, approvedAt);
     }
+
+    internal RepairTicketItem StartRepair(DateTimeOffset now)
+    {
+        bool alreadyStarted = RepairTicketRules.EnsureCanStartRepair(this);
+        if (alreadyStarted)
+        {
+            return this;
+        }
+
+        return new RepairTicketItem(Id, RepairTicketId, OrderId, ProductId, SerialNumber,
+            RepairTicketItemStatus.IN_PROGRESS, ProblemDescription, ReceivedCondition,
+            RepairType, CheckingResult, SolutionDescription, TotalAmount, CustomerApprovedAt,
+            CustomerApprovalRecordedBy, RepairFinishedAt, DeliveredToCustomerAt, now);
+    }
 }

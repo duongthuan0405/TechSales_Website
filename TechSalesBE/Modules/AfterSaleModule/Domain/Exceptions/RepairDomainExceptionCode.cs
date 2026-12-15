@@ -12,4 +12,5 @@ internal static partial class DomainExceptionCode
     public const string RepairReviewConflict = "AFTERSALE.REPAIR_REVIEW_CONFLICT";
     public const string RepairQuoteNotReady = "AFTERSALE.REPAIR_QUOTE_NOT_READY";
     public const string RepairApprovalConflict = "AFTERSALE.REPAIR_APPROVAL_CONFLICT";
+    public const string RepairStartConflict = "AFTERSALE.REPAIR_START_CONFLICT";
 }

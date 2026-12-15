@@ -110,4 +110,29 @@ internal sealed class RepairTicket
         }
         return approvedItem;
     }
+
+    internal RepairTicketItem StartRepairItem(Guid itemId, DateTimeOffset now)
+    {
+        if (itemId == Guid.Empty)
+        {
+            throw new DomainException(DomainExceptionCode.InvalidRepairReview,
+                DomainExceptionMessage.InvalidRepairReview);
+        }
+
+        int itemIndex = _items.FindIndex(item => item.Id == itemId);
+        if (itemIndex < 0)
+        {
+            throw new DomainException(DomainExceptionCode.InvalidRepairReview,
+                DomainExceptionMessage.InvalidRepairReview);
+        }
+
+        RepairTicketItem existingItem = _items[itemIndex];
+        RepairTicketItem startedItem = existingItem.StartRepair(now);
+        if (!ReferenceEquals(existingItem, startedItem))
+        {
+            _items[itemIndex] = startedItem;
+            UpdatedAt = now.ToUniversalTime();
+        }
+        return startedItem;
+    }
 }
