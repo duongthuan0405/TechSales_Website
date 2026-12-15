@@ -11,4 +11,5 @@ internal static class ResponseMessage
     public const string ReturnTicketsRetrieved = "Lấy danh sách phiếu trả hàng thành công.";
     public const string ReturnTicketRetrieved = "Lấy chi tiết phiếu trả hàng thành công.";
     public const string ReturnTicketReviewed = "Chốt kết quả kiểm tra và tiền được duyệt thành công.";
+    public const string RepairTicketCreated = "Tạo phiếu tiếp nhận sửa chữa thành công.";
 }

@@ -15,6 +15,9 @@ internal static class BusinessExceptionMessage
     public const string InvalidReturnFilter = "Bộ lọc trạng thái, liên hệ hoặc khoảng thời gian không hợp lệ.";
     public static string InvalidReturnPage => $"Trang và số dòng không hợp lệ; mỗi trang tối đa {ReturnReadLimits.MaximumPageSize} dòng.";
     public static string InvalidReturnContact => DomainExceptionMessage.InvalidReturnContact;
+    public static string InvalidRepairContact => DomainExceptionMessage.InvalidRepairContact;
+    public static string InvalidRepairOptionalText => DomainExceptionMessage.InvalidRepairOptionalText;
+    public static string InvalidRepairItems => DomainExceptionMessage.InvalidRepairItems;
     public const string InvalidReturnReason = DomainExceptionMessage.InvalidReturnReason;
     public const string InvalidReturnItems = DomainExceptionMessage.InvalidReturnItems;
     public const string InvalidReturnContactNote = DomainExceptionMessage.InvalidReturnContactNote;
