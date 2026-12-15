@@ -15,4 +15,7 @@ internal static partial class DomainExceptionMessage
     public const string RepairStartConflict = "Chỉ được bắt đầu sửa khi thiết bị đang kiểm tra và khách đã chấp thuận báo giá.";
     public const string InvalidRepairFinish = "Nội dung công việc sửa chữa thực tế không được để trống hoặc chỉ chứa khoảng trắng.";
     public const string RepairFinishConflict = "Chỉ được hoàn thành thiết bị đang sửa; nội dung gửi lại phải trùng với nội dung đã ghi nhận.";
+    public const string InvalidRepairDelivery = "Danh sách thiết bị cần bàn giao không hợp lệ.";
+    public const string RepairDeliveryConflict = "Chỉ được bàn giao thiết bị đang chờ khách nhận hoặc đã được bàn giao trước đó.";
+    public const string RepairDeliveryBillingConflict = "Chỉ được dùng nhánh bàn giao miễn phí khi toàn phiếu đã chốt phí hợp lệ và tổng phí bằng 0.";
 }

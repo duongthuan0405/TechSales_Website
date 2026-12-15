@@ -15,4 +15,7 @@ internal static partial class DomainExceptionCode
     public const string RepairStartConflict = "AFTERSALE.REPAIR_START_CONFLICT";
     public const string InvalidRepairFinish = "AFTERSALE.INVALID_REPAIR_FINISH";
     public const string RepairFinishConflict = "AFTERSALE.REPAIR_FINISH_CONFLICT";
+    public const string InvalidRepairDelivery = "AFTERSALE.INVALID_REPAIR_DELIVERY";
+    public const string RepairDeliveryConflict = "AFTERSALE.REPAIR_DELIVERY_CONFLICT";
+    public const string RepairDeliveryBillingConflict = "AFTERSALE.REPAIR_DELIVERY_BILLING_CONFLICT";
 }

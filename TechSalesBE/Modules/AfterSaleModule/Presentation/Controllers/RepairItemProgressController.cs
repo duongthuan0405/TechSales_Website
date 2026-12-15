@@ -1,6 +1,7 @@
 using AfterSaleModule.Application.Messages;
 using AfterSaleModule.Application.UseCases.FinishRepairItem;
 using AfterSaleModule.Application.UseCases.StartRepairItem;
+using AfterSaleModule.Application.UseCases.DeliverRepairItems;
 using AfterSaleModule.Presentation.Authorization;
 using AfterSaleModule.Presentation.DTOs;
 using CommonModule.Presentation.ApiResponseModels;
@@ -55,5 +56,22 @@ public sealed class RepairItemProgressController : ControllerBase
         FinishRepairItem_UCOutput output = await _sender.Send(input, cancellationToken);
         return Ok(new ApiSuccessResponse<FinishRepairItem_UCOutput>(output,
             ResponseMessage.RepairItemFinished));
+    }
+
+    [HttpPost("{ticketId:guid}/items/deliver")]
+    [ProducesResponseType(typeof(ApiSuccessResponse<DeliverRepairItems_UCOutput>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Deliver(Guid ticketId,
+        [FromBody] DeliverRepairItemsRequest request, CancellationToken cancellationToken)
+    {
+        DeliverRepairItems_UCInput input = new DeliverRepairItems_UCInput(
+            this.GetActorId(), ticketId, request.RepairTicketItemIds);
+        DeliverRepairItems_UCOutput output = await _sender.Send(input, cancellationToken);
+        return Ok(new ApiSuccessResponse<DeliverRepairItems_UCOutput>(output,
+            ResponseMessage.RepairItemsDelivered));
     }
 }
