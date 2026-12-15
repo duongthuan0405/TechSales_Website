@@ -10,6 +10,7 @@ using AfterSaleRegistration = AfterSaleModule.Presentation.ModuleRegistration.Mo
 using PaymentRefundRegistration = PaymentRefundModule.Presentation.ModuleRegistration.ModuleRegistration;
 using ReviewNotificationRegistration = ReviewNotificationModule.Presentation.ModuleRegistration.ModuleRegistration;
 using MailRegistration = MailModule.Presentation.ModuleRegistration.ModuleRegistration;
+using ReportingRegistration = ReportingModule.Presentation.ModuleRegistration.ModuleRegistration;
 using CommonModule.Presentation.Middlewares;
 using TechSalesBE.WebAPI.Integration;
 using Microsoft.Extensions.FileProviders;
@@ -61,7 +62,8 @@ namespace TechSalesBE.WebAPI
             PaymentRefundRegistration.RegisterModule(builder.Services, builder.Configuration);
             ReviewNotificationRegistration.RegisterModule(builder.Services, builder.Configuration);
             MailRegistration.RegisterModule(builder.Services, builder.Configuration);
-            IntegrationRegistration.RegisterModule(builder.Services);
+            ReportingRegistration.RegisterModule(builder.Services, builder.Configuration);
+            IntegrationRegistration.RegisterModule(builder.Services, builder.Environment);
 
             var app = builder.Build();
             app.UseMiddleware<GlobalExceptionMiddleware>();

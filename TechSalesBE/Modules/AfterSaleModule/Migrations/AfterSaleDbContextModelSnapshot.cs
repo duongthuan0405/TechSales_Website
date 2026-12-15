@@ -23,305 +23,271 @@ namespace AfterSaleModule.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.RepairRequestDbModel", b =>
+            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.RepairTicketDbModel", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("Id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("CreatedAt")
-                        .HasDefaultValueSql("now()");
-
-                    b.Property<Guid>("CustomerId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("CustomerId");
-
-                    b.Property<string>("ProblemDescription")
-                        .HasColumnType("text")
-                        .HasColumnName("ProblemDescription");
-
-                    b.Property<Guid>("ProductId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("ProductId");
-
-                    b.Property<DateTimeOffset?>("ReceivedDeviceAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("ReceivedDeviceAt");
-
-                    b.Property<string>("SerialNumber")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("SerialNumber");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasDefaultValue("PENDING")
-                        .HasColumnName("Status");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("RepairRequest", "after_sale");
-                });
-
-            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.RepairResultDbModel", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("Id");
-
-                    b.Property<string>("CheckingResult")
-                        .HasColumnType("text")
-                        .HasColumnName("CheckingResult");
+                        .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset?>("CompletedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("CompletedAt");
+                        .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("ProcessingLocation")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("ProcessingLocation");
-
-                    b.Property<string>("RepairType")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasDefaultValue("REPAIR")
-                        .HasColumnName("RepairType");
-
-                    b.Property<DateTimeOffset?>("ReturnedToStoreAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("ReturnedToStoreAt");
-
-                    b.Property<string>("SolutionDescription")
-                        .HasColumnType("text")
-                        .HasColumnName("SolutionDescription");
-
-                    b.Property<long>("TotalAmount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasDefaultValue(0L)
-                        .HasColumnName("TotalAmount");
-
-                    b.Property<DateTimeOffset?>("TransferredToManufactureAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("TransferredToManufactureAt");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("RepairResult", "after_sale");
-                });
-
-            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.ReturnRequestDbModel", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("Id");
-
-                    b.Property<Guid>("OrderId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("OrderId");
-
-                    b.Property<Guid>("ProductId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("ProductId");
-
-                    b.Property<int>("Quantity")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(1)
-                        .HasColumnName("Quantity");
-
-                    b.Property<string>("ReasonDescription")
-                        .HasColumnType("text")
-                        .HasColumnName("ReasonDescription");
-
-                    b.Property<Guid>("ReasonId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("ReasonId");
-
-                    b.Property<string>("Status")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("Status");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ReasonId");
-
-                    b.ToTable("ReturnRequest", "after_sale");
-                });
-
-            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.ReturnRequestImageDbModel", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("Id");
-
-                    b.Property<string>("ImageUrl")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("ImageUrl");
-
-                    b.Property<Guid>("ReturnRequestId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("ReturnRequestId");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ReturnRequestId");
-
-                    b.ToTable("ReturnRequestImage", "after_sale");
-                });
-
-            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.ReturnRequestReasonDbModel", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("Id");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("Description");
-
-                    b.Property<string>("Name")
+                    b.Property<string>("ContactName")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
-                        .HasColumnName("Name");
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("ContactNote")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ContactPhone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
-                    b.ToTable("ReturnRequestReason", "after_sale");
+                    b.HasIndex("CustomerId", "CreatedAt");
+
+                    b.ToTable("RepairTicket", "after_sale");
                 });
 
-            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.ReturnResultDbModel", b =>
+            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.RepairTicketItemDbModel", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("Id");
+                        .HasColumnType("uuid");
 
-                    b.Property<int>("ApprovedQuantity")
+                    b.Property<string>("CheckingResult")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("CustomerApprovalRecordedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("CustomerApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeliveredToCustomerAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ProblemDescription")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReceivedCondition")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("RepairFinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RepairTicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RepairType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("SerialNumber")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("SolutionDescription")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0)
-                        .HasColumnName("ApprovedQuantity");
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("CHECKING");
 
-                    b.Property<string>("ResultCheckingDescription")
-                        .HasColumnType("text")
-                        .HasColumnName("ResultCheckingDescription");
+                    b.Property<long?>("TotalAmount")
+                        .HasColumnType("bigint");
 
-                    b.Property<long>("TotalRefundAmount")
-                        .HasColumnType("bigint")
-                        .HasColumnName("TotalRefundAmount");
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
-                    b.ToTable("ReturnResult", "after_sale");
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("ProductId", "SerialNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_RepairTicketItem_ActiveSerial")
+                        .HasFilter("\"Status\" IN ('CHECKING', 'IN_PROGRESS', 'READY_FOR_PICKUP')");
+
+                    b.HasIndex("RepairTicketId", "ProductId", "SerialNumber")
+                        .IsUnique();
+
+                    b.ToTable("RepairTicketItem", "after_sale", t =>
+                        {
+                            t.HasCheckConstraint("CK_RepairTicketItem_TotalAmount", "\"TotalAmount\" IS NULL OR \"TotalAmount\" >= 0");
+                        });
                 });
 
-            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.ReturnResultProductUnitDbModel", b =>
+            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.ReturnTicketDbModel", b =>
                 {
-                    b.Property<Guid>("ReturnResultId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("ReturnResultId");
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ContactName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("ContactNote")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ContactPhone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReasonDescription")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("CHECKING");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("CustomerId", "CreatedAt");
+
+                    b.ToTable("ReturnTicket", "after_sale");
+                });
+
+            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.ReturnTicketItemDbModel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CheckingDescription")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("PENDING");
+
+                    b.Property<DateTimeOffset?>("InventoryProcessedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("ProductId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("ProductId");
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("RefundAmount")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ReturnTicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReturnedToCustomerAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("SerialNumber")
+                        .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("SerialNumber");
+                        .HasColumnType("character varying(100)");
 
-                    b.Property<bool>("IsApproved")
-                        .HasColumnType("boolean")
-                        .HasColumnName("IsApproved");
+                    b.Property<string>("StockDisposition")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
-                    b.Property<string>("ResultCheckingDescription")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("ResultCheckingDescription");
+                    b.HasKey("Id");
 
-                    b.HasKey("ReturnResultId", "ProductId", "SerialNumber");
+                    b.HasIndex("ReturnTicketId", "ProductId", "SerialNumber")
+                        .IsUnique();
 
-                    b.ToTable("ReturnResultProductUnit", "after_sale");
+                    b.ToTable("ReturnTicketItem", "after_sale", t =>
+                        {
+                            t.HasCheckConstraint("CK_ReturnTicketItem_RefundAmount", "\"RefundAmount\" IS NULL OR \"RefundAmount\" >= 0");
+                        });
                 });
 
-            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.RepairResultDbModel", b =>
+            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.RepairTicketItemDbModel", b =>
                 {
-                    b.HasOne("AfterSaleModule.Infrastructure.Persistence.Models.RepairRequestDbModel", "RepairRequest")
-                        .WithOne("Result")
-                        .HasForeignKey("AfterSaleModule.Infrastructure.Persistence.Models.RepairResultDbModel", "Id")
+                    b.HasOne("AfterSaleModule.Infrastructure.Persistence.Models.RepairTicketDbModel", "RepairTicket")
+                        .WithMany("Items")
+                        .HasForeignKey("RepairTicketId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("RepairRequest");
+                    b.Navigation("RepairTicket");
                 });
 
-            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.ReturnRequestDbModel", b =>
+            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.ReturnTicketItemDbModel", b =>
                 {
-                    b.HasOne("AfterSaleModule.Infrastructure.Persistence.Models.ReturnRequestReasonDbModel", "Reason")
-                        .WithMany("ReturnRequests")
-                        .HasForeignKey("ReasonId")
+                    b.HasOne("AfterSaleModule.Infrastructure.Persistence.Models.ReturnTicketDbModel", "ReturnTicket")
+                        .WithMany("Items")
+                        .HasForeignKey("ReturnTicketId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("Reason");
+                    b.Navigation("ReturnTicket");
                 });
 
-            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.ReturnRequestImageDbModel", b =>
+            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.RepairTicketDbModel", b =>
                 {
-                    b.HasOne("AfterSaleModule.Infrastructure.Persistence.Models.ReturnRequestDbModel", "ReturnRequest")
-                        .WithMany("Images")
-                        .HasForeignKey("ReturnRequestId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("ReturnRequest");
+                    b.Navigation("Items");
                 });
 
-            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.ReturnResultDbModel", b =>
+            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.ReturnTicketDbModel", b =>
                 {
-                    b.HasOne("AfterSaleModule.Infrastructure.Persistence.Models.ReturnRequestDbModel", "ReturnRequest")
-                        .WithOne("Result")
-                        .HasForeignKey("AfterSaleModule.Infrastructure.Persistence.Models.ReturnResultDbModel", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("ReturnRequest");
-                });
-
-            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.RepairRequestDbModel", b =>
-                {
-                    b.Navigation("Result");
-                });
-
-            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.ReturnRequestDbModel", b =>
-                {
-                    b.Navigation("Images");
-
-                    b.Navigation("Result");
-                });
-
-            modelBuilder.Entity("AfterSaleModule.Infrastructure.Persistence.Models.ReturnRequestReasonDbModel", b =>
-                {
-                    b.Navigation("ReturnRequests");
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

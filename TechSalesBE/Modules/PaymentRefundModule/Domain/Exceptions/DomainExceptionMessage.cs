@@ -16,6 +16,7 @@ internal static class DomainExceptionMessage
     }
 
     public const string PaymentUrlInvalid = "Liên kết thanh toán không hợp lệ.";
+    public const string PaymentLinkExpired = "Phiên thanh toán cũ đã kết thúc; cần tạo liên kết thanh toán mới.";
     public const string OnlinePaymentFailed = "Cổng thanh toán thông báo giao dịch không thành công.";
     public const string TransactionReferenceMismatch = "Mã giao dịch cổng thanh toán không khớp.";
     public const string OnlineMethodRequired = "Thao tác này chỉ áp dụng cho giao dịch dùng phương thức ONLINE.";

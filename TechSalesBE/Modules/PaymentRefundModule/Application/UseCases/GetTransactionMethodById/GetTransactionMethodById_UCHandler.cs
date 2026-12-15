@@ -4,6 +4,7 @@ using PaymentRefundModule.Application.Exceptions;
 using PaymentRefundModule.Application.Repositories;
 using PaymentRefundModule.Application.Services;
 using PaymentRefundModule.Domain.Entities;
+using PaymentRefundModule.Domain.Rules;
 
 namespace PaymentRefundModule.Application.UseCases.GetTransactionMethodById;
 
@@ -24,7 +25,7 @@ internal sealed class GetTransactionMethodById_UCHandler : IRequestHandler<GetTr
         return await _executeAtomically.ExecuteAtomicallyAsync(async () =>
         {
            var transactionMethod = await _transactionMethodRepo.GetByIdAsync(request.Id);
-            if(transactionMethod is null)
+            if (transactionMethod == null || !PaymentRules.IsSupportedMethod(transactionMethod))
             {
                 throw new BusinessException(BusinessExceptionCode.NOT_FOUND, BusinessExceptionMessage.TransactionMethodNotFound);
             }

@@ -128,9 +128,9 @@ namespace PaymentRefundModule.Migrations
                         .HasColumnType("character varying(255)")
                         .HasColumnName("RefundTransactionRef");
 
-                    b.Property<Guid?>("ReturnRequestId")
+                    b.Property<Guid?>("ReturnTicketId")
                         .HasColumnType("uuid")
-                        .HasColumnName("ReturnRequestId");
+                        .HasColumnName("ReturnTicketId");
 
                     b.Property<string>("Status")
                         .IsRequired()

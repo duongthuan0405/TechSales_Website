@@ -6,7 +6,7 @@ internal sealed class RefundDbModel
 {
     public Guid Id { get; set; }
     public RefundType? Type { get; set; }
-    public Guid? ReturnRequestId { get; set; }
+    public Guid? ReturnTicketId { get; set; }
     public Guid? OrderId { get; set; }
     public TransactionStatus Status { get; set; }
     public long Amount { get; set; }

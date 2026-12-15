@@ -76,6 +76,11 @@ internal sealed class PaymentCreationService
                 
             }
 
+            if (!PaymentRules.IsSupportedMethod(method))
+            {
+                throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.PaymentGatewayNotConfigured);
+            }
+
             long amount = await _amounts.GetAmountAsync(type, refId, cancellationToken);
             if (!PaymentRules.HasValidAmount(amount))
             {
@@ -93,7 +98,7 @@ internal sealed class PaymentCreationService
                 }
                 if (previousMethod.Type != TransactionMethodType.CASH)
                 {
-                    //throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.OnlineReplacementUnavailable);
+                    throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.OnlineReplacementUnavailable);
                 }
 
                 previous.CancelForReplacement(previousMethod.Type);

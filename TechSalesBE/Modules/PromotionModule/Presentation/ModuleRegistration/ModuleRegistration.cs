@@ -29,6 +29,8 @@ public static class ModuleRegistration
         services.TryAddEnumerable(ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>)));
         services.AddValidatorsFromAssembly(typeof(ModuleRegistration).Assembly, includeInternalTypes: true);
         services.AddAuthorization();
+        services.AddScoped<PromotionModule.Contracts.IOrderVouchers, PromotionModule.Infrastructure.Services.OrderVouchers>();
+        services.AddScoped<PromotionModule.Application.Services.IOrderVoucherStore, PromotionModule.Infrastructure.Services.OrderVouchers>();
         return services;
     }
 }

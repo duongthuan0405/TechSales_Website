@@ -13,7 +13,7 @@ internal sealed class RefundConfiguration : IEntityTypeConfiguration<RefundDbMod
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).HasColumnName("Id").HasColumnType("uuid").IsRequired();
         builder.Property(e => e.Type).HasColumnName("Type").HasColumnType("character varying(50)").HasConversion<string>().HasMaxLength(50).IsRequired(false);
-        builder.Property(e => e.ReturnRequestId).HasColumnName("ReturnRequestId").HasColumnType("uuid").IsRequired(false);
+        builder.Property(e => e.ReturnTicketId).HasColumnName("ReturnTicketId").HasColumnType("uuid").IsRequired(false);
         builder.Property(e => e.OrderId).HasColumnName("OrderId").HasColumnType("uuid").IsRequired(false);
         builder.Property(e => e.Status).HasColumnName("Status").HasColumnType("character varying(50)").HasConversion<string>().HasMaxLength(50).IsRequired().HasDefaultValue(TransactionStatus.PENDING);
         builder.Property(e => e.Amount).HasColumnName("Amount").HasColumnType("bigint").IsRequired();

@@ -1,8 +1,4 @@
 using System.Globalization;
-using System.Net;
-using System.Security.Cryptography;
-using System.Text;
-using Microsoft.Extensions.Options;
 using MediatR;
 using PaymentRefundModule.Application.Repositories;
 using PaymentRefundModule.Application.Services.Payments;
@@ -15,13 +11,13 @@ namespace PaymentRefundModule.Application.UseCases.ReceiveVnpayIpn;
 
 internal sealed class ReceiveVnpayIpn_UCHandler : IRequestHandler<ReceiveVnpayIpn_UCInput, ReceiveVnpayIpn_UCOutput>
 {
-    private readonly VnpayOptions _options;
+    private readonly IVnpayNotificationVerifier _verifier;
     private readonly IPaymentRepository _payments;
     private readonly ISender _sender;
 
-    public ReceiveVnpayIpn_UCHandler(IOptions<VnpayOptions> options, IPaymentRepository payments, ISender sender)
+    public ReceiveVnpayIpn_UCHandler(IVnpayNotificationVerifier verifier, IPaymentRepository payments, ISender sender)
     {
-        _options = options.Value;
+        _verifier = verifier;
         _payments = payments;
         _sender = sender;
     }
@@ -29,7 +25,7 @@ internal sealed class ReceiveVnpayIpn_UCHandler : IRequestHandler<ReceiveVnpayIp
     public async Task<ReceiveVnpayIpn_UCOutput> Handle(ReceiveVnpayIpn_UCInput request, CancellationToken cancellationToken)
     {
         Dictionary<string, string> fields = request.Parameters;
-        if (!IsValid(fields))
+        if (!_verifier.IsValid(fields))
         {
             return new ReceiveVnpayIpn_UCOutput("97", "Chữ ký thanh toán không hợp lệ.");
         }
@@ -95,33 +91,4 @@ internal sealed class ReceiveVnpayIpn_UCHandler : IRequestHandler<ReceiveVnpayIp
         return new ReceiveVnpayIpn_UCOutput("00", "Đã ghi nhận kết quả thanh toán.");
     }
 
-    internal bool IsValid(Dictionary<string, string> parameters)
-    {
-        if (string.IsNullOrWhiteSpace(_options.HashSecret)
-            || string.IsNullOrWhiteSpace(_options.TmnCode)
-            || !parameters.TryGetValue("vnp_TmnCode", out string? tmnCode)
-            || !string.Equals(tmnCode, _options.TmnCode, StringComparison.Ordinal)
-            || !parameters.TryGetValue("vnp_SecureHash", out string? signature)
-            || signature.Length != 128)
-        {
-            return false;
-        }
-
-        string data = string.Join("&", parameters
-            .Where(parameter => parameter.Key.StartsWith("vnp_", StringComparison.Ordinal)
-                && parameter.Key != "vnp_SecureHash" && parameter.Key != "vnp_SecureHashType"
-                && !string.IsNullOrEmpty(parameter.Value))
-            .OrderBy(parameter => parameter.Key, StringComparer.Ordinal)
-            .Select(parameter => WebUtility.UrlEncode(parameter.Key) + "=" + WebUtility.UrlEncode(parameter.Value)));
-        byte[] expected = HMACSHA512.HashData(
-            Encoding.UTF8.GetBytes(_options.HashSecret), Encoding.UTF8.GetBytes(data));
-        try
-        {
-            return CryptographicOperations.FixedTimeEquals(expected, Convert.FromHexString(signature));
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
-    }
 }

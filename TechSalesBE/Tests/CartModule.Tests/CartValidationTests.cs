@@ -9,7 +9,7 @@ namespace CartModule.Tests;
 
 public sealed class CartValidationTests
 {
-    private const string InvalidUser = "A non-empty user ID is required to access the cart.";
+    private const string InvalidUser = "Mã người dùng không được để trống khi truy cập giỏ hàng.";
     private static readonly Guid UserId = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
     private static readonly Guid ProductId = Guid.Parse("11111111-1111-4111-8111-111111111111");
 
@@ -52,10 +52,10 @@ public sealed class CartValidationTests
         {
             ValidationFailure addFailure = Assert.Single(add.Errors);
             Assert.Equal("Quantity", addFailure.PropertyName);
-            Assert.Equal("Quantity to add must be a positive integer.", addFailure.ErrorMessage);
+            Assert.Equal("Số lượng thêm vào giỏ hàng phải là số nguyên dương.", addFailure.ErrorMessage);
             ValidationFailure updateFailure = Assert.Single(update.Errors);
             Assert.Equal("Quantity", updateFailure.PropertyName);
-            Assert.Equal("The new quantity must be a positive integer.", updateFailure.ErrorMessage);
+            Assert.Equal("Số lượng mới phải là số nguyên dương.", updateFailure.ErrorMessage);
         }
     }
 }

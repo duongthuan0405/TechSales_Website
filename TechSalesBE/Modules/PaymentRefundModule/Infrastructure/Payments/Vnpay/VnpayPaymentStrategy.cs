@@ -1,5 +1,9 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using PaymentRefundModule.Domain.Entities;
+using PaymentRefundModule.Domain.Enums;
 using System.Security.Cryptography;
 using System.Text;
 using CommonModule.BusinessExceptions;
@@ -13,10 +17,12 @@ namespace PaymentRefundModule.Infrastructure.Payments.Vnpay;
 internal sealed class VnpayPaymentStrategy : IPaymentGatewayStrategy
 {
     private readonly VnpayOptions _options;
+    private readonly HttpClient _client;
 
-    public VnpayPaymentStrategy(IOptions<VnpayOptions> options)
+    public VnpayPaymentStrategy(HttpClient client, IOptions<VnpayOptions> options)
     {
         _options = options.Value;
+        _client = client;
     }
 
     public string GatewayCode => "VNPAY";
@@ -81,5 +87,107 @@ internal sealed class VnpayPaymentStrategy : IPaymentGatewayStrategy
             Encoding.UTF8.GetBytes(_options.HashSecret), Encoding.UTF8.GetBytes(query)));
         string url = _options.PaymentUrl + "?" + query + "&vnp_SecureHash=" + signature;
         return Task.FromResult(new PaymentCheckoutResult(url, expiresAt.ToUniversalTime()));
+    }
+
+    public async Task<GatewayPaymentResult> QueryAsync(Payment payment, CancellationToken cancellationToken)
+    {
+        if (!Uri.TryCreate(_options.QueryUrl, UriKind.Absolute, out Uri? queryUrl)
+            || queryUrl.Scheme != Uri.UriSchemeHttps
+            || !IPAddress.TryParse(_options.QueryIpAddress, out _)
+            || string.IsNullOrWhiteSpace(_options.TmnCode) || string.IsNullOrWhiteSpace(_options.HashSecret)
+            || !Uri.TryCreate(payment.PaymentUrl, UriKind.Absolute, out Uri? checkoutUrl))
+        {
+            throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.PaymentGatewayNotConfigured);
+        }
+
+        Dictionary<string, string> checkoutFields = checkoutUrl.Query.TrimStart('?').Split('&')
+            .Select(part => part.Split('=', 2))
+            .ToDictionary(parts => WebUtility.UrlDecode(parts[0]),
+                parts => parts.Length == 2 ? WebUtility.UrlDecode(parts[1]) : string.Empty, StringComparer.Ordinal);
+        if (!checkoutFields.TryGetValue("vnp_CreateDate", out string? transactionDate)
+            || !DateTime.TryParseExact(transactionDate, "yyyyMMddHHmmss", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out _))
+        {
+            throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.PaymentStatusUnconfirmed);
+        }
+
+        Dictionary<string, string> fields = new Dictionary<string, string>
+        {
+            ["vnp_RequestId"] = Guid.NewGuid().ToString("N"),
+            ["vnp_Version"] = "2.1.0",
+            ["vnp_Command"] = "querydr",
+            ["vnp_TmnCode"] = _options.TmnCode,
+            ["vnp_TxnRef"] = payment.Id.ToString("N"),
+            ["vnp_TransactionDate"] = transactionDate,
+            ["vnp_CreateDate"] = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7))
+                .ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture),
+            ["vnp_IpAddr"] = _options.QueryIpAddress,
+            ["vnp_OrderInfo"] = $"Truy van giao dich {payment.Id:N}"
+        };
+        fields["vnp_SecureHash"] = Sign(string.Join("|", new[]
+        {
+            fields["vnp_RequestId"], fields["vnp_Version"], fields["vnp_Command"], fields["vnp_TmnCode"],
+            fields["vnp_TxnRef"], fields["vnp_TransactionDate"], fields["vnp_CreateDate"],
+            fields["vnp_IpAddr"], fields["vnp_OrderInfo"]
+        }));
+
+        using HttpResponseMessage response = await _client.PostAsJsonAsync(queryUrl, fields, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        using JsonDocument document = await JsonDocument.ParseAsync(
+            await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+        JsonElement body = document.RootElement;
+        string[] signedFields =
+        {
+            "vnp_ResponseId", "vnp_Command", "vnp_ResponseCode", "vnp_Message", "vnp_TmnCode", "vnp_TxnRef",
+            "vnp_Amount", "vnp_BankCode", "vnp_PayDate", "vnp_TransactionNo", "vnp_TransactionType",
+            "vnp_TransactionStatus", "vnp_OrderInfo", "vnp_PromotionCode", "vnp_PromotionAmount"
+        };
+        string raw = string.Join("|", signedFields.Select(field => Read(body, field)));
+        string receivedHash = Read(body, "vnp_SecureHash");
+        string expectedHash = Sign(raw);
+        if (receivedHash.Length != expectedHash.Length
+            || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(expectedHash),
+                Encoding.ASCII.GetBytes(receivedHash.ToLowerInvariant())))
+        {
+            throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.PaymentNotificationInvalid);
+        }
+        if (Read(body, "vnp_ResponseCode") != "00")
+        {
+            // Not found, throttled or query errors do not prove that an old link cannot collect money.
+            return new GatewayPaymentResult(GatewayPaymentStatus.Unknown);
+        }
+        if (Read(body, "vnp_Command") != "querydr" || Read(body, "vnp_TmnCode") != _options.TmnCode
+            || Read(body, "vnp_TxnRef") != payment.Id.ToString("N")
+            || Read(body, "vnp_TransactionType") != "01"
+            || !long.TryParse(Read(body, "vnp_Amount"), NumberStyles.None, CultureInfo.InvariantCulture, out long amount)
+            || amount % 100 != 0 || amount / 100 != payment.Amount)
+        {
+            throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.PaymentNotificationInvalid);
+        }
+
+        GatewayPaymentStatus status = PaymentRules.VnpayQueryStatus(Read(body, "vnp_TransactionStatus"));
+        string transactionRef = Read(body, "vnp_TransactionNo");
+        if (status == GatewayPaymentStatus.Success
+            && (!long.TryParse(transactionRef, NumberStyles.None, CultureInfo.InvariantCulture, out long transactionNo)
+                || transactionNo <= 0))
+        {
+            throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.PaymentNotificationInvalid);
+        }
+        return new GatewayPaymentResult(status, transactionRef);
+    }
+
+    private string Sign(string data)
+    {
+        return Convert.ToHexStringLower(HMACSHA512.HashData(
+            Encoding.UTF8.GetBytes(_options.HashSecret), Encoding.UTF8.GetBytes(data)));
+    }
+
+    private static string Read(JsonElement body, string name)
+    {
+        if (!body.TryGetProperty(name, out JsonElement value) || value.ValueKind == JsonValueKind.Null)
+        {
+            return string.Empty;
+        }
+        return value.ToString();
     }
 }

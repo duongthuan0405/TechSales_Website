@@ -1,0 +1,3 @@
+namespace PromotionModule.Application.UseCases.ProcessOrderVoucher;
+
+internal sealed record ProcessOrderVoucher_UCOutput;

@@ -71,6 +71,21 @@ internal sealed class Payment
         return true;
     }
 
+    public bool RecordExpiredCheckout(string transactionRef)
+    {
+        if (!PaymentRules.CanRecordOnlineFailure(TransactionMethod, Status))
+        {
+            return false;
+        }
+
+        Status = TransactionStatus.FAILED;
+        TransactionRef = transactionRef;
+        FailureReason = DomainExceptionMessage.PaymentLinkExpired;
+        CompletedAt = DateTimeOffset.UtcNow;
+        UpdatedAt = CompletedAt.Value;
+        return true;
+    }
+
     public void CancelForReplacement(TransactionMethodType methodType)
     {
         PaymentRules.EnsureReplacementAllowed(Status, methodType);

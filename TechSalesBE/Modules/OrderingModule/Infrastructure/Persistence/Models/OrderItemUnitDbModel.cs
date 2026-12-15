@@ -8,6 +8,7 @@ internal sealed class OrderItemUnitDbModel
     public Guid ProductId { get; set; }
     public string SerialNumber { get; set; } = string.Empty;
     public OrderItemStatus? Status { get; set; }
+    public bool IsActive { get; set; } = true;
 
     public OrderItemDbModel OrderItem { get; set; } = null!;
 }

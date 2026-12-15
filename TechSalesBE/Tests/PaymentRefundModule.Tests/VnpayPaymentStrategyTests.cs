@@ -97,14 +97,14 @@ public sealed class VnpayPaymentStrategyTests
     [Fact]
     public async Task RejectsMissingCredentials()
     {
-        VnpayPaymentStrategy strategy = new VnpayPaymentStrategy(Options.Create(new VnpayOptions()));
+        VnpayPaymentStrategy strategy = new VnpayPaymentStrategy(new HttpClient(), Options.Create(new VnpayOptions()));
         await Assert.ThrowsAsync<BusinessException>(() => strategy.CheckoutAsync(
             new PaymentCheckoutRequest(Guid.NewGuid(), 10000, "127.0.0.1")));
     }
 
     private static VnpayPaymentStrategy CreateStrategy(int expirationMinutes = 15)
     {
-        return new VnpayPaymentStrategy(Options.Create(new VnpayOptions
+        return new VnpayPaymentStrategy(new HttpClient(), Options.Create(new VnpayOptions
         {
             ExpirationMinutes = expirationMinutes,
             TmnCode = "TESTCODE",

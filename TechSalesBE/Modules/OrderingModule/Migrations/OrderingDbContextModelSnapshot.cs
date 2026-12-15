@@ -122,12 +122,23 @@ namespace OrderingModule.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("SerialNumber");
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("IsActive");
+
                     b.Property<string>("Status")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("Status");
 
                     b.HasKey("OrderId", "ProductId", "SerialNumber");
+
+                    b.HasIndex("ProductId", "SerialNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_OrderItemUnit_Active_ProductId_SerialNumber")
+                        .HasFilter("\"IsActive\"");
 
                     b.ToTable("OrderItemUnit", "ordering");
                 });

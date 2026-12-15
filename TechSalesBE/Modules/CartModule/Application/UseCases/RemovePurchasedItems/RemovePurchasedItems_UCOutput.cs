@@ -1,0 +1,3 @@
+namespace CartModule.Application.UseCases.RemovePurchasedItems;
+
+internal sealed record RemovePurchasedItems_UCOutput;

@@ -1,27 +1,37 @@
 using PaymentRefundModule.Application.Ports;
 using PaymentRefundModule.Domain.Enums;
-
+using OrderingModule.Contracts;
+using AfterSaleModule.Contracts;
+using CommonModule.BusinessExceptions;
 namespace TechSalesBE.WebAPI.Integration;
-
 internal sealed class PaymentAmountAdapter : IPaymentAmountPort
 {
-    private readonly IConfiguration _configuration;
-
-    public PaymentAmountAdapter(IConfiguration configuration)
+    private readonly IOrderPaymentQuery _orders;
+    private readonly IRepairPaymentQuery _repairs;
+    public PaymentAmountAdapter(IOrderPaymentQuery orders, IRepairPaymentQuery repairs)
     {
-        _configuration = configuration;
+        _orders = orders;
+        _repairs = repairs;
     }
-
-    public Task<long> GetAmountAsync(PaymentType type, Guid refId, CancellationToken cancellationToken = default)
+    public async Task<long> GetAmountAsync(PaymentType type, Guid refId, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        // TODO: Replace these test amounts with the Order/Repair payment amount contracts.
-        long amount = type switch
+        long? amount;
+        if (type == PaymentType.ORDER)
         {
-            PaymentType.ORDER => _configuration.GetValue<long>("PaymentRefund:TestAmounts:Order", 100_000),
-            PaymentType.REPAIR => _configuration.GetValue<long>("PaymentRefund:TestAmounts:Repair", 200_000),
-            _ => throw new ArgumentOutOfRangeException(nameof(type))
-        };
-        return Task.FromResult(amount);
+            amount = await _orders.GetAmountAsync(refId, cancellationToken);
+        }
+        else if (type == PaymentType.REPAIR)
+        {
+            amount = (await _repairs.GetAsync(refId, cancellationToken))?.Amount;
+        }
+        else
+        {
+            throw new ArgumentOutOfRangeException(nameof(type));
+        }
+        if (!amount.HasValue || amount.Value <= 0)
+        {
+            throw new BusinessException(BusinessExceptionCode.BAD_REQUEST, IntegrationMessage.PaymentAmountUnavailable);
+        }
+        return amount.Value;
     }
 }

@@ -7,6 +7,44 @@ namespace PaymentRefundModule.Domain.Rules;
 
 internal static class PaymentRules
 {
+    public static bool CanCheckoutReference(bool isCancelled, long? amount)
+    {
+        return !isCancelled && amount.HasValue && HasValidAmount(amount.Value);
+    }
+
+    public static bool MatchesReferenceAmount(long paymentAmount, long? referenceAmount)
+    {
+        return referenceAmount.HasValue && paymentAmount == referenceAmount.Value;
+    }
+
+    public static bool NeedsCheckoutReconciliation(Payment payment)
+    {
+        return IsPending(payment.Status) && !string.IsNullOrWhiteSpace(payment.PaymentUrl);
+    }
+
+    public static bool CanRenewCheckout(Payment payment)
+    {
+        return payment.Status == TransactionStatus.FAILED
+            && payment.FailureReason == DomainExceptionMessage.PaymentLinkExpired;
+    }
+
+    public static bool IsSupportedMethod(TransactionMethod method)
+    {
+        return method.Type == TransactionMethodType.CASH
+            || MatchesGateway(method.Type, method.Code, "VNPAY");
+    }
+
+    public static GatewayPaymentStatus VnpayQueryStatus(string status)
+    {
+        return status switch
+        {
+            "00" => GatewayPaymentStatus.Success,
+            "01" => GatewayPaymentStatus.Pending,
+            "02" => GatewayPaymentStatus.Failed,
+            _ => GatewayPaymentStatus.Unknown
+        };
+    }
+
     public static void EnsureValidPaymentUrl(string paymentUrl)
     {
         if (!Uri.TryCreate(paymentUrl, UriKind.Absolute, out Uri? uri)
@@ -20,13 +58,6 @@ internal static class PaymentRules
     {
         return method != null && method.Type == TransactionMethodType.ONLINE
             && status == TransactionStatus.PENDING;
-    }
-
-    public static bool IsMomoPollingAllowed(Payment payment)
-    {
-        return payment.Status == TransactionStatus.PENDING
-            && payment.TransactionMethod != null
-            && MatchesGateway(payment.TransactionMethod.Type, payment.TransactionMethod.Code, "MOMO");
     }
 
     public static bool MatchesNotification(TransactionMethodType methodType, string? methodCode,

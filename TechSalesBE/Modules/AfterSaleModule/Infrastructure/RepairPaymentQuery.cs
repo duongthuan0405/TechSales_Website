@@ -1,0 +1,30 @@
+using AfterSaleModule.Contracts;
+using AfterSaleModule.Domain.Rules;
+using AfterSaleModule.Infrastructure.Persistence;
+using AfterSaleModule.Infrastructure.Persistence.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace AfterSaleModule.Infrastructure;
+
+internal sealed class RepairPaymentQuery : IRepairPaymentQuery
+{
+    private readonly AfterSaleDbContext _db;
+
+    public RepairPaymentQuery(AfterSaleDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<RepairPaymentSnapshot?> GetAsync(Guid repairId, CancellationToken cancellationToken = default)
+    {
+        RepairTicketDbModel? ticket = await _db.RepairTickets.AsNoTracking().Include(row => row.Items)
+            .SingleOrDefaultAsync(row => row.Id == repairId, cancellationToken);
+        if (ticket == null)
+        {
+            return null;
+        }
+
+        long? amount = RepairTicketBillingRules.GetTotalAmount(ticket.Items.Select(item => item.TotalAmount).ToList());
+        return new RepairPaymentSnapshot(ticket.CustomerId, amount);
+    }
+}

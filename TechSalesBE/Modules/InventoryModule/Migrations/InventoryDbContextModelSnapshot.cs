@@ -44,6 +44,31 @@ namespace InventoryModule.Migrations
                     b.ToTable("Invetory", "inventory");
                 });
 
+            modelBuilder.Entity("InventoryModule.Infrastructure.Persistence.Models.OrderReservationDbModel", b =>
+                {
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SerialsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("OrderId", "ProductId");
+
+                    b.ToTable("OrderReservation", "inventory");
+                });
+
             modelBuilder.Entity("InventoryModule.Infrastructure.Persistence.Models.ProductUnitDbModel", b =>
                 {
                     b.Property<Guid>("ProductId")
