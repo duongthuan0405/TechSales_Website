@@ -2,6 +2,10 @@ namespace PaymentRefundModule.Application.Exceptions;
 
 internal static class BusinessExceptionMessage
 {
+    public const string RefundNotFound = "Không tìm thấy khoản hoàn tiền.";
+    public const string RefundInputInvalid = "Thông tin hoàn tiền không hợp lệ. Kiểm tra mã, phân trang, trạng thái và mã chứng từ.";
+    public const string RefundConfirmationNotAllowed = "Khoản hoàn không ở trạng thái chờ hoặc không thuộc hoàn hủy đơn; không thể xác nhận.";
+    public const string RefundAmountExceeded = "Số tiền hoàn vượt quá tiền thực thu còn được hoàn.";
     public const string PaymentReferenceNotFound = "Không tìm thấy đơn cần thanh toán.";
     public const string PaymentReferenceNotPayable = "Đơn đã hủy hoặc chưa có số tiền hợp lệ để thanh toán.";
     public const string PendingPaymentRequired = "Đơn chưa có giao dịch đang chờ. Vui lòng chọn phương thức và tạo giao dịch thanh toán trước.";

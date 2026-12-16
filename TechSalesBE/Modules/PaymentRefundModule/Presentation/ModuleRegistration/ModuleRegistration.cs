@@ -25,6 +25,9 @@ public static class ModuleRegistration
             .Bind(configuration.GetSection(VnpayOptions.SectionName));
         services.AddScoped<ITransactionMethodRepository, TransactionMethodRepository>();
         services.AddScoped<IPaymentRepository, PaymentRepository>();
+        services.AddScoped<IRefundManagementService, RefundManagementService>();
+        services.AddScoped<PaymentRefundModule.Contracts.IOrderCancellationPayments, OrderCancellationPayments>();
+        services.AddHostedService<CancelledOrderPaymentWorker>();
         services.AddScoped<PaymentOwnershipService>();
         services.AddScoped<PaymentCreationService>();
         services.AddScoped<PaymentCheckoutService>();

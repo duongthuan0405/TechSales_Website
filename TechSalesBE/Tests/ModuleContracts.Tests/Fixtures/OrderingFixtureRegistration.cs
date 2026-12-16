@@ -15,5 +15,15 @@ internal static class OrderingFixtureRegistration
         services.AddScoped<IOrderingInventory, MockOrderingInventoryAdapter>();
         services.AddScoped<IOrderingPayments, MockOrderingPaymentsAdapter>();
         services.AddScoped<IOrderingPaymentCreation, MockOrderingPaymentCreationAdapter>();
+        services.AddScoped<IOrderingCancellationPayments, FixtureCancellationPayments>();
+    }
+
+    private sealed class FixtureCancellationPayments : IOrderingCancellationPayments
+    {
+        public Task ReconcileAsync(Guid orderId, CancellationToken cancellationToken)
+        {
+            // Ordering-only fixtures do not start Payment persistence or gateway reconciliation.
+            return Task.CompletedTask;
+        }
     }
 }

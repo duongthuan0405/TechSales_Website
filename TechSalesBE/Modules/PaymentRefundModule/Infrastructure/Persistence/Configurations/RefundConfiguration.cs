@@ -12,6 +12,7 @@ internal sealed class RefundConfiguration : IEntityTypeConfiguration<RefundDbMod
         builder.ToTable("Refund");
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).HasColumnName("Id").HasColumnType("uuid").IsRequired();
+        builder.Property(e => e.ConfirmedBy).HasColumnType("uuid").IsRequired(false);
         builder.Property(e => e.Type).HasColumnName("Type").HasColumnType("character varying(50)").HasConversion<string>().HasMaxLength(50).IsRequired(false);
         builder.Property(e => e.ReturnTicketId).HasColumnName("ReturnTicketId").HasColumnType("uuid").IsRequired(false);
         builder.Property(e => e.OrderId).HasColumnName("OrderId").HasColumnType("uuid").IsRequired(false);

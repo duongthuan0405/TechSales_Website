@@ -71,6 +71,23 @@ internal sealed class Payment
         return true;
     }
 
+    public bool ConfirmOnlineAfterOrderCancellation(string transactionRef)
+    {
+        // Only reconciliation of a committed cancelled order calls this with a verified gateway result.
+        PaymentRules.EnsureOnlineConfirmationAllowed(TransactionMethod, TransactionStatus.PENDING, null, transactionRef);
+        if (Status == TransactionStatus.SUCCESS)
+        {
+            PaymentRules.EnsureOnlineConfirmationAllowed(TransactionMethod, Status, TransactionRef, transactionRef);
+            return false;
+        }
+        Status = TransactionStatus.SUCCESS;
+        TransactionRef = transactionRef;
+        FailureReason = null;
+        CompletedAt = DateTimeOffset.UtcNow;
+        UpdatedAt = CompletedAt.Value;
+        return true;
+    }
+
     public bool RecordExpiredCheckout(string transactionRef)
     {
         if (!PaymentRules.CanRecordOnlineFailure(TransactionMethod, Status))

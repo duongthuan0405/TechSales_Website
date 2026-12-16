@@ -1,3 +1,4 @@
+using PaymentRefundModule.Application.Ports;
 using PaymentRefundModule.Infrastructure.Payments.Vnpay;
 using System.Net;
 using System.Net.Http.Json;
@@ -235,6 +236,7 @@ public sealed class VnpayIpnTests
         return new TestServer(new WebHostBuilder().ConfigureServices(services =>
         {
             services.AddLogging();
+            services.AddSingleton<ICancelledOrderQuery, ActiveOrder>();
             services.AddControllers().AddApplicationPart(typeof(VnpayCallbackController).Assembly);
             services.AddMediatR(options => options.RegisterServicesFromAssembly(typeof(VnpayCallbackController).Assembly));
             services.AddSingleton(Options.Create(Settings));
@@ -286,5 +288,12 @@ public sealed class VnpayIpnTests
         public Task<List<Payment>> GetAllAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<(List<Payment> Items, int TotalCount)> GetPageAsync(int pageNumber, int pageSize, PaymentType? type, TransactionStatus? status, Guid? refId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<List<Payment>> GetByRefIdAsync(Guid refId, PaymentType type, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+    private sealed class ActiveOrder : ICancelledOrderQuery
+    {
+        public Task<bool> IsCancelledAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(false);
+        }
     }
 }

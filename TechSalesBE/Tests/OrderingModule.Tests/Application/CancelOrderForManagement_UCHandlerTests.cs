@@ -163,7 +163,21 @@ public sealed class CancelOrderForManagement_UCHandlerTests
         Assert.Equal(1, context.Repository.UpdateCallCount);
     }
 
-    private static TestContext CreateContext(OrderStatus status = OrderStatus.PENDING)
+    [Fact]
+    public async Task Committed_cancellation_survives_payment_error_and_retry_reconciles_again()
+    {
+        CancellationPayments payments = new CancellationPayments { ThrowOnCall = true };
+        TestContext context = CreateContext(cancellationPayments: payments);
+        await context.Handler.Handle(context.Input, CancellationToken.None);
+        Assert.Equal(OrderStatus.CANCELLED, context.Repository.PersistedOrderStatus);
+        Assert.Equal(1, payments.Calls);
+        await context.Handler.Handle(context.Input, CancellationToken.None);
+        Assert.Equal(2, payments.Calls);
+        Assert.Equal(1, context.Inventory.ReleaseCallCount);
+    }
+
+    private static TestContext CreateContext(OrderStatus status = OrderStatus.PENDING,
+        IOrderingCancellationPayments? cancellationPayments = null)
     {
         Guid orderId = Guid.NewGuid();
         Order order = new Order(
@@ -191,7 +205,8 @@ public sealed class CancelOrderForManagement_UCHandlerTests
             executeAtomically,
             inventory,
             promotions,
-            timeProvider);
+            timeProvider, cancellationPayments ?? new CancellationPayments(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CancelOrderForManagement_UCHandler>.Instance);
         CancelOrderForManagement_UCInput input = new CancelOrderForManagement_UCInput(orderId);
 
         return new TestContext(orderId, input, repository, inventory, promotions, handler);
@@ -389,5 +404,19 @@ public sealed class CancelOrderForManagement_UCHandlerTests
         }
 
         public override DateTimeOffset GetUtcNow() => _now;
+    }
+    private sealed class CancellationPayments : IOrderingCancellationPayments
+    {
+        public int Calls { get; private set; }
+        public bool ThrowOnCall { get; init; }
+        public Task ReconcileAsync(Guid orderId, CancellationToken cancellationToken)
+        {
+            Calls++;
+            if (ThrowOnCall)
+            {
+                throw new HttpRequestException("Payment provider unavailable");
+            }
+            return Task.CompletedTask;
+        }
     }
 }

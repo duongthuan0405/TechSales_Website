@@ -2,6 +2,7 @@ using CommonModule.BusinessExceptions;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using PaymentRefundModule.Application.Exceptions;
+using PaymentRefundModule.Application.Ports;
 using PaymentRefundModule.Application.Repositories;
 using PaymentRefundModule.Application.Services;
 using PaymentRefundModule.Domain.Entities;
@@ -14,13 +15,15 @@ internal sealed class ProcessPaymentNotification_UCHandler : IRequestHandler<Pro
     private readonly IPaymentRepository _payments;
     private readonly IExecuteAtomically _transaction;
     private readonly ILogger<ProcessPaymentNotification_UCHandler> _logger;
+    private readonly ICancelledOrderQuery _orders;
 
     public ProcessPaymentNotification_UCHandler(IPaymentRepository payments,
-        IExecuteAtomically transaction, ILogger<ProcessPaymentNotification_UCHandler> logger)
+        IExecuteAtomically transaction, ILogger<ProcessPaymentNotification_UCHandler> logger, ICancelledOrderQuery orders)
     {
         _payments = payments;
         _transaction = transaction;
         _logger = logger;
+        _orders = orders;
     }
 
     public Task<ProcessPaymentNotification_UCOutput> Handle(ProcessPaymentNotification_UCInput request, CancellationToken cancellationToken)
@@ -57,7 +60,17 @@ internal sealed class ProcessPaymentNotification_UCHandler : IRequestHandler<Pro
                 return new ProcessPaymentNotification_UCOutput(false);
             }
 
-            bool changed = payment.ConfirmOnline(request.TransactionRef);
+            bool cancelledOrder = payment.OrderId.HasValue
+                && await _orders.IsCancelledAsync(payment.OrderId.Value, cancellationToken);
+            bool changed;
+            if (cancelledOrder)
+            {
+                changed = payment.ConfirmOnlineAfterOrderCancellation(request.TransactionRef);
+            }
+            else
+            {
+                changed = payment.ConfirmOnline(request.TransactionRef);
+            }
             if (changed)
             {
                 await _payments.UpdateAsync(payment, cancellationToken);

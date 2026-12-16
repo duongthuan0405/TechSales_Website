@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Net;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
@@ -156,11 +157,30 @@ public sealed class PaymentAccessTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"/api/payments/{Repository.Payment.Id}")).StatusCode);
     }
 
+    [Theory]
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    [InlineData("Customer", HttpStatusCode.Forbidden)]
+    [InlineData("Staff", HttpStatusCode.OK)]
+    [InlineData("Business Admin", HttpStatusCode.OK)]
+    [InlineData("Technical Admin", HttpStatusCode.OK)]
+    public async Task Refund_endpoints_require_management_roles(string? role, HttpStatusCode expected)
+    {
+        using TestServer server = CreateServer();
+        using HttpClient client = server.CreateClient();
+        if (role != null)
+        {
+            client.DefaultRequestHeaders.Add("TestRole", role);
+        }
+        Assert.Equal(expected, (await client.GetAsync("/api/admin/refunds")).StatusCode);
+        Assert.Equal(expected, (await client.PostAsJsonAsync($"/api/admin/refunds/{Guid.NewGuid()}/confirm-manual", new { Reference = "BANK-1" })).StatusCode);
+    }
+
     private static TestServer CreateServer(bool isOwner = false)
     {
         return new TestServer(new WebHostBuilder().ConfigureServices(services =>
         {
             services.AddLogging();
+            services.AddSingleton<IRefundManagementService, Refunds>();
             services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuthentication>("Test", options => { });
             services.AddAuthorization();
             services.AddControllers().AddApplicationPart(typeof(PaymentController).Assembly);
@@ -248,5 +268,18 @@ public sealed class PaymentAccessTests
         public Task<(List<Payment> Items, int TotalCount)> GetPageAsync(int pageNumber, int pageSize, PaymentType? type,
             TransactionStatus? status, Guid? refId, CancellationToken cancellationToken = default)
             => Task.FromResult((new List<Payment> { Payment }, 1));
+    }
+    private sealed class Refunds : IRefundManagementService
+    {
+        public Task<RefundPage> GetPageAsync(int page, int size, Guid? orderId, string? status, CancellationToken ct)
+        {
+            return Task.FromResult(new RefundPage(new List<RefundDetails>(), 0, page, size));
+        }
+        public Task<RefundDetails> ConfirmAsync(Guid id, Guid actor, string reference, CancellationToken ct)
+        {
+            Assert.Equal(Guid.Parse("8d01ec19-1174-4915-a82e-ff226f80c8e0"), actor);
+            return Task.FromResult(new RefundDetails(id, Guid.NewGuid(), null, "ORDER_CANCELATION", "SUCCESS", 100000,
+                reference, actor, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow));
+        }
     }
 }

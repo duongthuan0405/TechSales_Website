@@ -1,0 +1,133 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using PaymentRefundModule.Application.Ports;
+using PaymentRefundModule.Application.Repositories;
+using PaymentRefundModule.Application.Services;
+using PaymentRefundModule.Application.Services.Payments;
+using PaymentRefundModule.Contracts;
+using PaymentRefundModule.Domain.Entities;
+using PaymentRefundModule.Domain.Enums;
+using PaymentRefundModule.Domain.Rules;
+using PaymentRefundModule.Infrastructure.Persistence;
+using PaymentRefundModule.Infrastructure.Persistence.Models;
+
+namespace PaymentRefundModule.Infrastructure.Services;
+
+internal sealed class OrderCancellationPayments : IOrderCancellationPayments
+{
+    private readonly PaymentRefundDbContext _db;
+    private readonly ICancelledOrderQuery _orders;
+    private readonly IPaymentRepository _payments;
+    private readonly IPaymentGatewayFactory _gateways;
+    private readonly IPaymentLockService _locks;
+    private readonly IExecuteAtomically _transaction;
+    private readonly ILogger<OrderCancellationPayments> _logger;
+
+    public OrderCancellationPayments(PaymentRefundDbContext db, ICancelledOrderQuery orders,
+        IPaymentRepository payments, IPaymentGatewayFactory gateways, IPaymentLockService locks,
+        IExecuteAtomically transaction, ILogger<OrderCancellationPayments> logger)
+    {
+        _db = db;
+        _orders = orders;
+        _payments = payments;
+        _gateways = gateways;
+        _locks = locks;
+        _transaction = transaction;
+        _logger = logger;
+    }
+
+    public async Task ReconcileAsync(Guid orderId, CancellationToken cancellationToken = default)
+    {
+        // Only committed cancellations qualify. Order cancellation must not depend on gateway availability.
+        if (!await _orders.IsCancelledAsync(orderId, cancellationToken))
+        {
+            return;
+        }
+        await _transaction.ExecuteAtomicallyAsync(async () =>
+        {
+            await _locks.LockReferenceAsync(PaymentType.ORDER, orderId, cancellationToken);
+            List<Payment> history = await _payments.GetByRefIdAsync(orderId, PaymentType.ORDER, cancellationToken);
+            foreach (Payment payment in history)
+            {
+                if (payment.Status == TransactionStatus.SUCCESS || payment.TransactionMethod == null)
+                {
+                    continue;
+                }
+                if (CancellationRefundRules.CanCancelUnpaid(payment.Status, payment.TransactionMethod.Type, payment.PaymentUrl))
+                {
+                    // Lock/reload after any concurrent cash confirmation or callback.
+                    PaymentDbModel row = await LockPaymentAsync(payment.Id, cancellationToken);
+                    if (row.Status == TransactionStatus.PENDING)
+                    {
+                        row.Status = TransactionStatus.CANCELLED;
+                        row.UpdatedAt = DateTimeOffset.UtcNow;
+                    }
+                    continue;
+                }
+                if (payment.TransactionMethod.Type != TransactionMethodType.ONLINE || string.IsNullOrWhiteSpace(payment.PaymentUrl))
+                {
+                    continue;
+                }
+
+                GatewayPaymentResult result;
+                try
+                {
+                    IPaymentGatewayStrategy gateway = await _gateways.GetStrategyAsync(payment.TransactionMethodId, cancellationToken);
+                    result = await gateway.QueryAsync(payment, cancellationToken);
+                }
+                catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+                {
+                    // An unavailable gateway must not prevent refunding another already-successful attempt.
+                    _logger.LogWarning(error, "Unconfirmed cancelled order payment {PaymentId}; retrying later.", payment.Id);
+                    continue;
+                }
+                Payment? current = await _payments.GetByIdForUpdateAsync(payment.Id, cancellationToken);
+                if (current == null || current.Status == TransactionStatus.SUCCESS)
+                {
+                    continue;
+                }
+                if (result.Status == GatewayPaymentStatus.Success)
+                {
+                    current.ConfirmOnlineAfterOrderCancellation(result.TransactionRef);
+                    await _payments.UpdateAsync(current, cancellationToken);
+                }
+                else if (result.Status == GatewayPaymentStatus.Failed)
+                {
+                    current.FailOnline(result.TransactionRef);
+                    await _payments.UpdateAsync(current, cancellationToken);
+                }
+                // Pending/Unknown remain PENDING: a live gateway URL can still collect money.
+            }
+            await _db.SaveChangesAsync(cancellationToken);
+            long collected = await _db.Payments.Where(row => row.Type == PaymentType.ORDER
+                && row.OrderId == orderId && row.Status == TransactionStatus.SUCCESS)
+                .SumAsync(row => row.Amount, cancellationToken);
+            List<RefundDbModel> refunds = await _db.Refunds.Where(row => row.OrderId == orderId).ToListAsync(cancellationToken);
+            long successful = refunds.Where(row => row.Status == TransactionStatus.SUCCESS).Sum(row => row.Amount);
+            long pending = refunds.Where(row => row.Status == TransactionStatus.PENDING).Sum(row => row.Amount);
+            long amount = CancellationRefundRules.GetOutstandingAmount(collected, successful, pending);
+            if (amount > 0)
+            {
+                DateTimeOffset now = DateTimeOffset.UtcNow;
+                _db.Refunds.Add(new RefundDbModel
+                {
+                    Id = Guid.NewGuid(), OrderId = orderId, Type = RefundType.ORDER_CANCELATION,
+                    Status = TransactionStatus.PENDING, Amount = amount, CreatedAt = now, UpdatedAt = now
+                });
+            }
+            return true;
+        }, cancellationToken);
+    }
+
+    private Task<PaymentDbModel> LockPaymentAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (_db.Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
+        {
+            // SQLite transaction locking is used by integration tests; production uses PostgreSQL row locks.
+            return _db.Payments.SingleAsync(row => row.Id == id, cancellationToken);
+        }
+        return _db.Payments.FromSqlInterpolated(
+            $"SELECT * FROM payment_refund.\"Payment\" WHERE \"Id\" = {id} FOR UPDATE")
+            .SingleAsync(cancellationToken);
+    }
+}

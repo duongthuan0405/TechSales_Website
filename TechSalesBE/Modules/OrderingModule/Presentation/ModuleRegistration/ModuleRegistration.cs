@@ -20,6 +20,7 @@ public static class ModuleRegistration
         this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOrderingPersistence(configuration);
+        services.AddScoped<OrderingModule.Contracts.IOrderCancellationQuery, OrderingModule.Infrastructure.OrderCancellationQuery>();
         services.AddScoped<IOrderReviewEligibilityRepository, OrderReviewEligibilityRepository>();
         services.AddScoped<IOrderReviewEligibility, OrderReviewEligibility>();
         services.AddScoped<IOrderRepository, OrderRepository>();

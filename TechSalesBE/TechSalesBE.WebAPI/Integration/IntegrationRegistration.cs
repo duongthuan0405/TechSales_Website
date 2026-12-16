@@ -24,6 +24,8 @@ internal static class IntegrationRegistration
         services.AddScoped<IOrderingInventory, OrderingInventoryAdapter>();
         services.AddScoped<IOrderSerialSuggestions, OrderSerialSuggestionsAdapter>();
         services.AddScoped<IOrderingPayments, OrderingPaymentsAdapter>();
+        services.AddScoped<IOrderingCancellationPayments, OrderingCancellationPaymentsAdapter>();
+        services.AddScoped<ICancelledOrderQuery, CancelledOrderQueryAdapter>();
         services.AddScoped<IOrderingPaymentCreation, OrderingPaymentCreationAdapter>();
         services.AddScoped<IOrderingProducts, OrderingProductsAdapter>();
         services.AddScoped<IOrderingShipping, OrderingShippingAdapter>();

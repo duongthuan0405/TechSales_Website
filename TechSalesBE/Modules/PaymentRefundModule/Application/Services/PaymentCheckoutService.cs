@@ -50,6 +50,9 @@ internal sealed class PaymentCheckoutService
         Guid referenceId = payment.OrderId ?? payment.RepairRequestId
             ?? throw new BusinessException(BusinessExceptionCode.BAD_REQUEST, BusinessExceptionMessage.PaymentReferenceInvalid);
 
+        // The provider rejects cancelled orders, including checkout by PaymentId and cached URLs.
+        await _amounts.GetAmountAsync(payment.Type, referenceId, cancellationToken);
+
         if (PaymentRules.NeedsCheckoutReconciliation(payment)
             || PaymentRules.CanRenewCheckout(payment))
         {
