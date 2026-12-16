@@ -1,15 +1,64 @@
+using AfterSaleModule.Contracts;
 using AfterSaleModule.Domain.Enums;
 using AfterSaleModule.Infrastructure;
 using AfterSaleModule.Infrastructure.Persistence;
 using AfterSaleModule.Infrastructure.Persistence.Models;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Xunit;
 
 namespace ModuleContracts.Tests;
 
 public sealed class AfterSaleDbModelTests
 {
+    [Fact]
+    public async Task Reporting_reads_all_machines_for_tickets_linked_by_delivery_or_payment()
+    {
+        await using Database database = await Database.CreateAsync();
+        DateTimeOffset from = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        DateTimeOffset to = from.AddDays(1);
+        RepairTicketDbModel handedOver = NewRepairTicket(Guid.NewGuid());
+        RepairTicketItemDbModel delivered = NewRepairItem(handedOver.Id, "REPORT-HANDED", 150_000);
+        delivered.Status = RepairTicketItemStatus.COMPLETED;
+        delivered.DeliveredToCustomerAt = from;
+        handedOver.Items.Add(delivered);
+        handedOver.Items.Add(NewRepairItem(handedOver.Id, "REPORT-TODO", null));
+
+        RepairTicketDbModel paid = NewRepairTicket(Guid.NewGuid());
+        RepairTicketItemDbModel oldItem = NewRepairItem(paid.Id, "REPORT-PAID", 0);
+        oldItem.Status = RepairTicketItemStatus.CANCELLED;
+        oldItem.DeliveredToCustomerAt = from.AddDays(-1);
+        paid.Items.Add(oldItem);
+
+        RepairTicketDbModel next = NewRepairTicket(Guid.NewGuid());
+        RepairTicketItemDbModel nextItem = NewRepairItem(next.Id, "REPORT-NEXT", 50_000);
+        nextItem.Status = RepairTicketItemStatus.COMPLETED;
+        nextItem.DeliveredToCustomerAt = to;
+        next.Items.Add(nextItem);
+        database.Db.RepairTickets.AddRange(handedOver, paid, next);
+        ReturnTicketDbModel returned = NewReturnTicket();
+        database.Db.ReturnTickets.AddRange(returned, NewReturnTicket());
+        await database.Db.SaveChangesAsync();
+        database.Db.ChangeTracker.Clear();
+
+        AfterSaleReportingQuery query = new AfterSaleReportingQuery(database.Db);
+        List<RepairReportingTicket> rows = await query.GetRepairCandidatesAsync(from, to, [paid.Id],
+            CancellationToken.None);
+
+        Assert.Equal(2, rows.Count);
+        RepairReportingTicket first = Assert.Single(rows, row => row.Id == handedOver.Id);
+        Assert.Equal(2, first.Items.Count);
+        Assert.Contains(first.Items, item => item.IsCompletedOrCancelled && item.FinalAmount == 150_000
+            && item.DeliveredToCustomerAt == from);
+        Assert.Contains(first.Items, item => !item.IsCompletedOrCancelled && item.FinalAmount == null);
+        Assert.True(Assert.Single(Assert.Single(rows, row => row.Id == paid.Id).Items).IsCompletedOrCancelled);
+        List<ReturnReportingLink> links = await query.GetReturnLinksAsync([returned.Id, Guid.NewGuid()],
+            CancellationToken.None);
+        Assert.Equal(new ReturnReportingLink(returned.Id, returned.OrderId), Assert.Single(links));
+        Assert.Empty(database.Db.ChangeTracker.Entries());
+    }
+
     [Fact]
     public async Task Multiple_machines_can_belong_to_different_orders_and_billing_waits_for_all_quotes()
     {
@@ -182,7 +231,10 @@ public sealed class AfterSaleDbModelTests
         {
             SqliteConnection connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync();
-            AfterSaleDbContext db = new AfterSaleDbContext(new DbContextOptionsBuilder<AfterSaleDbContext>().UseSqlite(connection).Options);
+            AfterSaleDbContext db = new AfterSaleDbContext(new DbContextOptionsBuilder<AfterSaleDbContext>()
+                .UseSqlite(connection)
+                .ReplaceService<IModelCustomizer, ReportingSqliteModelCustomizer>()
+                .Options);
             await db.Database.EnsureCreatedAsync();
             return new Database(connection, db);
         }
@@ -191,6 +243,24 @@ public sealed class AfterSaleDbModelTests
         {
             await Db.DisposeAsync();
             await _connection.DisposeAsync();
+        }
+    }
+
+    internal sealed class ReportingSqliteModelCustomizer : ModelCustomizer
+    {
+        public ReportingSqliteModelCustomizer(ModelCustomizerDependencies dependencies) : base(dependencies)
+        {
+        }
+
+        public override void Customize(ModelBuilder modelBuilder, DbContext context)
+        {
+            base.Customize(modelBuilder, context);
+            modelBuilder.Entity<RepairTicketItemDbModel>()
+                .Property(item => item.DeliveredToCustomerAt)
+                .HasConversion(
+                    value => value.HasValue ? value.Value.UtcTicks : (long?)null,
+                    value => value.HasValue ? new DateTimeOffset(value.Value, TimeSpan.Zero) : (DateTimeOffset?)null)
+                .HasColumnType("INTEGER");
         }
     }
 }
