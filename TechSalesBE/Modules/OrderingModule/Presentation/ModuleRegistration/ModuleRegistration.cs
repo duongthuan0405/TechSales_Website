@@ -21,6 +21,10 @@ public static class ModuleRegistration
     {
         services.AddOrderingPersistence(configuration);
         services.AddScoped<OrderingModule.Contracts.IOrderCancellationQuery, OrderingModule.Infrastructure.OrderCancellationQuery>();
+        services.AddScoped<IOrderSerialSales, OrderSerialSales>();
+        services.AddScoped<IOrderReturnPricing, OrderReturnPricing>();
+        services.AddScoped<IOrderReturnPricingReader, OrderReturnPricingReader>();
+        services.AddScoped<IOrderSerialSaleReader, OrderSerialSaleReader>();
         services.AddScoped<IOrderReviewEligibilityRepository, OrderReviewEligibilityRepository>();
         services.AddScoped<IOrderReviewEligibility, OrderReviewEligibility>();
         services.AddScoped<IOrderRepository, OrderRepository>();

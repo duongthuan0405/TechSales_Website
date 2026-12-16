@@ -47,7 +47,7 @@ internal sealed class CreateOrder_UCHandler : IRequestHandler<CreateOrder_UCInpu
         List<OrderItem> orderItems = quote.Items
             .Select(item => new OrderItem(orderId, item.ProductId, item.Price, item.Quantity)).ToList();
         Order order = Order.Create(orderId, input.CustomerId, orderItems, quote.ShippingFee,
-            quote.DiscountAmount, quote.ShippingAddressSnapshot, _clock.GetUtcNow());
+            quote.DiscountAmount, quote.ShippingAddressSnapshot, _clock.GetUtcNow(), quote.ProductDiscountAmount);
         List<OrderingInventoryItem> inventoryItems = order.Items
             .Select(item => new OrderingInventoryItem(item.ProductId, item.Quantity)).ToList();
         bool inventoryAttempted = false;

@@ -42,6 +42,10 @@ namespace OrderingModule.Migrations
                         .HasDefaultValue(0L)
                         .HasColumnName("DiscountAmount");
 
+                    b.Property<long?>("ProductDiscountAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("ProductDiscountAmount");
+
                     b.Property<string>("ShippingAddressSnapshot")
                         .IsRequired()
                         .HasColumnType("text")

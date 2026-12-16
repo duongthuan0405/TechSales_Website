@@ -2,6 +2,8 @@ namespace InventoryModule.Domain.Exceptions;
 
 internal static class DomainExceptionCode
 {
+    public const string InvalidReturn = "INVENTORY.INVALID_RETURN";
+    public const string ReturnConflict = "INVENTORY.RETURN_CONFLICT";
     public const string RESERVATION_CONFLICT = "INVENTORY.RESERVATION_CONFLICT";
     public const string INVALID_PRODUCT_ID = "INVENTORY.INVALID_PRODUCT_ID";
     public const string INVALID_STOCK_QUANTITY = "INVENTORY.INVALID_STOCK_QUANTITY";

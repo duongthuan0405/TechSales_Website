@@ -144,6 +144,7 @@ internal sealed class OrderRepository : IOrderRepository
             TotalProductAmount = order.TotalProductAmount,
             ShippingFee = order.ShippingFee,
             DiscountAmount = order.DiscountAmount,
+            ProductDiscountAmount = order.ProductDiscountAmount,
             TotalAmount = order.TotalAmount,
             ShippingAddressSnapshot = order.ShippingAddressSnapshot,
             CreatedAt = order.CreatedAt,
@@ -230,6 +231,7 @@ internal sealed class OrderRepository : IOrderRepository
             model.ShippingAddressSnapshot,
             model.CreatedAt,
             model.UpdatedAt,
-            items);
+            items,
+            model.ProductDiscountAmount);
     }
 }

@@ -42,4 +42,16 @@ internal sealed class ProductUnitReader : IProductUnitReader
         List<ProductUnit> items = rows.Select(row => new ProductUnit(row.ProductId, row.SerialNumber, row.Status)).ToList();
         return (items, totalCount);
     }
+
+    public async Task<List<ProductUnit>> GetBySerialAsync(string serialNumber, Guid? productId, CancellationToken cancellationToken)
+    {
+        IQueryable<ProductUnitDbModel> query = _dbContext.ProductUnits.AsNoTracking()
+            .Where(unit => unit.SerialNumber == serialNumber);
+        if (productId.HasValue)
+        {
+            query = query.Where(unit => unit.ProductId == productId.Value);
+        }
+        List<ProductUnitDbModel> rows = await query.OrderBy(unit => unit.ProductId).ToListAsync(cancellationToken);
+        return rows.Select(row => new ProductUnit(row.ProductId, row.SerialNumber, row.Status)).ToList();
+    }
 }

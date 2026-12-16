@@ -55,6 +55,7 @@ internal sealed class CheckoutPreparation
         CheckoutRules.EnsureShippingValid(shipping.AddressSnapshot, shipping.Fee);
         long productAmount = CheckoutRules.GetProductAmount(lines);
         long discount = 0;
+        long productDiscount = 0;
         Guid? voucherId = null;
         if (!string.IsNullOrWhiteSpace(voucherCode))
         {
@@ -68,10 +69,11 @@ internal sealed class CheckoutPreparation
                 voucher.RemainingUses, voucher.MinimumProductAmount, voucher.DiscountKind, voucher.DiscountValue,
                 voucher.MaximumDiscountAmount, voucher.Scope);
             discount = CheckoutRules.GetDiscount(policy, productAmount, shipping.Fee, _clock.GetUtcNow());
+            productDiscount = CheckoutRules.GetProductDiscount(policy.Scope, discount);
             voucherId = voucher.Id;
         }
 
         long totalAmount = CheckoutRules.GetTotalAmount(productAmount, shipping.Fee, discount);
-        return new CheckoutQuote(lines, shipping.AddressSnapshot, productAmount, shipping.Fee, discount, totalAmount, voucherId);
+        return new CheckoutQuote(lines, shipping.AddressSnapshot, productAmount, shipping.Fee, discount, totalAmount, voucherId, productDiscount);
     }
 }

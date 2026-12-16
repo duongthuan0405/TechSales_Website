@@ -14,6 +14,10 @@ internal static class IntegrationRegistration
 {
     internal static IServiceCollection RegisterModule(IServiceCollection services, IHostEnvironment? environment = null)
     {
+        services.AddScoped<AfterSaleModule.Application.Ports.IAfterSaleOrders, AfterSaleOrdersAdapter>();
+        services.AddScoped<AfterSaleModule.Application.Ports.IReturnOrderPricing, ReturnOrderPricingAdapter>();
+        services.AddScoped<AfterSaleModule.Application.Ports.IReturnInventory, ReturnInventoryAdapter>();
+        services.AddScoped<AfterSaleModule.Application.Ports.IAfterSaleInventory, AfterSaleInventoryAdapter>();
         services.AddScoped<IAuthEmailAdapter, AuthEmailAdapter>();
         services.AddScoped<CatalogModule.Application.Ports.IProductRatings, ProductRatingsAdapter>();
         services.AddScoped<IReviewOrders, ReviewOrdersAdapter>();
