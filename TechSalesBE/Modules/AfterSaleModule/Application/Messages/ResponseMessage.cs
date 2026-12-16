@@ -11,4 +11,15 @@ internal static class ResponseMessage
     public const string ReturnTicketsRetrieved = "Lấy danh sách phiếu trả hàng thành công.";
     public const string ReturnTicketRetrieved = "Lấy chi tiết phiếu trả hàng thành công.";
     public const string ReturnTicketReviewed = "Chốt kết quả kiểm tra và tiền được duyệt thành công.";
+    public const string RepairTicketCreated = "Tạo phiếu tiếp nhận sửa chữa thành công.";
+    public const string RepairItemReviewed = "Đã cập nhật kết quả kiểm tra và báo giá thiết bị sửa chữa.";
+    public const string RepairQuoteApproved = "Đã ghi nhận khách hàng đồng ý với báo giá sửa chữa.";
+    public const string RepairItemStarted = "Đã bắt đầu sửa chữa thiết bị.";
+    public const string RepairItemFinished = "Đã ghi nhận thiết bị sửa xong và chờ khách nhận.";
+    public const string RepairBillingRetrieved = "Lấy thông tin phí sửa chữa thành công.";
+    public const string RepairItemsDelivered = "Đã ghi nhận bàn giao thiết bị sửa chữa.";
+    public const string RepairItemCancelled = "Đã hủy tiếp nhận thiết bị sửa chữa.";
+    public const string CancelledRepairItemsDelivered = "Đã ghi nhận trả lại các thiết bị sửa chữa đã hủy.";
+    public const string RepairTicketsRetrieved = "Lấy danh sách phiếu sửa chữa thành công.";
+    public const string RepairTicketRetrieved = "Lấy chi tiết phiếu sửa chữa thành công.";
 }

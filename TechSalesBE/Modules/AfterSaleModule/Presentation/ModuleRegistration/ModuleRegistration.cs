@@ -25,6 +25,7 @@ public static class ModuleRegistration
         services.AddScoped<IAfterSaleSerialHistoryRepository, AfterSaleSerialHistoryRepository>();
         services.AddScoped<AfterSaleSerialLookup>();
         services.AddScoped<IReturnTicketRepository, ReturnTicketRepository>();
+        services.AddScoped<IRepairTicketRepository, RepairTicketRepository>();
         services.AddScoped<IAfterSaleIntakeTransaction, AfterSaleIntakeTransaction>();
         services.AddScoped<IAfterSaleTicketTransaction, AfterSaleTicketTransaction>();
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);

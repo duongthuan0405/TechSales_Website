@@ -25,6 +25,9 @@ internal sealed class RepairTicketItemConfiguration : IEntityTypeConfiguration<R
         builder.Property(e => e.CustomerApprovedAt).HasColumnType("timestamp with time zone");
         builder.Property(e => e.RepairFinishedAt).HasColumnType("timestamp with time zone");
         builder.Property(e => e.DeliveredToCustomerAt).HasColumnType("timestamp with time zone");
+        builder.Property(e => e.CancellationReason).HasColumnType("text");
+        builder.Property(e => e.CancelledBy).HasColumnType("uuid");
+        builder.Property(e => e.CancelledAt).HasColumnType("timestamp with time zone");
         builder.Property(e => e.SerialNumber).HasMaxLength(AfterSaleFieldLimits.SerialNumberLength).IsRequired();
         builder.Property(e => e.Status).HasConversion<string>().HasMaxLength(AfterSaleFieldLimits.EnumLength).HasDefaultValue(RepairTicketItemStatus.CHECKING).IsRequired();
         builder.Property(e => e.RepairType).HasConversion<string>().HasMaxLength(AfterSaleFieldLimits.EnumLength);

@@ -15,6 +15,20 @@ internal static class BusinessExceptionMessage
     public const string InvalidReturnFilter = "Bộ lọc trạng thái, liên hệ hoặc khoảng thời gian không hợp lệ.";
     public static string InvalidReturnPage => $"Trang và số dòng không hợp lệ; mỗi trang tối đa {ReturnReadLimits.MaximumPageSize} dòng.";
     public static string InvalidReturnContact => DomainExceptionMessage.InvalidReturnContact;
+    public static string InvalidRepairContact => DomainExceptionMessage.InvalidRepairContact;
+    public static string InvalidRepairOptionalText => DomainExceptionMessage.InvalidRepairOptionalText;
+    public static string InvalidRepairItems => DomainExceptionMessage.InvalidRepairItems;
+    public static string InvalidRepairReview => DomainExceptionMessage.InvalidRepairReview;
+    public static string InvalidRepairFinish => DomainExceptionMessage.InvalidRepairFinish;
+    public static string InvalidRepairCancellation => DomainExceptionMessage.InvalidRepairCancellation;
+    public static string InvalidRepairDelivery => DomainExceptionMessage.InvalidRepairDelivery;
+    public static string InvalidCancelledRepairHandover => DomainExceptionMessage.InvalidCancelledRepairHandover;
+    public const string InvalidRepairId = "Mã phiếu sửa chữa hoặc thiết bị không hợp lệ.";
+    public const string RepairTicketNotFound = "Không tìm thấy phiếu sửa chữa.";
+    public const string RepairTicketItemNotFound = "Không tìm thấy thiết bị thuộc phiếu sửa chữa.";
+    public const string InvalidRepairTicketFilter = "Bộ lọc phiếu sửa chữa không hợp lệ.";
+    public static string InvalidRepairTicketPage =>
+        $"Trang và số dòng không hợp lệ; mỗi trang tối đa {RepairReadLimits.MaximumPageSize} phiếu.";
     public const string InvalidReturnReason = DomainExceptionMessage.InvalidReturnReason;
     public const string InvalidReturnItems = DomainExceptionMessage.InvalidReturnItems;
     public const string InvalidReturnContactNote = DomainExceptionMessage.InvalidReturnContactNote;
