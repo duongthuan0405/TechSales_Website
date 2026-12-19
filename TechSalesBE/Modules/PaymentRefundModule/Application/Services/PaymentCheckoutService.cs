@@ -141,6 +141,24 @@ internal sealed class PaymentCheckoutService
 
             if (PaymentRules.NeedsCheckoutReconciliation(current))
             {
+                IPaymentGatewayStrategy checkoutStrategy = await _gatewayFactory.GetStrategyAsync(
+                    current.TransactionMethodId, cancellationToken);
+                if (checkoutStrategy.CanReuseCheckoutUrl(current, DateTimeOffset.UtcNow))
+                {
+                    // Reopen the same verified, unexpired link. This never creates another transaction.
+                    current = await _payments.GetByIdForUpdateAsync(current.Id, cancellationToken)
+                        ?? throw new BusinessException(BusinessExceptionCode.NOT_FOUND, BusinessExceptionMessage.PaymentNotFound);
+                    if (PaymentRules.IsPaid(current.Status))
+                    {
+                        return (null, null);
+                    }
+                    PaymentRules.EnsureCheckoutAllowed(current.TransactionMethod!.Type, current.Status);
+                    if (checkoutStrategy.CanReuseCheckoutUrl(current, DateTimeOffset.UtcNow))
+                    {
+                        return (current.Id, current.PaymentUrl);
+                    }
+                    throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.CheckoutInProgress);
+                }
                 // Leave the payment row unlocked while querying: an IPN may arrive meanwhile.
                 GatewayPaymentResult result;
                 try

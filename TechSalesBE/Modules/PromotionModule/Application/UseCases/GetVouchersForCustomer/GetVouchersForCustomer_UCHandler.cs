@@ -20,7 +20,7 @@ internal sealed class GetVouchersForCustomer_UCHandler : IRequestHandler<GetVouc
         foreach (Voucher voucher in vouchers)
         {
             items.Add(new GetVouchersForCustomer_UCOutput.VoucherItem(voucher.Id, voucher.Code, voucher.Type.ToString(), voucher.Value, voucher.MaxUsage, voucher.UsedCount,
-                voucher.MinOrderAmount, voucher.StartDate, voucher.EndDate, voucher.IsActive, voucher.CreatedAt, voucher.UpdatedAt));
+                voucher.MinOrderAmount, voucher.StartDate, voucher.EndDate, voucher.IsActive, voucher.CreatedAt, voucher.UpdatedAt, voucher.MaximumDiscountAmount));
         }
 
         return new GetVouchersForCustomer_UCOutput(items, totalCount, input.PageNumber, input.PageSize);

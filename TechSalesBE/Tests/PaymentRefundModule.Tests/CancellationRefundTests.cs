@@ -88,14 +88,53 @@ public sealed class CancellationRefundTests
     [Theory]
     [InlineData((int)GatewayPaymentStatus.Pending)]
     [InlineData((int)GatewayPaymentStatus.Unknown)]
-    public async Task Live_or_unknown_online_payment_remains_pending(int result)
+    public async Task Live_or_unknown_online_payment_is_cancelled_locally_without_refund(int result)
     {
         await using Fixture fixture = await Fixture.Create();
         fixture.GatewayStatus = (GatewayPaymentStatus)result;
         await fixture.AddPayment(TransactionStatus.PENDING, TransactionMethodType.ONLINE, 500000, "https://gateway.test/pay");
         await fixture.Reconcile();
-        Assert.Equal(TransactionStatus.PENDING, (await fixture.Db.Payments.SingleAsync()).Status);
+        Assert.Equal(TransactionStatus.CANCELLED, (await fixture.Db.Payments.SingleAsync()).Status);
         Assert.Empty(await fixture.Db.Refunds.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://gateway.test/pay")]
+    public async Task Unpaid_online_is_cancelled_even_when_gateway_is_unavailable(string? url)
+    {
+        await using Fixture fixture = await Fixture.Create();
+        fixture.GatewayThrows = true;
+        await fixture.AddPayment(TransactionStatus.PENDING, TransactionMethodType.ONLINE, 500000, url);
+        await fixture.Reconcile();
+        await fixture.Reconcile();
+        Assert.Equal(TransactionStatus.CANCELLED, (await fixture.Db.Payments.AsNoTracking().SingleAsync()).Status);
+        Assert.Empty(await fixture.Db.Refunds.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Cancellation_is_committed_before_query_and_a_later_receipt_is_refunded_once()
+    {
+        await using Fixture fixture = await Fixture.Create();
+        await fixture.AddPayment(TransactionStatus.PENDING, TransactionMethodType.ONLINE, 500000, "https://gateway.test/pay");
+        fixture.DuringQuery = async payment =>
+        {
+            Assert.Equal(TransactionStatus.CANCELLED, payment.Status);
+            Assert.Equal(TransactionStatus.CANCELLED,
+                (await fixture.Db.Payments.AsNoTracking().SingleAsync()).Status);
+            // A separate transaction can see the committed cancellation during the gateway call.
+            await using var other = new PaymentRefundDbContext(new DbContextOptionsBuilder<PaymentRefundDbContext>()
+                .UseSqlite(fixture.ConnectionString).ReplaceService<IModelCustomizer, SqliteModelCustomizer>().Options);
+            Assert.Equal(TransactionStatus.CANCELLED,
+                (await other.Payments.AsNoTracking().SingleAsync()).Status);
+        };
+        await fixture.Reconcile();
+        fixture.DuringQuery = null;
+        fixture.GatewayStatus = GatewayPaymentStatus.Success;
+        await fixture.Reconcile();
+        await fixture.Reconcile();
+        Assert.Equal(TransactionStatus.SUCCESS, (await fixture.Db.Payments.AsNoTracking().SingleAsync()).Status);
+        Assert.Equal(500000, Assert.Single(await fixture.Db.Refunds.ToListAsync()).Amount);
     }
 
     [Theory]
@@ -154,13 +193,16 @@ public sealed class CancellationRefundTests
         Assert.Equal(TransactionStatus.PENDING, (await fixture.Db.Refunds.SingleAsync()).Status);
     }
 
-    private sealed class Fixture : IAsyncDisposable, ICancelledOrderQuery, IPaymentLockService, IPaymentGatewayFactory, IPaymentGatewayStrategy
+    internal sealed class Fixture : IAsyncDisposable, IOrderOwnershipPort, IRepairOwnershipPort, IPaymentAmountPort, IReturnRefundSource, ICancelledOrderQuery, IPaymentLockService, IPaymentGatewayFactory, IPaymentGatewayStrategy
     {
         private readonly SqliteConnection _connection;
         public PaymentRefundDbContext Db { get; }
         public Guid OrderId { get; } = Guid.NewGuid();
+        public ReturnRefundSource? ReturnSource { get; set; }
         public bool Cancelled { get; set; } = true;
         public bool GatewayThrows { get; set; }
+        public Func<Payment, Task>? DuringQuery { get; set; }
+        public string ConnectionString => _connection.ConnectionString;
         public GatewayPaymentStatus GatewayStatus { get; set; } = GatewayPaymentStatus.Pending;
         public string GatewayCode => "VNPAY";
         private Fixture(SqliteConnection connection, PaymentRefundDbContext db)
@@ -170,7 +212,7 @@ public sealed class CancellationRefundTests
         }
         public static async Task<Fixture> Create()
         {
-            SqliteConnection connection = new SqliteConnection("Data Source=:memory:");
+            SqliteConnection connection = new SqliteConnection($"Data Source=cancel-{Guid.NewGuid():N};Mode=Memory;Cache=Shared");
             await connection.OpenAsync();
             PaymentRefundDbContext db = new PaymentRefundDbContext(new DbContextOptionsBuilder<PaymentRefundDbContext>().UseSqlite(connection).ReplaceService<IModelCustomizer, SqliteModelCustomizer>().Options);
             await db.Database.EnsureCreatedAsync();
@@ -212,9 +254,45 @@ public sealed class CancellationRefundTests
                 new ExecuteAtomically(Db, NullLogger<ExecuteAtomically>.Instance), NullLogger<OrderCancellationPayments>.Instance)
                 .ReconcileAsync(OrderId);
         }
+        public PaymentCreationService PaymentCreation()
+        {
+            return new PaymentCreationService(new SqliteRepository(Db), new TransactionMethodRepository(Db),
+                new PaymentOwnershipService(this, this), this,
+                new ExecuteAtomically(Db, NullLogger<ExecuteAtomically>.Instance), this, this);
+        }
+        public Task<bool> IsOwnedByCustomerAsync(Guid id, Guid customerId, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(true);
+        }
+        public Task<long> GetAmountAsync(PaymentType type, Guid id, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(500000L);
+        }
+        public ReturnRefundCreation ReturnCreation()
+        {
+            return new ReturnRefundCreation(Db, this, this, new ExecuteAtomically(Db, NullLogger<ExecuteAtomically>.Instance));
+        }
+        public Task<ReturnRefundSource?> GetAsync(Guid ticketId, CancellationToken cancellationToken = default)
+        {
+            ReturnRefundSource? result = ReturnSource;
+            if (result != null && result.TicketId != ticketId)
+            {
+                result = null;
+            }
+            return Task.FromResult(result);
+        }
+        public Task<List<Guid>> GetCandidateIdsAsync(int offset, int limit, CancellationToken cancellationToken = default)
+        {
+            List<Guid> ids = new List<Guid>();
+            if (ReturnSource != null && offset == 0)
+            {
+                ids.Add(ReturnSource.TicketId);
+            }
+            return Task.FromResult(ids);
+        }
         public RefundManagementService Management()
         {
-            return new RefundManagementService(Db, this, new ExecuteAtomically(Db, NullLogger<ExecuteAtomically>.Instance));
+            return new RefundManagementService(Db, this, new ExecuteAtomically(Db, NullLogger<ExecuteAtomically>.Instance), this);
         }
         public Task<bool> IsCancelledAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(Cancelled);
         public Task LockReferenceAsync(PaymentType type, Guid id, CancellationToken cancellationToken = default)
@@ -224,13 +302,17 @@ public sealed class CancellationRefundTests
         }
         public Task<bool> TryLockReferenceAsync(PaymentType type, Guid id, CancellationToken cancellationToken = default) => Task.FromResult(true);
         public Task<IPaymentGatewayStrategy> GetStrategyAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<IPaymentGatewayStrategy>(this);
-        public Task<GatewayPaymentResult> QueryAsync(Payment payment, CancellationToken cancellationToken = default)
+        public async Task<GatewayPaymentResult> QueryAsync(Payment payment, CancellationToken cancellationToken = default)
         {
+            if (DuringQuery != null)
+            {
+                await DuringQuery(payment);
+            }
             if (GatewayThrows)
             {
                 throw new HttpRequestException("Test gateway unavailable");
             }
-            return Task.FromResult(new GatewayPaymentResult(GatewayStatus, "TXN-1"));
+            return new GatewayPaymentResult(GatewayStatus, "TXN-1");
         }
         public Task<PaymentCheckoutResult> CheckoutAsync(PaymentCheckoutRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public async ValueTask DisposeAsync()
@@ -238,6 +320,23 @@ public sealed class CancellationRefundTests
             await Db.DisposeAsync();
             await _connection.DisposeAsync();
         }
+    }
+
+    [Fact]
+    public async Task Replacement_query_success_is_committed_in_actual_database_despite_http_conflict()
+    {
+        await using Fixture fixture = await Fixture.Create();
+        fixture.GatewayStatus = GatewayPaymentStatus.Success;
+        await fixture.AddPayment(TransactionStatus.PENDING, TransactionMethodType.ONLINE, 500000, "https://gateway.test/pay");
+        Guid methodId = Guid.NewGuid();
+        fixture.Db.TransactionMethods.Add(new TransactionMethodDbModel { Id = methodId, Name = "Cash", Code = "CASH", Type = TransactionMethodType.CASH });
+        await fixture.Db.SaveChangesAsync();
+        await Assert.ThrowsAsync<BusinessException>(() => fixture.PaymentCreation().ExecuteAsync(Guid.NewGuid(), "ORDER", fixture.OrderId, methodId, true, default));
+        fixture.Db.ChangeTracker.Clear();
+        PaymentDbModel persisted = Assert.Single(await fixture.Db.Payments.AsNoTracking().ToListAsync());
+        Assert.Equal(TransactionStatus.SUCCESS, persisted.Status);
+        Assert.Equal("TXN-1", persisted.TransactionRef);
+        Assert.NotNull(persisted.CompletedAt);
     }
 
     private sealed class SqliteModelCustomizer : ModelCustomizer

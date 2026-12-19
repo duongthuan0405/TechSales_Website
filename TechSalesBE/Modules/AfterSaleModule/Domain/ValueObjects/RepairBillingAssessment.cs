@@ -27,5 +27,7 @@ internal enum RepairBillingReasonCode
     CustomerApprovalMissing,
     CustomerApprovalActorMissing,
     InvalidCancelledItem,
-    TotalOverflow
+    TotalOverflow,
+    FeeTypeMismatch,
+    RepairNotFinished
 }

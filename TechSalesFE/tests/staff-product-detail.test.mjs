@@ -8,15 +8,17 @@ const result = await build({
     import React from 'react';
     import { renderToString } from 'react-dom/server';
     import { MemoryRouter, Routes, Route } from 'react-router';
+    import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
     import { StaffProductDetailPage } from './src/app/pages/sales/StaffProductDetailPage';
     export function render() {
-      return renderToString(<MemoryRouter initialEntries={['/business/products/test-id']}>
+      return renderToString(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/business/products/test-id']}>
         <Routes><Route path="/business/products/:id" element={<StaffProductDetailPage />} /></Routes>
-      </MemoryRouter>);
+      </MemoryRouter></QueryClientProvider>);
     }`, loader: 'tsx', resolveDir: process.cwd() },
   bundle: true, write: false, format: 'cjs', platform: 'node', jsx: 'automatic',
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' },
   plugins: [{ name: 'isolated-api-fixtures', setup(builder) {
+    builder.onLoad({ filter: /AuthContext\.tsx$/ }, () => ({ contents: 'export const useAuth = () => ({ user: { id: "staff", role: "Staff" } });', loader: 'ts' }));
     builder.onLoad({ filter: /productDataHook\.ts$/ }, () => ({ contents:
       'export const useGetProduct = () => globalThis.__productDetailFixture;', loader: 'ts' }));
     builder.onLoad({ filter: /reviewDataHook\.ts$/ }, () => ({ contents: `

@@ -8,6 +8,8 @@ internal static class RepairBillingReasonMessage
     {
         return reasonCode switch
         {
+            RepairBillingReasonCode.FeeTypeMismatch => "Bảo hành phải miễn phí; sửa chữa thông thường phải có phí lớn hơn 0.",
+            RepairBillingReasonCode.RepairNotFinished => "Chỉ được thu tiền khi toàn bộ máy đã sửa xong hoặc hủy hợp lệ.",
             RepairBillingReasonCode.NoItems => "Phiếu sửa chữa chưa có thiết bị.",
             RepairBillingReasonCode.AmountNotFinalized => "Phí của thiết bị chưa được chốt.",
             RepairBillingReasonCode.NegativeAmount => "Phí của thiết bị không hợp lệ.",

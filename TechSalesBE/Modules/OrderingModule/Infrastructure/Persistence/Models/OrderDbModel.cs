@@ -15,6 +15,7 @@ internal sealed class OrderDbModel
     public string ShippingAddressSnapshot { get; set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
+    public DateTimeOffset? DeliveredAt { get; set; }
 
     public ICollection<OrderItemDbModel> Items { get; set; } = new HashSet<OrderItemDbModel>();
 }

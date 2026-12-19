@@ -2,6 +2,9 @@ using AfterSaleModule.Infrastructure.Persistence;
 using AfterSaleModule.Infrastructure.Persistence.Models;
 using AfterSaleModule.Domain.Enums;
 using AfterSaleModule.Application.Services;
+using PaymentRefundModule.Infrastructure.Persistence;
+using PaymentRefundModule.Infrastructure.Services;
+using PaymentRefundModule.Contracts;
 using System.Net.Http.Json;
 using InventoryModule.Domain.Enums;
 using InventoryModule.Infrastructure.Persistence;
@@ -49,7 +52,7 @@ internal sealed class AfterSaleLookupTestApp : IAsyncDisposable
     internal static async Task<AfterSaleLookupTestApp> CreateAsync(Action<IServiceCollection>? configure = null)
     {
         List<SqliteConnection> connections = new List<SqliteConnection>();
-        for (int index = 0; index < 3; index++)
+        for (int index = 0; index < 4; index++)
         {
             SqliteConnection connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync();
@@ -68,6 +71,8 @@ internal sealed class AfterSaleLookupTestApp : IAsyncDisposable
         OrderingRegistration.RegisterModule(builder.Services, builder.Configuration);
         InventoryRegistration.RegisterModule(builder.Services, builder.Configuration);
         IntegrationRegistration.RegisterModule(builder.Services, builder.Environment);
+        builder.Services.AddDbContext<PaymentRefundDbContext>(options => options.UseSqlite(connections[3]));
+        builder.Services.AddScoped<IAfterSalePaymentStatusQuery, AfterSalePaymentStatusQuery>();
         OrderingSaveFailureInterceptor writeGuard = new OrderingSaveFailureInterceptor();
         AfterSaleSaveFailureInterceptor saveFailure = new AfterSaleSaveFailureInterceptor();
         ReplaceDatabase<OrderingDbContext>(builder.Services, connections[0], writeGuard, convertOrderingTimes: true);
@@ -93,6 +98,7 @@ internal sealed class AfterSaleLookupTestApp : IAsyncDisposable
             await scope.ServiceProvider.GetRequiredService<OrderingDbContext>().Database.EnsureCreatedAsync();
             await scope.ServiceProvider.GetRequiredService<InventoryDbContext>().Database.EnsureCreatedAsync();
             await scope.ServiceProvider.GetRequiredService<AfterSaleDbContext>().Database.EnsureCreatedAsync();
+            await scope.ServiceProvider.GetRequiredService<PaymentRefundDbContext>().Database.EnsureCreatedAsync();
         }
         return new AfterSaleLookupTestApp(app, connections, writeGuard, saveFailure);
     }

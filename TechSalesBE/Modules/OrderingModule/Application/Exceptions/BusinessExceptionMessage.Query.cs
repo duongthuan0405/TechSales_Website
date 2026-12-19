@@ -12,4 +12,5 @@ internal static partial class BusinessExceptionMessage
     public const string InvalidDateRange = "Thời gian bắt đầu phải nhỏ hơn hoặc bằng thời gian kết thúc.";
     public const string OrderNotFound = "Không tìm thấy đơn hàng.";
     public const string OrderNotOwned = "Bạn không có quyền xem đơn hàng này.";
+    public const string OrderCancellationNotOwned = "Bạn không có quyền hủy đơn hàng này.";
 }

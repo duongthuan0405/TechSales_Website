@@ -22,5 +22,6 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<OrderDbModel
         builder.Property(e => e.ShippingAddressSnapshot).HasColumnName("ShippingAddressSnapshot").HasColumnType("text").IsRequired();
         builder.Property(e => e.CreatedAt).HasColumnName("CreatedAt").HasColumnType("timestamp with time zone").IsRequired().HasDefaultValueSql("now()");
         builder.Property(e => e.UpdatedAt).HasColumnName("UpdatedAt").HasColumnType("timestamp with time zone").IsRequired(false);
+        builder.Property(e => e.DeliveredAt).HasColumnName("DeliveredAt").HasColumnType("timestamp with time zone").IsRequired(false);
     }
 }

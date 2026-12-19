@@ -33,7 +33,7 @@ internal sealed class OrderVouchers : IOrderVouchers, IOrderVoucherStore
             return null;
         }
         return new OrderVoucherSnapshot(row.Id, row.Code, row.IsActive, row.StartDate, row.EndDate,
-            row.MaxUsage, row.UsedCount ?? 0, row.MinOrderAmount ?? 0, row.Type.ToString(), row.Value ?? 0);
+            row.MaxUsage, row.UsedCount ?? 0, row.MinOrderAmount ?? 0, row.Type.ToString(), row.Value ?? 0, row.MaximumDiscountAmount);
     }
 
     public async Task UseAsync(Guid voucherId, Guid orderId, Guid customerId, long productAmount, long discountAmount, CancellationToken cancellationToken = default)
@@ -87,7 +87,7 @@ internal sealed class OrderVouchers : IOrderVouchers, IOrderVoucherStore
             else
             {
                 long expected = VoucherUsageRules.GetDiscount(voucher.IsActive, voucher.StartDate, voucher.EndDate,
-                    voucher.MaxUsage, used, voucher.MinOrderAmount ?? 0, voucher.Type, voucher.Value, input.ProductAmount, DateTimeOffset.UtcNow);
+                    voucher.MaxUsage, used, voucher.MinOrderAmount ?? 0, voucher.Type, voucher.Value, input.ProductAmount, DateTimeOffset.UtcNow, voucher.MaximumDiscountAmount);
                 if (input.DiscountAmount != expected)
                 {
                     throw new BusinessException(BusinessExceptionCode.CONFLICT, VoucherUsageMessage.Conflict);

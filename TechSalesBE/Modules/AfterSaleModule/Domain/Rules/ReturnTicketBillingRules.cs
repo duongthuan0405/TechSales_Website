@@ -50,4 +50,11 @@ internal static class ReturnTicketBillingRules
         return amount.HasValue && amount.Value == ReturnTicketLimits.MinimumRefundAmount
             && items.All(item => !ReturnTicketRules.IsHeldByStore(item));
     }
+
+    public static bool CanComplete(List<ReturnTicketItem> items, long successfulRefundAmount)
+    {
+        long? amount = GetApprovedRefundAmount(items);
+        return amount.HasValue && successfulRefundAmount >= amount.Value
+            && items.All(item => !ReturnTicketRules.IsHeldByStore(item));
+    }
 }

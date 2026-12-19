@@ -62,7 +62,8 @@ public sealed class OrderRepositoryTests
         Assert.Equal(2, Assert.Single(detail.Items).SerialNumbers.Count);
         OrderPage page = await store.Repository.GetPageAsync(
             new OrderQueryFilter(null, customerId, null, null, null, 1, 20), default);
-        Assert.Empty(Assert.Single(page.Items).Items);
+        Assert.Equal(2, Assert.Single(Assert.Single(page.Items).Items).Quantity);
+        Assert.Empty(Assert.Single(Assert.Single(page.Items).Items).SerialNumbers);
         Assert.Empty(store.Db.ChangeTracker.Entries());
     }
 

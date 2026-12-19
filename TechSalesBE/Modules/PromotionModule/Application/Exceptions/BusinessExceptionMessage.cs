@@ -4,6 +4,7 @@ namespace PromotionModule.Application.Exceptions;
 
 internal static class BusinessExceptionMessage
 {
+    public const string InvalidMaximumDiscount = "Mức giảm tối đa chỉ dùng cho voucher phần trăm và phải lớn hơn 0 nếu được cấu hình.";
     public const string VoucherNotFound = "Không tìm thấy voucher.";
     public const string DuplicateCode = "Mã voucher đã tồn tại.";
     public static string InvalidCode => $"Mã voucher không được để trống và không vượt quá {PromotionLimits.VoucherCodeMaxLength} ký tự.";

@@ -50,12 +50,11 @@ internal sealed class OrderReportingQuery : IOrderReportingQuery
         CancellationToken cancellationToken)
     {
         var rows = await query.AsNoTracking()
-            .Select(order => new { order.Id, order.Status, order.TotalAmount, order.CreatedAt })
+            .Select(order => new { order.Id, order.Status, order.TotalAmount, order.CreatedAt, order.DeliveredAt })
             .ToListAsync(cancellationToken);
 
-        // TODO: Map DeliveredAt từ mốc giao hàng thực tế do Ordering lưu hoặc xác nhận.
-        // Giữ null khi chưa có nguồn đáng tin cậy. CreatedAt và UpdatedAt có ý nghĩa khác.
-        return rows.Select(row => new OrderReportingRow(row.Id, row.Status.ToString(), row.TotalAmount, row.CreatedAt))
+        return rows.Select(row => new OrderReportingRow(row.Id, row.Status.ToString(), row.TotalAmount,
+                row.CreatedAt, row.DeliveredAt))
             .ToList();
     }
 }

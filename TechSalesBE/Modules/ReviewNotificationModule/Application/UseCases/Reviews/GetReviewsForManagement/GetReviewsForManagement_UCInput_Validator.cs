@@ -10,7 +10,7 @@ internal sealed class GetReviewsForManagement_UCInput_Validator : AbstractValida
 {
     public GetReviewsForManagement_UCInput_Validator()
     {
-        RuleFor(input => input.ProductId).Must(ReviewRules.IsValidId)
+        RuleFor(input => input.ProductId).Must(productId => !productId.HasValue || ReviewRules.IsValidId(productId.Value))
             .WithMessage(ReviewListMessages.InvalidProductId);
         RuleFor(input => input.Status).Must(ReviewRules.IsManagementStatusFilter)
             .WithMessage(GetReviewsForManagementMessages.InvalidStatus);

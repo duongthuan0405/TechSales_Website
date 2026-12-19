@@ -1,95 +1,57 @@
-import { unsupportedFeature } from './unsupportedFeature';
-import { paymentService } from './paymentService';
+import { orderApi, financeApi, CheckoutInput, OrderRecord } from './operationsService';
 import { productService } from './productService';
-import { voucherService } from './voucherService';
+import { inventoryService } from './inventoryService';
+import { voucherService, calculateVoucherDiscount } from './voucherService';
 import { ApiError } from '../api/apiClient';
 import { Order, OrderStatus, ProductUnit } from '../models/ui_types/order';
 
-import { VoucherType } from '../models/ui_types/voucher';
-
-export interface CheckoutPreviewParams {
-  items: { productId: string; quantity: number }[];
-  couponCode?: string;
-}
-
-export interface CheckoutSummary {
-  subtotal: number;
-  shippingFee: number;
-  total: number;
-  discount: number;
-}
-
+export interface CheckoutPreviewParams { items: { productId: string; quantity: number }[]; couponCode?: string; addressId?: string }
+export interface CheckoutSummary { subtotal: number; shippingFee: number; total: number; discount: number }
+const mapOrder = (row: OrderRecord): Order => ({ ...row, status: row.status as OrderStatus,
+  items: row.items?.map(item => ({ ...item, orderId: row.id })) });
 export const orderService = {
-  // ── Customer APIs ────────────────────────────────────────
-  getOrders: async (_pageNumber = 1, _pageSize = 10): Promise<Order[]> => { return unsupportedFeature("đơn hàng"); },
-
-  getOrderById: async (id: string): Promise<Order> => { return unsupportedFeature("đơn hàng"); },
-
+  getOrders: async (pageNumber = 1, pageSize = 20): Promise<Order[]> => (await orderApi.list(false, { pageNumber, pageSize })).items.map(mapOrder),
+  getOrderById: async (id: string): Promise<Order> => mapOrder(await orderApi.detail(false, id)),
+  getOrderStaffDetail: async (id: string): Promise<Order> => mapOrder(await orderApi.detail(true, id)),
+  getAdminOrders: async (pageNumber = 1, pageSize = 20): Promise<Order[]> => (await orderApi.list(true, { pageNumber, pageSize })).items.map(mapOrder),
+  getPendingOrders: async (pageNumber = 1, pageSize = 20): Promise<Order[]> => (await orderApi.list(true, { status: 'PENDING', pageNumber, pageSize })).items.map(mapOrder),
   calculateCheckoutSummary: async (params: CheckoutPreviewParams): Promise<CheckoutSummary> => {
-    const current = params.items.length ? await productService.getProducts() : [];
-    let subtotal = 0;
-    for (const item of params.items) {
-      const product = current.find(product => product.id === item.productId);
-      if (!product || product.priceIsUnset) throw new ApiError('Có sản phẩm không khả dụng trong đơn hàng.', 400);
-      subtotal += product.price * item.quantity;
+    if (params.addressId) {
+      const quote = await orderApi.preview({ items: params.items, addressId: params.addressId, voucherCode: params.couponCode });
+      return { subtotal: quote.totalProductAmount, shippingFee: quote.shippingFee, discount: quote.discountAmount, total: quote.totalAmount };
     }
-    let discount = 0;
-    if (params.couponCode) {
-      const voucher = await voucherService.validateVoucher(params.couponCode, subtotal);
-      discount = voucher.type === VoucherType.PERCENTAGE ? Math.floor(subtotal * voucher.value / 100) : voucher.value;
-    }
-    discount = Math.min(discount, subtotal);
-    // Shipping is quoted separately by the Shipping API once an address is selected.
-    return { subtotal, shippingFee: 0, discount, total: subtotal - discount };
+    // Price estimate before choosing an address. Live checkout always uses orderApi.preview.
+    const lines = await Promise.all(params.items.map(async item => {
+      const product = await productService.getProductById(item.productId);
+      if (product.priceIsUnset) throw new ApiError('Sản phẩm chưa có giá bán.', 409);
+      return product.price * item.quantity;
+    }));
+    const subtotal = lines.reduce((sum, value) => sum + value, 0);
+    const discount = params.couponCode ? calculateVoucherDiscount(await voucherService.validateVoucher(params.couponCode, subtotal), subtotal) : 0;
+    return { subtotal, discount, shippingFee: 0, total: subtotal - discount };
   },
-
-  createOrder: async (orderData: {
-    productsWithQuantity: Record<string, number>;
-    shippingAddressId: string;
-    paymentMethodId: string;
-    voucherCode?: string;
-  }): Promise<Order> => {
-    throw new ApiError('Chưa hỗ trợ đặt hàng trực tuyến. Giỏ hàng của bạn vẫn được giữ nguyên.', 501);
+  createOrder: async (input: CheckoutInput | { productsWithQuantity: Record<string, number>; shippingAddressId: string; paymentMethodId: string; voucherCode?: string }) => {
+    const request = 'items' in input ? input : { items: Object.entries(input.productsWithQuantity).map(([productId, quantity]) => ({ productId, quantity })), addressId: input.shippingAddressId, transactionMethodId: input.paymentMethodId, voucherCode: input.voucherCode };
+    return orderApi.create(request);
   },
-
-  cancelOrder: async (id: string): Promise<void> => { return unsupportedFeature("đơn hàng"); },
-
-  updateOrderStatus: async (
-    id: string, 
-    status: OrderStatus, 
-    itemSerials?: Record<string, string[]>
-  ): Promise<void> => { return unsupportedFeature("đơn hàng"); },
-
-  getAvailableSerials: async (productId: string): Promise<string[]> => { return unsupportedFeature("đơn hàng"); },
-
-  getProductUnitsByProductId: async (productId: string): Promise<ProductUnit[]> => { return unsupportedFeature("đơn hàng"); },
-
-  // ── Staff & Admin APIs ────────────────────────────────────
-  getPendingOrders: async (_pageNumber = 1, _pageSize = 20): Promise<Order[]> => { return unsupportedFeature("đơn hàng"); },
-
-  getOrderStaffDetail: async (id: string): Promise<Order> => { return unsupportedFeature("đơn hàng"); },
-
-  searchOrders: async (params: {
-    orderCode?: string;
-    customerName?: string;
-    phoneNumber?: string;
-    fromDate?: string;
-    toDate?: string;
-    pageNumber?: number;
-    pageSize?: number;
-  }): Promise<Order[]> => { return unsupportedFeature("đơn hàng"); },
-
-  initiateRefund: async (id: string): Promise<void> => { return unsupportedFeature("đơn hàng"); },
-
-  getAdminOrders: async (_pageNumber = 1, _pageSize = 20): Promise<Order[]> => { return unsupportedFeature("đơn hàng"); },
-
-  repay: async (id: string, _paymentMethodId?: string): Promise<string | null> => {
-    const pending = (await paymentService.getOrderPayments(id)).find(payment => payment.status === 'PENDING');
-    if (!pending) throw new ApiError('Không có giao dịch đang chờ thanh toán.', 404);
-    return paymentService.checkout(pending.id);
+  cancelOrder: async (id: string): Promise<void> => { await orderApi.cancelMine(id); },
+  updateOrderStatus: async (id: string, status: OrderStatus, itemSerials?: Record<string, string[]>): Promise<void> => {
+    if (status === OrderStatus.APPROVED) { await orderApi.approve(id, Object.entries(itemSerials ?? {}).flatMap(([productId, serials]) => serials.map(serialNumber => ({ productId, serialNumber })))); return; }
+    const actions: Partial<Record<OrderStatus, 'ship' | 'deliver' | 'cancel'>> = { SHIPPING: 'ship', DELIVERED: 'deliver', CANCELLED: 'cancel' };
+    const action = actions[status];
+    if (!action) throw new ApiError('Trạng thái chuyển đơn không hợp lệ.', 400);
+    await orderApi.advance(id, action);
   },
-
-  updatePaymentMethod: async (orderId: string, paymentMethodId: string): Promise<void> => {
-    await paymentService.replaceOrderPayment(orderId, paymentMethodId);
+  getAvailableSerials: async (productId: string): Promise<string[]> => (await inventoryService.getUnits({ productId, status: 'IN_STOCK', pageNumber: 1, pageSize: 100 })).items.map(item => item.serialNumber),
+  getProductUnitsByProductId: async (productId: string): Promise<ProductUnit[]> => (await inventoryService.getUnits({ productId, pageNumber: 1, pageSize: 100 })).items,
+  searchOrders: async (params: { orderCode?: string; customerName?: string; phoneNumber?: string; fromDate?: string; toDate?: string; pageNumber?: number; pageSize?: number }): Promise<Order[]> => {
+    if (params.customerName || params.phoneNumber) throw new ApiError('API đơn hàng hỗ trợ lọc theo mã đơn, mã khách và thời gian; không hỗ trợ tìm theo tên hoặc điện thoại.', 400);
+    return (await orderApi.list(true, { orderId: params.orderCode, from: params.fromDate, to: params.toDate, pageNumber: params.pageNumber ?? 1, pageSize: params.pageSize ?? 20 })).items.map(mapOrder);
   },
+  initiateRefund: async (_id: string): Promise<void> => { throw new ApiError('Hoàn tiền hủy đơn được BE tự khởi tạo. Xem danh sách hoàn tiền để xác nhận thực chi.', 409); },
+  repay: async (id: string, paymentMethodId?: string): Promise<string> => {
+    if (paymentMethodId) await financeApi.replace(false, 'ORDER', id, paymentMethodId);
+    return (await financeApi.checkout(false, 'ORDER', id)).paymentUrl;
+  },
+  updatePaymentMethod: async (orderId: string, paymentMethodId: string): Promise<void> => { await financeApi.replace(false, 'ORDER', orderId, paymentMethodId); },
 };

@@ -9,6 +9,22 @@ namespace OrderingModule.Tests.Domain;
 public sealed class OrderTransitionTests
 {
     [Fact]
+    public void Delivery_records_the_transition_time_and_rejected_retry_preserves_it()
+    {
+        DateTimeOffset created = new DateTimeOffset(2026, 12, 5, 8, 0, 0, TimeSpan.Zero);
+        Order order = CreatePendingOrder(created);
+        order.TransitionTo(OrderStatus.APPROVED, created.AddMinutes(5));
+        order.TransitionTo(OrderStatus.SHIPPING, created.AddHours(1));
+        Assert.Null(order.DeliveredAt);
+
+        DateTimeOffset delivered = created.AddDays(1);
+        order.TransitionTo(OrderStatus.DELIVERED, delivered);
+        Assert.Equal(delivered, order.DeliveredAt);
+        Assert.Throws<DomainException>(() => order.TransitionTo(OrderStatus.DELIVERED, delivered.AddDays(1)));
+        Assert.Equal(delivered, order.DeliveredAt);
+    }
+
+    [Fact]
     public void TransitionTo_approves_pending_order_and_updates_timestamp()
     {
         DateTimeOffset createdAt = new DateTimeOffset(2026, 12, 5, 8, 0, 0, TimeSpan.Zero);

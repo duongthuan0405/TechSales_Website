@@ -65,7 +65,7 @@ internal sealed class ProcessPaymentNotification_UCHandler : IRequestHandler<Pro
             bool changed;
             if (cancelledOrder)
             {
-                changed = payment.ConfirmOnlineAfterOrderCancellation(request.TransactionRef);
+                changed = payment.ConfirmVerifiedOnline(request.TransactionRef);
             }
             else
             {

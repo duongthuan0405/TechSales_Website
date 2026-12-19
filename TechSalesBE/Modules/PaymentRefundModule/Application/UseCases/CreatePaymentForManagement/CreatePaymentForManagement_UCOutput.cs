@@ -1,0 +1,3 @@
+namespace PaymentRefundModule.Application.UseCases.CreatePaymentForManagement;
+
+internal sealed record CreatePaymentForManagement_UCOutput(Guid PaymentId);

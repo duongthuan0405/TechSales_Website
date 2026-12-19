@@ -43,6 +43,27 @@ internal sealed class OrderCancellationPayments : IOrderCancellationPayments
         {
             return;
         }
+        // Commit local cancellation before network reconciliation. Gateway failures must not
+        // leave an unpaid order payment pending or roll back its local cancellation.
+        await _transaction.ExecuteAtomicallyAsync(async () =>
+        {
+            await _locks.LockReferenceAsync(PaymentType.ORDER, orderId, cancellationToken);
+            List<Guid> ids = await _db.Payments.AsNoTracking()
+                .Where(row => row.Type == PaymentType.ORDER && row.OrderId == orderId
+                    && row.Status == TransactionStatus.PENDING)
+                .OrderBy(row => row.Id).Select(row => row.Id).ToListAsync(cancellationToken);
+            foreach (Guid id in ids)
+            {
+                PaymentDbModel row = await LockPaymentAsync(id, cancellationToken);
+                if (CancellationRefundRules.CanCancelUnpaid(row.Status))
+                {
+                    row.Status = TransactionStatus.CANCELLED;
+                    row.UpdatedAt = DateTimeOffset.UtcNow;
+                }
+            }
+            return true;
+        }, cancellationToken);
+
         await _transaction.ExecuteAtomicallyAsync(async () =>
         {
             await _locks.LockReferenceAsync(PaymentType.ORDER, orderId, cancellationToken);
@@ -51,17 +72,6 @@ internal sealed class OrderCancellationPayments : IOrderCancellationPayments
             {
                 if (payment.Status == TransactionStatus.SUCCESS || payment.TransactionMethod == null)
                 {
-                    continue;
-                }
-                if (CancellationRefundRules.CanCancelUnpaid(payment.Status, payment.TransactionMethod.Type, payment.PaymentUrl))
-                {
-                    // Lock/reload after any concurrent cash confirmation or callback.
-                    PaymentDbModel row = await LockPaymentAsync(payment.Id, cancellationToken);
-                    if (row.Status == TransactionStatus.PENDING)
-                    {
-                        row.Status = TransactionStatus.CANCELLED;
-                        row.UpdatedAt = DateTimeOffset.UtcNow;
-                    }
                     continue;
                 }
                 if (payment.TransactionMethod.Type != TransactionMethodType.ONLINE || string.IsNullOrWhiteSpace(payment.PaymentUrl))
@@ -88,7 +98,7 @@ internal sealed class OrderCancellationPayments : IOrderCancellationPayments
                 }
                 if (result.Status == GatewayPaymentStatus.Success)
                 {
-                    current.ConfirmOnlineAfterOrderCancellation(result.TransactionRef);
+                    current.ConfirmVerifiedOnline(result.TransactionRef);
                     await _payments.UpdateAsync(current, cancellationToken);
                 }
                 else if (result.Status == GatewayPaymentStatus.Failed)
@@ -96,7 +106,8 @@ internal sealed class OrderCancellationPayments : IOrderCancellationPayments
                     current.FailOnline(result.TransactionRef);
                     await _payments.UpdateAsync(current, cancellationToken);
                 }
-                // Pending/Unknown remain PENDING: a live gateway URL can still collect money.
+                // Pending/Unknown keep local CANCELLED. The issued URL may still collect money,
+                // so callbacks and subsequent reconciliation continue to recognize real receipts.
             }
             await _db.SaveChangesAsync(cancellationToken);
             long collected = await _db.Payments.Where(row => row.Type == PaymentType.ORDER
@@ -119,15 +130,22 @@ internal sealed class OrderCancellationPayments : IOrderCancellationPayments
         }, cancellationToken);
     }
 
-    private Task<PaymentDbModel> LockPaymentAsync(Guid id, CancellationToken cancellationToken)
+    private async Task<PaymentDbModel> LockPaymentAsync(Guid id, CancellationToken cancellationToken)
     {
+        PaymentDbModel row;
         if (_db.Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
         {
             // SQLite transaction locking is used by integration tests; production uses PostgreSQL row locks.
-            return _db.Payments.SingleAsync(row => row.Id == id, cancellationToken);
+            row = await _db.Payments.SingleAsync(row => row.Id == id, cancellationToken);
         }
-        return _db.Payments.FromSqlInterpolated(
-            $"SELECT * FROM payment_refund.\"Payment\" WHERE \"Id\" = {id} FOR UPDATE")
-            .SingleAsync(cancellationToken);
+        else
+        {
+            row = await _db.Payments.FromSqlInterpolated(
+                $"SELECT * FROM payment_refund.\"Payment\" WHERE \"Id\" = {id} FOR UPDATE")
+                .SingleAsync(cancellationToken);
+        }
+        // A callback may have committed after this context originally tracked the payment.
+        await _db.Entry(row).ReloadAsync(cancellationToken);
+        return row;
     }
 }

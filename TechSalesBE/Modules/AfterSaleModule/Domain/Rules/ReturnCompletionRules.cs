@@ -5,7 +5,7 @@ using AfterSaleModule.Domain.Constants;
 namespace AfterSaleModule.Domain.Rules;
 internal static class ReturnCompletionRules
 {
-    public static List<ReturnRemainingStep> RemainingSteps(ReturnTicket ticket)
+    public static List<ReturnRemainingStep> RemainingSteps(ReturnTicket ticket, long successfulRefundAmount = 0)
     {
         List<ReturnRemainingStep> steps = new List<ReturnRemainingStep>();
         if (ticket.Status == ReturnTicketStatus.CANCELLED)
@@ -32,7 +32,7 @@ internal static class ReturnCompletionRules
                 steps.Add(new ReturnRemainingStep(ReturnRemainingStepCode.HandoverRequired, item.Id, Exceptions.DomainExceptionMessage.ReturnRejectedHandoverRequired));
             }
         }
-        if (ticket.ApprovedRefundAmount.HasValue && ticket.ApprovedRefundAmount.Value > Constants.ReturnTicketLimits.MinimumRefundAmount)
+        if (ticket.ApprovedRefundAmount.HasValue && ticket.ApprovedRefundAmount.Value > successfulRefundAmount)
         {
             steps.Add(new ReturnRemainingStep(ReturnRemainingStepCode.RefundIntegrationRequired, null, Exceptions.DomainExceptionMessage.ReturnRefundIntegrationRequired));
         }

@@ -50,6 +50,16 @@ internal static class RepairTicketDeliveryRules
         }
     }
 
+    public static void EnsurePaidOrFreeBilling(RepairBillingAssessment? assessment, bool paid)
+    {
+        if (assessment == null || !assessment.AmountPayable.HasValue || assessment.AmountPayable.Value < 0
+            || (assessment.AmountPayable.Value > 0 && !paid))
+        {
+            throw new DomainException(DomainExceptionCode.RepairDeliveryBillingConflict,
+                DomainExceptionMessage.RepairDeliveryBillingConflict);
+        }
+    }
+
     public static bool EnsureCanDeliverItem(RepairTicketItem? item)
     {
         if (item == null)

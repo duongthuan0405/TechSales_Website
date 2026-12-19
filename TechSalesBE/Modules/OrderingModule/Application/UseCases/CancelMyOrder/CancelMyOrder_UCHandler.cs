@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using CommonModule.BusinessExceptions;
-using CommonModule.Domain.Exceptions;
 using MediatR;
 using OrderingModule.Application.Exceptions;
 using OrderingModule.Application.Ports;
@@ -8,12 +7,12 @@ using OrderingModule.Application.Repositories;
 using OrderingModule.Application.Services;
 using OrderingModule.Domain.Entities;
 using OrderingModule.Domain.Enums;
-using OrderingModule.Domain.Exceptions;
 using OrderingModule.Domain.Rules;
 
 namespace OrderingModule.Application.UseCases.CancelMyOrder;
 
-internal sealed class CancelMyOrder_UCHandler : IRequestHandler<CancelMyOrder_UCInput, CancelMyOrder_UCOutput>
+internal sealed class CancelMyOrder_UCHandler :
+    IRequestHandler<CancelMyOrder_UCInput, CancelMyOrder_UCOutput>
 {
     private readonly IOrderRepository _orders;
     private readonly IExecuteAtomically _executeAtomically;
@@ -54,11 +53,9 @@ internal sealed class CancelMyOrder_UCHandler : IRequestHandler<CancelMyOrder_UC
                     BusinessExceptionMessage.OrderNotFound);
             }
 
-            if (!OrderReadRules.IsOwnedBy(order.UserId, request.ActorId))
+            if (!OrderReadRules.IsOwnedBy(order.UserId, request.CustomerId))
             {
-                throw new BusinessException(
-                    BusinessExceptionCode.FORBIDDEN,
-                    BusinessExceptionMessage.OrderNotOwned);
+                throw new BusinessException(BusinessExceptionCode.FORBIDDEN, BusinessExceptionMessage.OrderCancellationNotOwned);
             }
 
             if (order.Status == OrderStatus.CANCELLED)
@@ -66,14 +63,10 @@ internal sealed class CancelMyOrder_UCHandler : IRequestHandler<CancelMyOrder_UC
                 return CreateOutput(order);
             }
 
-            OrderLifecycleRules.EnsureCanTransition(order.Status, OrderStatus.CANCELLED);
-            if (order.Status != OrderStatus.PENDING)
-            {
-                throw new DomainException(
-                    DomainExceptionCode.INVALID_ORDER_STATUS_TRANSITION,
-                    DomainExceptionMessage.InvalidOrderStatusTransition);
-            }
+            OrderLifecycleRules.EnsureCustomerCanCancel(order.Status);
 
+            // ReleaseAsync uses OrderId to release reserved stock and any serials assigned to it.
+            // The single call also covers serials assigned after approval.
             await _inventory.ReleaseAsync(order.Id, cancellationToken);
             await _promotions.RestoreUsageAsync(order.Id, cancellationToken);
 

@@ -7,6 +7,34 @@ namespace ModuleContracts.Tests;
 
 public sealed class RepairTicketBillingRulesTests
 {
+    [Theory]
+    [InlineData("WARRANTY", 100)]
+    [InlineData("REPAIR", 0)]
+    public void Fee_must_match_repair_type(string type, long amount)
+    {
+        RepairBillingItem item = ApprovedItem(amount) with { RepairType = Enum.Parse<RepairType>(type) };
+        RepairBillingAssessment assessment = RepairTicketBillingRules.Assess(new List<RepairBillingItem> { item });
+        Assert.Contains(RepairBillingReasonCode.FeeTypeMismatch, assessment.Reasons);
+        Assert.Null(assessment.AmountPayable);
+        Assert.False(RepairTicketRules.ValidReviewInput(type, "Checked", "Repair", amount));
+    }
+
+    [Fact]
+    public void Paid_bill_waits_until_every_machine_is_finished()
+    {
+        RepairBillingItem ready = ApprovedItem(100);
+        RepairBillingItem unfinished = ApprovedItem(0) with { Status = RepairTicketItemStatus.IN_PROGRESS, RepairFinishedAt = null };
+        RepairBillingAssessment assessment = RepairTicketBillingRules.Assess(new List<RepairBillingItem> { ready, unfinished });
+        Assert.Null(assessment.AmountPayable);
+        Assert.Contains(RepairBillingReasonCode.RepairNotFinished, assessment.Reasons);
+        RepairBillingAssessment finished = RepairTicketBillingRules.Assess(new List<RepairBillingItem>
+        {
+            ready, unfinished with { Status = RepairTicketItemStatus.READY_FOR_PICKUP, RepairFinishedAt = DateTimeOffset.UtcNow }
+        });
+        Assert.True(finished.ReadyToPay);
+        Assert.Equal(100, finished.AmountPayable);
+    }
+
     [Fact]
     public void Empty_ticket_is_not_ready_to_pay()
     {
@@ -224,14 +252,14 @@ public sealed class RepairTicketBillingRulesTests
     private static RepairBillingItem ApprovedItem(long? amount)
     {
         return new RepairBillingItem(
-            RepairTicketItemStatus.CHECKING,
-            RepairType.REPAIR,
+            RepairTicketItemStatus.READY_FOR_PICKUP,
+            amount == 0 ? RepairType.WARRANTY : RepairType.REPAIR,
             "Đã kiểm tra thiết bị",
             "Thay linh kiện bị lỗi",
             amount,
             DateTimeOffset.UtcNow,
             Guid.NewGuid(),
-            null,
+            DateTimeOffset.UtcNow,
             Guid.NewGuid());
     }
 }

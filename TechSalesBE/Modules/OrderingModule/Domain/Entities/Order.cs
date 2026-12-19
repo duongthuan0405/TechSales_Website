@@ -16,11 +16,13 @@ internal sealed class Order
     public string ShippingAddressSnapshot { get; }
     public DateTimeOffset CreatedAt { get; }
     public DateTimeOffset? UpdatedAt { get; private set; }
+    public DateTimeOffset? DeliveredAt { get; private set; }
     public List<OrderItem> Items { get; }
 
     public Order(Guid id, Guid userId, OrderStatus status, long totalProductAmount, long shippingFee,
         long discountAmount, long totalAmount, string shippingAddressSnapshot, DateTimeOffset createdAt,
-        DateTimeOffset? updatedAt, List<OrderItem> items, long? productDiscountAmount = null)
+        DateTimeOffset? updatedAt, List<OrderItem> items, long? productDiscountAmount = null,
+        DateTimeOffset? deliveredAt = null)
     {
         OrderRules.EnsureValidId(id);
         OrderRules.EnsureValidId(userId);
@@ -39,6 +41,7 @@ internal sealed class Order
         ShippingAddressSnapshot = shippingAddressSnapshot;
         CreatedAt = createdAt;
         UpdatedAt = updatedAt;
+        DeliveredAt = deliveredAt;
         Items = new List<OrderItem>(items);
     }
 
@@ -57,5 +60,9 @@ internal sealed class Order
         OrderLifecycleRules.EnsureCanTransition(Status, targetStatus);
         Status = targetStatus;
         UpdatedAt = updatedAt;
+        if (targetStatus == OrderStatus.DELIVERED)
+        {
+            DeliveredAt = updatedAt;
+        }
     }
 }

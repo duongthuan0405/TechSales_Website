@@ -3,8 +3,9 @@ using CommonModule.Presentation.Extensions;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using PaymentRefundModule.Application.UseCases.ConfirmCancellationRefund;
+using PaymentRefundModule.Application.UseCases.ConfirmManualRefund;
 using PaymentRefundModule.Application.UseCases.GetRefundsForStaff;
+using PaymentRefundModule.Application.UseCases.CreateReturnRefund;
 using PaymentRefundModule.Presentation.Authorization;
 
 namespace PaymentRefundModule.Presentation.Controllers;
@@ -33,9 +34,16 @@ public sealed class AdminRefundController : ControllerBase
     public async Task<IActionResult> ConfirmManual(Guid id, [FromBody] ConfirmManualRefundDto input,
         CancellationToken cancellationToken)
     {
-        ConfirmCancellationRefund_UCOutput result = await _sender.Send(
-            new ConfirmCancellationRefund_UCInput(id, this.GetActorId(), input.Reference), cancellationToken);
-        return Ok(new ApiSuccessResponse<ConfirmCancellationRefund_UCOutput>(result));
+        ConfirmManualRefund_UCOutput result = await _sender.Send(
+            new ConfirmManualRefund_UCInput(id, this.GetActorId(), input.Reference), cancellationToken);
+        return Ok(new ApiSuccessResponse<ConfirmManualRefund_UCOutput>(result));
+    }
+
+    [HttpPost("returns/{ticketId:guid}")]
+    public async Task<IActionResult> CreateForReturn(Guid ticketId, CancellationToken cancellationToken)
+    {
+        CreateReturnRefund_UCOutput result = await _sender.Send(new CreateReturnRefund_UCInput(ticketId), cancellationToken);
+        return Ok(new ApiSuccessResponse<CreateReturnRefund_UCOutput>(result));
     }
 }
 

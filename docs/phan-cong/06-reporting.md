@@ -2,7 +2,9 @@
 
 Làm BE trong ReportingModule. Đây là các API cần triển khai, hiện module mới có khung. Mỗi phần dưới đây ghi đầy đủ điều kiện và cách tính ngay tại API đó.
 
-Tất cả API dùng GET, nhận query `FromDate`, `ToDate` bắt buộc, định dạng `yyyy-MM-dd`, bao gồm cả hai ngày theo giờ Việt Nam. Ví dụ 01–31/12 là từ 01/12 00:00 đến trước 01/01 00:00. Chuyển khoảng lọc sang UTC khi truy vấn timestamp, nhóm ngày theo giờ Việt Nam. FromDate > ToDate hoặc tham số sai trả 400. Chỉ Staff, Business Admin, Technical Admin được gọi; thiếu đăng nhập trả 401, thiếu quyền trả 403.
+Tất cả API dùng GET, nhận query `FromDate`, `ToDate` bắt buộc, định dạng `yyyy-MM-dd`, bao gồm cả hai ngày theo giờ Việt Nam. Ví dụ 01–31/12 là từ 01/12 00:00 đến trước 01/01 00:00. Chuyển khoảng lọc sang UTC khi truy vấn timestamp, nhóm ngày theo giờ Việt Nam. FromDate > ToDate hoặc tham số sai trả 400. Chỉ Business Admin và Technical Admin được gọi; Staff không có quyền xem báo cáo. Thiếu đăng nhập trả 401, thiếu quyền trả 403.
+
+Tổng quan của nhân viên bán hàng chỉ hiển thị công việc cần xử lý, lấy từ API nghiệp vụ Order/AfterSale/Payment/Refund theo trạng thái. Không dùng các API Reporting cho trang này.
 
 Tiền dùng số nguyên VNĐ (`long`); không cộng tiền bằng float. Không phát sinh thật thì trả 0/danh sách rỗng; nguồn dữ liệu lỗi hoặc thiếu dữ liệu bắt buộc phải báo lỗi rõ, không giả thành báo cáo 0.
 
@@ -74,7 +76,7 @@ NetRevenue có thể âm khi hoàn nhiều hàng bán kỳ trước; không ép 
 
 **Ví dụ:** bán hàng 2.000.000, sửa chữa 300.000, hoàn hàng đã bán 200.000, hoàn hủy trước giao 500.000 → GrossRevenue=2.300.000, NetRevenue=2.100.000. Khoản 500.000 không trừ doanh thu.
 
-**Dữ liệu cần đọc:** Order cung cấp tiền snapshot, trạng thái, DeliveredAt thực tế; AfterSale cung cấp đầy đủ máy, phí chốt và bàn giao; chủ dự án cung cấp Payment/Refund, số tiền, liên kết và mốc SUCCESS. Order hiện chưa có DeliveredAt riêng nên provider cần cung cấp/bổ sung mốc thật. Không lấy CreatedAt thay thế. Khóa nguồn gồm Type+RefId; không JOIN Order × Items × Payments × Refunds rồi SUM vì nhân tiền.
+**Dữ liệu cần đọc:** Order cung cấp tiền snapshot, trạng thái và DeliveredAt lưu khi xác nhận giao hàng; AfterSale cung cấp đầy đủ máy, phí chốt và bàn giao; chủ dự án cung cấp Payment/Refund, số tiền, liên kết và mốc SUCCESS. Cần áp dụng migration `ADD_cl_DeliveredAt_tb_Order`: bổ sung ngày giao cho đơn DELIVERED cũ từ UpdatedAt hợp lệ, vì luồng cũ chỉ cập nhật mốc này khi chuyển trạng thái và DELIVERED là trạng thái cuối. Đơn cũ thiếu cả mốc chuyển trạng thái vẫn phải đối soát ngày giao thực tế. Không lấy CreatedAt thay thế. Khóa nguồn gồm Type+RefId; không JOIN Order × Items × Payments × Refunds rồi SUM vì nhân tiền.
 
 ## 2. GetRevenueTrend — Doanh thu theo thời gian
 

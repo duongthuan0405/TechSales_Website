@@ -86,7 +86,8 @@ internal sealed class UserRepository : IUserRepository
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             string term = keyword.Trim().ToLower();
-            query = query.Where(u => u.Email.ToLower().Contains(term)
+            bool isId = Guid.TryParse(term, out Guid requestedId);
+            query = query.Where(u => (isId && u.Id == requestedId) || u.Email.ToLower().Contains(term)
                 || (u.Profile != null && (u.Profile.FullName.ToLower().Contains(term)
                     || u.Profile.PhoneNumber.Contains(term))));
         }

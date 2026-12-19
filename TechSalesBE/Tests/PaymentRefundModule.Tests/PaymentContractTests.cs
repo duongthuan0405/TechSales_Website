@@ -1,3 +1,4 @@
+using PaymentRefundModule.Application.Services.Payments;
 using CommonModule.Application.Behaviors;
 using CommonModule.BusinessExceptions;
 using FluentValidation;
@@ -27,12 +28,30 @@ public sealed class PaymentContractTests
         CreatePaymentResult first = await create.CreatePaymentAsync(customer, "ORDER", reference, Methods.Cash);
         BusinessException duplicate = await Assert.ThrowsAsync<BusinessException>(() => create.CreatePaymentAsync(customer, "ORDER", reference, Methods.Cash));
         Assert.Equal(BusinessExceptionCode.CONFLICT, duplicate.Code);
-        ReplacePaymentResult second = await replace.ReplacePaymentAsync(customer, "order", reference, Methods.Cash);
+        ReplacePaymentResult second = await replace.ReplacePaymentAsync(customer, "order", reference, Methods.Online);
         Assert.Equal(first.PaymentId, second.ReplacedPaymentId);
         Assert.NotEqual(first.PaymentId, second.PaymentId);
         Assert.Equal(TransactionStatus.CANCELLED, repository.Items.Single(item => item.Id == first.PaymentId).Status);
         Assert.Single(repository.Items.Where(item => item.Status == TransactionStatus.PENDING));
         Assert.Equal(100_000, repository.Items.Single(item => item.Id == second.PaymentId).Amount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Same_pending_method_without_url_is_rejected_without_mutating_payment(bool online)
+    {
+        Repository repository = new Repository();
+        using ServiceProvider provider = BuildProvider(repository);
+        Guid method = online ? Methods.Online : Methods.Cash;
+        Guid customer = Guid.NewGuid();
+        Guid reference = Guid.NewGuid();
+        var created = await provider.GetRequiredService<IPaymentCreateContract>().CreatePaymentAsync(customer, "ORDER", reference, method);
+        BusinessException error = await Assert.ThrowsAsync<BusinessException>(() => provider.GetRequiredService<IPaymentReplaceContract>()
+            .ReplacePaymentAsync(customer, "ORDER", reference, method));
+        Assert.Equal(BusinessExceptionCode.CONFLICT, error.Code);
+        Assert.Equal(created.PaymentId, Assert.Single(repository.Items).Id);
+        Assert.Equal(TransactionStatus.PENDING, repository.Items[0].Status);
     }
 
     [Theory]
@@ -76,17 +95,18 @@ public sealed class PaymentContractTests
     }
 
     [Fact]
-    public async Task CannotReplaceOnlinePendingWithoutCancellingGatewaySession()
+    public async Task Online_pending_without_issued_url_can_be_replaced()
     {
         Repository repository = new Repository();
         Payment payment = new Payment(PaymentType.ORDER, Guid.NewGuid(), Methods.Online, 100_000);
         repository.Items.Add(payment);
         using ServiceProvider provider = BuildProvider(repository);
-        BusinessException error = await Assert.ThrowsAsync<BusinessException>(() => provider.GetRequiredService<IPaymentReplaceContract>()
-            .ReplacePaymentAsync(Guid.NewGuid(), "ORDER", payment.OrderId!.Value, Methods.Cash));
-        Assert.Equal(BusinessExceptionCode.CONFLICT, error.Code);
-        Assert.Equal(TransactionStatus.PENDING, payment.Status);
-        Assert.Single(repository.Items);
+        ReplacePaymentResult result = await provider.GetRequiredService<IPaymentReplaceContract>()
+            .ReplacePaymentAsync(Guid.NewGuid(), "ORDER", payment.OrderId!.Value, Methods.Cash);
+        Assert.Equal(payment.Id, result.ReplacedPaymentId);
+        Assert.Equal(TransactionStatus.CANCELLED, payment.Status);
+        Assert.Equal(2, repository.Items.Count);
+        Assert.Single(repository.Items, item => item.Status == TransactionStatus.PENDING);
     }
 
     [Theory]
@@ -142,10 +162,138 @@ public sealed class PaymentContractTests
         Assert.Equal(result.PaymentId, Assert.Single(repository.Items).Id);
     }
 
-    private static ServiceProvider BuildProvider(Repository repository)
+    [Theory]
+    [InlineData("Pending")]
+    [InlineData("Unknown")]
+    [InlineData("Error")]
+    public async Task Unresolved_online_session_keeps_old_pending_and_does_not_create_replacement(string outcome)
+    {
+        Repository repository = new Repository();
+        Payment payment = OnlinePayment();
+        repository.Items.Add(payment);
+        Gateway gateway = new Gateway(repository) { Outcome = outcome };
+        using ServiceProvider provider = BuildProvider(repository, gateway);
+        await Assert.ThrowsAsync<BusinessException>(() => provider.GetRequiredService<IPaymentReplaceContract>()
+            .ReplacePaymentAsync(Guid.NewGuid(), "ORDER", payment.OrderId!.Value, Methods.Cash));
+        Assert.Equal(TransactionStatus.PENDING, payment.Status);
+        Assert.Single(repository.Items);
+        Assert.Equal(1, gateway.QueryCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Verified_failure_allows_online_to_cash_or_online(bool toOnline)
+    {
+        Repository repository = new Repository();
+        Payment payment = OnlinePayment();
+        repository.Items.Add(payment);
+        Gateway gateway = new Gateway(repository) { Outcome = "Failed" };
+        using ServiceProvider provider = BuildProvider(repository, gateway);
+        ReplacePaymentResult result = await provider.GetRequiredService<IPaymentReplaceContract>()
+            .ReplacePaymentAsync(Guid.NewGuid(), "ORDER", payment.OrderId!.Value, toOnline ? Methods.Online : Methods.Cash);
+        Assert.Equal(payment.Id, result.ReplacedPaymentId);
+        Assert.Equal(TransactionStatus.FAILED, payment.Status);
+        Assert.Equal(toOnline ? Methods.Online : Methods.Cash,
+            Assert.Single(repository.Items, row => row.Status == TransactionStatus.PENDING).TransactionMethodId);
+        Assert.Equal(1, gateway.QueryCount);
+    }
+
+    [Theory]
+    [InlineData("Pending")]
+    [InlineData("Unknown")]
+    [InlineData("Success")]
+    public async Task Same_online_method_with_live_or_unresolved_url_never_creates_replacement(string outcome)
+    {
+        Repository repository = new Repository();
+        Payment payment = OnlinePayment();
+        repository.Items.Add(payment);
+        Gateway gateway = new Gateway(repository) { Outcome = outcome };
+        using ServiceProvider provider = BuildProvider(repository, gateway);
+        await Assert.ThrowsAsync<BusinessException>(() => provider.GetRequiredService<IPaymentReplaceContract>()
+            .ReplacePaymentAsync(Guid.NewGuid(), "ORDER", payment.OrderId!.Value, Methods.Online));
+        Assert.Equal(payment.Id, Assert.Single(repository.Items).Id);
+        Assert.Equal(outcome == "Success" ? TransactionStatus.SUCCESS : TransactionStatus.PENDING, payment.Status);
+        Assert.Equal(1, gateway.QueryCount);
+    }
+
+    [Fact]
+    public async Task Query_success_commits_payment_success_before_returning_conflict()
+    {
+        Repository repository = new Repository();
+        Payment payment = OnlinePayment();
+        repository.Items.Add(payment);
+        Gateway gateway = new Gateway(repository) { Outcome = "Success" };
+        using ServiceProvider provider = BuildProvider(repository, gateway);
+        await Assert.ThrowsAsync<BusinessException>(() => provider.GetRequiredService<IPaymentReplaceContract>()
+            .ReplacePaymentAsync(Guid.NewGuid(), "ORDER", payment.OrderId!.Value, Methods.Cash));
+        Assert.Equal(TransactionStatus.SUCCESS, payment.Status);
+        Assert.Equal("TXN-ONLINE", payment.TransactionRef);
+        Assert.Equal(1, repository.CommitCount);
+        Assert.Single(repository.Items);
+    }
+
+    [Fact]
+    public async Task Callback_during_query_wins_over_failed_query_result()
+    {
+        Repository repository = new Repository();
+        Payment payment = OnlinePayment();
+        repository.Items.Add(payment);
+        Gateway gateway = new Gateway(repository) { Outcome = "Failed", DuringQuery = () => payment.ConfirmOnline("CALLBACK-1") };
+        using ServiceProvider provider = BuildProvider(repository, gateway);
+        await Assert.ThrowsAsync<BusinessException>(() => provider.GetRequiredService<IPaymentReplaceContract>()
+            .ReplacePaymentAsync(Guid.NewGuid(), "ORDER", payment.OrderId!.Value, Methods.Cash));
+        Assert.Equal(TransactionStatus.SUCCESS, payment.Status);
+        Assert.Equal("CALLBACK-1", payment.TransactionRef);
+        Assert.Single(repository.Items);
+    }
+
+    private static Payment OnlinePayment()
+    {
+        Payment payment = new Payment(PaymentType.ORDER, Guid.NewGuid(), Methods.Online, 100000,
+            new TransactionMethod(Methods.Online, "VNPay", TransactionMethodType.ONLINE, "VNPAY"));
+        payment.SetPaymentUrl("https://gateway.test/checkout");
+        return payment;
+    }
+
+    private sealed class Gateway : IPaymentGatewayFactory, IPaymentGatewayStrategy
+    {
+        private readonly Repository _repository;
+        public string Outcome { get; init; } = "Pending";
+        public Action? DuringQuery { get; init; }
+        public int QueryCount { get; private set; }
+        public string GatewayCode => "VNPAY";
+        public Gateway(Repository repository)
+        {
+            _repository = repository;
+        }
+        public Task<IPaymentGatewayStrategy> GetStrategyAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<IPaymentGatewayStrategy>(this);
+        }
+        public Task<GatewayPaymentResult> QueryAsync(Payment payment, CancellationToken cancellationToken = default)
+        {
+            Assert.True(_repository.InTransaction);
+            Assert.Equal(0, _repository.RowLockCount);
+            QueryCount++;
+            DuringQuery?.Invoke();
+            if (Outcome == "Error")
+            {
+                throw new HttpRequestException("Gateway unavailable");
+            }
+            return Task.FromResult(new GatewayPaymentResult(Enum.Parse<GatewayPaymentStatus>(Outcome), "TXN-ONLINE"));
+        }
+        public Task<PaymentCheckoutResult> CheckoutAsync(PaymentCheckoutRequest request, CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
+        }
+    }
+
+    private static ServiceProvider BuildProvider(Repository repository, Gateway? gateway = null)
     {
         ServiceCollection services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton<IPaymentGatewayFactory>(gateway ?? new Gateway(repository));
         services.AddMediatR(options =>
         {
             options.RegisterServicesFromAssembly(typeof(PaymentCreationService).Assembly);
@@ -203,7 +351,9 @@ public sealed class PaymentContractTests
             _repository.InTransaction = true;
             try
             {
-                return await mainTask();
+                T result = await mainTask();
+                _repository.CommitCount++;
+                return result;
             }
             finally
             {
@@ -239,9 +389,12 @@ public sealed class PaymentContractTests
         internal List<Payment> Items { get; } = new List<Payment>();
         internal bool InTransaction { get; set; }
         internal int LockCount { get; set; }
+        internal int RowLockCount { get; set; }
+        internal int CommitCount { get; set; }
         public Task<Payment?> GetByIdForUpdateAsync(Guid id, CancellationToken cancellationToken = default)
         {
             Assert.True(InTransaction);
+            RowLockCount++;
             return Task.FromResult(Items.SingleOrDefault(item => item.Id == id));
         }
         public Task UpdateAsync(Payment payment, CancellationToken cancellationToken = default)

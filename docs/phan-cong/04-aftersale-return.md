@@ -197,17 +197,17 @@ Contract là interface công khai tại `AfterSaleModule/Contracts`, được mo
 
 1. Phiếu PROCESSING, không còn item PENDING. Mọi ACCEPTED có InventoryProcessedAt; mọi REJECTED có ReturnedToCustomerAt.
 2. Tổng RefundAmount đã duyệt bằng 0 thì chuyển COMPLETED, ghi CompletedAt bằng server. Request lặp giữ mốc cũ.
-3. Tổng dương giữ PROCESSING, trả bước còn chờ chủ dự án ghép Refund. Không nhận boolean đã hoàn tiền từ FE, không mock SUCCESS/cờ nội bộ để đóng.
-4. Nhánh hoàn tất sau khi thật sự chi tiền do chủ dự án ghép sau; người Return chỉ bàn giao dữ liệu, không implement Refund.
+3. Tổng dương: gọi IAfterSaleFinancialStatus qua adapter/contract PaymentRefund, cộng Refund ORDER_RETURN/SUCCESS đúng ReturnTicketId và OrderId. Hoàn đủ tiền và xong toàn bộ hàng mới chuyển COMPLETED; chưa đủ giữ PROCESSING và trả việc còn thiếu.
+4. Lỗi nguồn tài chính không được suy thành đã hoàn hoặc tự đóng. Không nhận boolean đã hoàn từ FE. Retry giữ nguyên CompletedAt. Phần tạo/xác nhận Refund vẫn thuộc PaymentRefund, Return chỉ đọc kết quả.
 
 **Đầu ra:** phiếu COMPLETED hoặc trạng thái hiện tại cùng các việc chưa xong.
 
-**Ví dụ:** một chiếc ACCEPTED cần hoàn 900.000 đã nhập kho, một chiếc REJECTED đã trả khách → phần hàng đã xong nhưng phiếu vẫn PROCESSING, chưa tự coi là hoàn tất tiền.
+**Ví dụ:** một chiếc ACCEPTED cần hoàn 900.000 đã nhập kho, một chiếc REJECTED đã trả khách → giữ PROCESSING nếu khoản hoàn còn PENDING; khi Refund đúng phiếu đã SUCCESS đủ 900.000, staff gọi complete thì chuyển COMPLETED.
 
 ## Cách triển khai và bàn giao
 
 Đọc ReturnTicketDbModel, ReturnTicketItemDbModel và enum/mapping hiện có; không dựng lại Request/Result. Rule ở Domain/Rules, controller chỉ map và gọi MediatR. Lưu header/items trong transaction; kiểm tra lại trạng thái dưới khóa khi ghi để chống hai thao tác đồng thời.
 
-Port mô tả nhu cầu bên gọi tại AfterSale/Application/Ports; contract là khả năng công khai của module cung cấp. Adapter tại TechSalesBE.WebAPI/Integration nối port với contract và được đăng ký DI tại IntegrationRegistration.cs. Người làm luồng gọi sở hữu adapter. Đợt này không thêm port/adapter Payment hoặc Refund.
+Port mô tả nhu cầu bên gọi tại AfterSale/Application/Ports; contract là khả năng công khai của module cung cấp. Adapter tại TechSalesBE.WebAPI/Integration nối port với contract và được đăng ký DI tại IntegrationRegistration.cs. Người làm luồng gọi sở hữu adapter. Chủ dự án đã nối IAfterSaleFinancialStatus với contract PaymentRefund để kiểm tra kết quả thực hoàn; người Return tái sử dụng, không sửa nghiệp vụ chi tiền.
 
 Ưu tiên lookup → tạo/xem → chốt kiểm tra/tính tiền → kho → bàn giao/hủy/hoàn tất. Kiểm tra ít nhất: sai chủ/đơn/serial, nhận trùng đồng thời, trả rồi bán lại, chấp nhận một phần/toàn bộ từ chối, phân bổ giảm giá/phần lẻ, retry kho mất phản hồi, quyền xem và chặn đóng phiếu có tiền chưa ghép Refund. Bàn giao request/response mẫu, các lỗi và test đã chạy; không áp migration làm mất dữ liệu cũ.

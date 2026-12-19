@@ -11,6 +11,7 @@ internal sealed class VoucherDbModel
     public int? MaxUsage { get; set; }
     public int? UsedCount { get; set; }
     public long? MinOrderAmount { get; set; }
+    public long? MaximumDiscountAmount { get; set; }
     public DateTimeOffset? StartDate { get; set; }
     public DateTimeOffset? EndDate { get; set; }
     public bool IsActive { get; set; }

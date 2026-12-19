@@ -60,7 +60,10 @@ public sealed class GetMyOrdersHttpTests
         JsonElement order = Assert.Single(output.GetProperty("items").EnumerateArray());
         Assert.Equal(ownOrderId, order.GetProperty("id").GetGuid());
         Assert.False(order.TryGetProperty("serialNumbers", out _));
-        Assert.False(order.TryGetProperty("items", out _));
+        JsonElement product = Assert.Single(order.GetProperty("items").EnumerateArray());
+        Assert.Equal(100_000, product.GetProperty("price").GetInt64());
+        Assert.Equal(1, product.GetProperty("quantity").GetInt32());
+        Assert.False(product.TryGetProperty("serialNumbers", out _));
         Assert.DoesNotContain("SERIAL-SECRET", await response.Content.ReadAsStringAsync());
     }
 

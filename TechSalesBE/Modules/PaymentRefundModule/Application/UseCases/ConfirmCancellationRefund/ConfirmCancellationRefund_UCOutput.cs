@@ -1,4 +1,0 @@
-using PaymentRefundModule.Application.Services;
-namespace PaymentRefundModule.Application.UseCases.ConfirmCancellationRefund;
-
-internal sealed record ConfirmCancellationRefund_UCOutput(RefundDetails Refund);

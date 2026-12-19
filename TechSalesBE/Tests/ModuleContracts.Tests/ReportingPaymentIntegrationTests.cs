@@ -258,16 +258,11 @@ public sealed class ReportingPaymentIntegrationTests
         await using PromotionDbContext promotion = new PromotionDbContext(
             new DbContextOptionsBuilder<PromotionDbContext>().UseSqlite(promotionConnection).Options);
         await promotion.Database.EnsureCreatedAsync();
-        IOrderReportingQuery? orderingWithDelivery = null;
         Action<IServiceCollection> configure = services =>
         {
             services.AddSingleton<OrderingDbContext>(orders.Db);
             services.AddSingleton(db);
             services.AddSingleton(promotion);
-            if (orderingWithDelivery != null)
-            {
-                services.AddSingleton<IOrderReportingQuery>(orderingWithDelivery);
-            }
             services.AddSingleton<IProductCatalog>(new GetTopSellingProductsHttpTests.CatalogTestSource([]));
         };
 
@@ -281,7 +276,11 @@ public sealed class ReportingPaymentIntegrationTests
         Assert.Equal("REPORTING_REVENUE_INVALID_SOURCE_DATA", invalid.GetProperty("code").GetString());
         Assert.Contains("ngày giao hàng", invalid.GetProperty("message").GetString());
 
-        orderingWithDelivery = new OrderingWithDelivery(new OrderReportingQuery(orders.Db), orderId, Start);
+        var deliveredOrder = await orders.Db.Orders.SingleAsync(order => order.Id == orderId);
+        deliveredOrder.DeliveredAt = Start;
+        deliveredOrder.UpdatedAt = End.AddDays(1); // Reports must use DeliveredAt, not UpdatedAt.
+        await orders.Db.SaveChangesAsync();
+        orders.Db.ChangeTracker.Clear();
         JsonElement missingVoucher = await ReadAsync(endpoint, HttpStatusCode.InternalServerError, configure);
         Assert.Contains("giảm giá riêng", missingVoucher.GetProperty("message").GetString());
 
@@ -296,44 +295,6 @@ public sealed class ReportingPaymentIntegrationTests
         JsonElement product = Assert.Single(sales.EnumerateArray());
         Assert.Equal(2, product.GetProperty("quantitySold").GetInt32());
         Assert.Equal(190_000L, product.GetProperty("goodsSalesBeforeRefund").GetInt64());
-    }
-
-    private sealed class OrderingWithDelivery : IOrderReportingQuery
-    {
-        private readonly IOrderReportingQuery _source;
-        private readonly Guid _orderId;
-        private readonly DateTimeOffset _deliveredAt;
-
-        internal OrderingWithDelivery(IOrderReportingQuery source, Guid orderId, DateTimeOffset deliveredAt)
-        {
-            _source = source;
-            _orderId = orderId;
-            _deliveredAt = deliveredAt;
-        }
-
-        public Task<List<OrderReportingRow>> GetCreatedInPeriodAsync(DateTimeOffset fromInclusive,
-            DateTimeOffset toExclusive, CancellationToken cancellationToken)
-        {
-            return _source.GetCreatedInPeriodAsync(fromInclusive, toExclusive, cancellationToken);
-        }
-
-        public Task<List<OrderReportingRow>> GetByIdsAsync(List<Guid> orderIds, CancellationToken cancellationToken)
-        {
-            return _source.GetByIdsAsync(orderIds, cancellationToken);
-        }
-
-        public async Task<List<OrderReportingRow>> GetDeliveredCreatedBeforeAsync(DateTimeOffset toExclusive,
-            CancellationToken cancellationToken)
-        {
-            List<OrderReportingRow> orders = await _source.GetDeliveredCreatedBeforeAsync(toExclusive, cancellationToken);
-            return orders.Select(order => order.Id == _orderId ? order with { DeliveredAt = _deliveredAt } : order).ToList();
-        }
-
-        public Task<List<OrderReportingGoods>> GetGoodsByOrderIdsAsync(List<Guid> orderIds,
-            CancellationToken cancellationToken)
-        {
-            return _source.GetGoodsByOrderIdsAsync(orderIds, cancellationToken);
-        }
     }
 
     private static async Task<JsonElement> ReadAsync(string endpoint, HttpStatusCode expectedStatus,
@@ -363,7 +324,7 @@ public sealed class ReportingPaymentIntegrationTests
         using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get,
             $"/api/admin/reports/{endpoint}?FromDate=2026-12-01&ToDate=2026-12-31");
         request.Headers.Add("X-Test-Actor", Guid.NewGuid().ToString());
-        request.Headers.Add("X-Test-Role", "Staff");
+        request.Headers.Add("X-Test-Role", "Business Admin");
         using HttpResponseMessage response = await client.SendAsync(request);
         string body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == expectedStatus, $"Expected {expectedStatus}, got {response.StatusCode}. {body}");

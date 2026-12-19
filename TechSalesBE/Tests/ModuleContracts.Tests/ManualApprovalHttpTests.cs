@@ -105,6 +105,7 @@ public sealed class ManualApprovalHttpTests
             var row = await _db.Orders.SingleAsync(row => row.Id == order.Id, ct);
             row.Status = order.Status;
             row.UpdatedAt = order.UpdatedAt;
+            row.DeliveredAt = order.DeliveredAt;
         }
     }
 

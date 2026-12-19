@@ -286,7 +286,7 @@ public sealed class DeliverRepairItemsHttpTests
                     Status = statuses[index],
                     ProblemDescription = "Không lên nguồn",
                     ReceivedCondition = "Ngoại hình bình thường",
-                    RepairType = isCancelled ? null : RepairType.REPAIR,
+                    RepairType = isCancelled ? null : amount == 0 ? RepairType.WARRANTY : RepairType.REPAIR,
                     CheckingResult = isCancelled ? null : "Lỗi nguồn",
                     SolutionDescription = isCancelled ? null : "Vệ sinh và kiểm tra",
                     TotalAmount = isCancelled ? 0 : amount,

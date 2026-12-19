@@ -89,7 +89,7 @@ Contract là interface công khai tại `AfterSaleModule/Contracts`, được mo
 
 1. Item đúng phiếu, còn CHECKING, chưa CustomerApprovedAt. Chặn sửa báo giá khi đã chấp thuận, IN_PROGRESS, READY_FOR_PICKUP, COMPLETED hoặc CANCELLED.
 2. RepairType chỉ WARRANTY hoặc REPAIR. Bắt buộc kết quả kiểm tra và phương án rõ ràng. Staff quyết định loại dựa trên kiểm tra/chính sách, không suy đoán thời hạn bảo hành chưa có dữ liệu.
-3. TotalAmount bắt buộc khi chốt báo giá, không âm. 0 là miễn phí; null trong dữ liệu lưu nghĩa là chưa chốt, không được tự đổi thành 0. Bảo hành miễn phí ghi 0; nếu có phí thì nêu rõ trong phương án.
+3. TotalAmount bắt buộc khi chốt báo giá: WARRANTY bắt buộc bằng 0, REPAIR bắt buộc lớn hơn 0. Null nghĩa là chưa chốt, không tự đổi thành 0. Máy hủy hợp lệ trước sửa có phí 0 và được xử lý riêng theo trạng thái CANCELLED.
 4. Lưu báo giá, giữ trạng thái CHECKING; chưa ghi chấp thuận, bắt đầu sửa hoặc đã thanh toán. Cho phép cập nhật báo giá trước chấp thuận, sau chấp thuận phải khóa phí/phương án.
 
 **Đầu ra:** item có loại sửa, kết quả, phương án, phí; trạng thái CHECKING và tổng tạm tính phiếu.
@@ -152,14 +152,16 @@ Contract là interface công khai tại `AfterSaleModule/Contracts`, được mo
 1. Đọc đầy đủ items, không tính trên một trang hoặc chỉ máy khớp bộ lọc. Phiếu rỗng, còn máy TotalAmount=null hoặc âm thì AmountPayable=null, ReadyToPay=false và trả lý do.
 2. Máy không hủy cần phương án hợp lệ và CustomerApprovedAt. Máy hủy hợp lệ trước chấp thuận/sửa có phí 0; không yêu cầu chấp thuận phương án của máy đã hủy.
 3. Khi mọi máy đã chốt hợp lệ: AmountPayable = tổng TotalAmount từng máy. Không cộng header và chi tiết hai lần, không lấy tổng FE gửi lên. Dùng cộng có kiểm tra tràn số.
-4. Tổng dương và đủ chấp thuận thì ReadyToPay=true. Tổng 0 là miễn phí, ReadyToPay=false, AmountPayable=0 và không yêu cầu Payment giả. Tổng tạm tính nếu hiển thị phải ghi rõ chưa phải khoản phải thu khi còn máy chưa chốt.
+4. Tổng dương chỉ ReadyToPay=true khi mọi máy không hủy đã READY_FOR_PICKUP/COMPLETED và có RepairFinishedAt; còn máy đang sửa thì AmountPayable=null, trả lý do RepairNotFinished. Tổng 0 hợp lệ là miễn phí, ReadyToPay=false, AmountPayable=0, không cần Payment giả.
 5. Dùng chung rule với contract IRepairPaymentQuery mô tả ngay bên dưới, tránh API báo chưa được thu nhưng contract lại trả số tiền đủ điều kiện.
 6. Hiện RepairTicketBillingRules chỉ kiểm tra rỗng/null/âm và cộng phí; cần bổ sung kiểm tra điều kiện chấp thuận trong nghiệp vụ khi triển khai, không khẳng định query hiện tại đã đầy đủ.
 7. Chủ dự án dùng type=REPAIR, refId=RepairTicketId để ghép Payment. Người Repair không tạo contract trong Payment, port đọc Payment hoặc API tạo/xác nhận thu.
 
 **Đầu ra:** phí từng máy, tổng tạm tính, ReadyToPay, AmountPayable hoặc null và lý do chưa đủ điều kiện.
 
-**Ví dụ:** A miễn phí 0 đã đồng ý; B 200.000 đã đồng ý; C hủy trước sửa phí 0 → AmountPayable=200.000. Nếu B chưa đồng ý hoặc còn phí null → chưa đủ điều kiện thu.
+**Ví dụ:** A bảo hành miễn phí đã sửa xong; B sửa 200.000 đã sửa xong; cả hai đã đồng ý; C hủy hợp lệ phí 0 → AmountPayable=200.000. Nếu A/B còn đang sửa, chưa đồng ý hoặc chưa chốt phí thì chưa được thu.
+
+**Staff khởi tạo thu tiền:** gọi POST /api/admin/payments với type=REPAIR, refId=RepairTicketId và transactionMethodId của CASH/VNPay. BE lấy phí/chủ từ contract, không nhận lại số tiền. Không tự tạo Payment; request tạo lặp khi đã có PENDING bị chặn. CASH xác nhận sau thực thu; VNPay gọi API checkout quản trị dùng chung để mở link.
 
 ### Contract: IRepairPaymentQuery.GetAsync — Dữ liệu cho Payment
 
@@ -173,22 +175,22 @@ Contract là interface công khai tại `AfterSaleModule/Contracts`, được mo
 
 ## 8. DeliverRepairItems — Bàn giao máy sửa xong
 
-**Mô tả:** staff giao thực tế máy đã sửa xong cho khách. Đợt này người Repair hoàn thiện nhánh toàn phiếu miễn phí; nhánh có phí chờ chủ dự án nối kiểm tra Payment.
+**Mô tả:** staff giao thực tế máy sửa xong; phiếu miễn phí bỏ qua Payment, phiếu có phí phải xác minh đã thu đủ tiền.
 
 **Đầu vào:** RepairTicketId, danh sách RepairTicketItemId thực giao. Danh sách không rỗng, không trùng.
 
 **Logic nghiệp vụ:**
 
 1. Kiểm tra toàn bộ danh sách trước khi ghi: đúng phiếu, items READY_FOR_PICKUP. Các item đã COMPLETED và có mốc giao được coi là gọi lặp, giữ nguyên dữ liệu.
-2. Toàn phiếu phải chốt đủ phí và tổng phí bằng 0 để bàn giao theo phạm vi đợt này. Có phí/null thì không dùng nhánh miễn phí; giữ máy READY_FOR_PICKUP, báo bước thanh toán chưa được ghép. Không nhận boolean đã trả tiền từ FE hoặc mock SUCCESS.
+2. Toàn phiếu chốt phí hợp lệ. Nếu tổng dương, phải sửa xong toàn bộ máy không hủy và gọi IAfterSaleFinancialStatus để kiểm tra Payment REPAIR/SUCCESS đúng RepairTicketId, đúng tổng phí. Thiếu/sai tiền, còn PENDING hoặc provider lỗi thì không bàn giao. Không nhận boolean đã trả tiền từ FE.
 3. Staff đối chiếu người nhận, server ghi DeliveredToCustomerAt và chuyển items được giao thành COMPLETED. Có thể giao các máy sẵn sàng ở những ngày khác nhau nếu toàn phiếu đã chốt miễn phí; máy chưa sửa xong vẫn giữ tiến độ riêng.
 4. Không đổi tồn kho. Chỉ ghi CompletedAt header khi tất cả máy đã kết thúc và bàn giao, không ghi ngay khi máy đầu tiên xong.
 5. Kiểm tra toàn phiếu: Items không rỗng và mọi item có DeliveredToCustomerAt, Status là COMPLETED hoặc CANCELLED. Nếu tất cả đều CANCELLED thì trạng thái chung CANCELLED; nếu có máy COMPLETED thì chung COMPLETED. Lần bàn giao cuối dùng làm mốc hoàn tất toàn phiếu, retry không ghi mốc mới.
-6. Nhánh có phí sau này phải xác minh thu tiền qua phần chủ dự án ghép, không tự thêm port Payment trong task người Repair.
+6. Tích hợp tài chính qua port AfterSale, adapter WebAPI và contract đọc PaymentRefund; không đọc DB Payment trực tiếp hoặc tự xác nhận đã thu tiền.
 
 **Đầu ra:** máy đã giao, máy còn giữ, mốc bàn giao và trạng thái chung.
 
-**Ví dụ:** A miễn phí sửa xong, B miễn phí đang sửa → có thể giao A, phiếu chưa COMPLETED. B xong và được giao sau thì mới hoàn tất toàn phiếu. Nếu phiếu tổng phí 200.000, đợt này không dùng API để bỏ qua bước kiểm tra tiền.
+**Ví dụ:** A/B đều bảo hành miễn phí, A xong trước thì có thể giao A, phiếu chưa COMPLETED. Phiếu có tổng phí 200.000 thì cần sửa xong toàn bộ, thu đủ 200.000 rồi mới bàn giao; giao hết mới hoàn tất.
 
 ## 9. CancelRepairItem — Hủy một máy trước sửa
 
@@ -253,6 +255,6 @@ Contract là interface công khai tại `AfterSaleModule/Contracts`, được mo
 
 Đọc RepairTicketDbModel, RepairTicketItemDbModel, RepairTicketStatusRules, RepairTicketBillingRules và IRepairPaymentQuery hiện có, không dựng lại Request/Result. Rule ở Domain/Rules; lưu header/items trong transaction, khóa và kiểm tra lại trạng thái khi cập nhật. Thống nhất phần lookup với người Return, không sửa Return* ngoài phần đã phối hợp.
 
-Port mô tả nhu cầu bên gọi tại AfterSale/Application/Ports; contract là khả năng công khai của module cung cấp. Adapter tại TechSalesBE.WebAPI/Integration nối port với contract và được đăng ký DI tại IntegrationRegistration.cs. Người làm luồng gọi sở hữu adapter. Đợt này không thêm port/adapter Payment hoặc Refund.
+Port mô tả nhu cầu bên gọi tại AfterSale/Application/Ports; contract là khả năng công khai của module cung cấp. Adapter tại TechSalesBE.WebAPI/Integration nối port với contract và được đăng ký DI tại IntegrationRegistration.cs. Người làm luồng gọi sở hữu adapter. Chủ dự án đã nối IAfterSaleFinancialStatus với contract PaymentRefund để kiểm tra thực thu; người Repair tái sử dụng, không sửa nghiệp vụ thu tiền.
 
-Ưu tiên tạo/xem → báo giá/chấp thuận → sửa xong → query phí → bàn giao/hủy. Kiểm tra ít nhất: nhiều máy cùng khách khác đơn, khác chủ, trùng serial đồng thời, null/0/phí dương, khóa báo giá, chặn thu khi chưa chấp thuận, bàn giao từng phần, hủy chưa trả, trạng thái chung và lọc trước phân trang. Phiếu miễn phí phải chạy hết vòng đời; phiếu có phí không tự đóng khi chưa nối Payment. Bàn giao request/response mẫu, contract phí, lỗi và test đã chạy; không áp migration làm mất dữ liệu cũ.
+Ưu tiên tạo/xem → báo giá/chấp thuận → sửa xong → query phí → staff khởi tạo thu tiền → bàn giao/hủy. Kiểm tra ít nhất: nhiều máy cùng khách khác đơn, khác chủ, trùng serial đồng thời, null/0/phí dương, khóa báo giá, chặn thu khi chưa chấp thuận hoặc chưa sửa xong, bàn giao từng phần, hủy chưa trả, trạng thái chung và lọc trước phân trang. Phiếu miễn phí phải chạy hết vòng đời; phiếu có phí chỉ bàn giao sau khi kiểm tra Payment SUCCESS đúng phiếu và toàn bộ số tiền. Bàn giao request/response mẫu, contract phí, lỗi và test đã chạy; không áp migration làm mất dữ liệu cũ.

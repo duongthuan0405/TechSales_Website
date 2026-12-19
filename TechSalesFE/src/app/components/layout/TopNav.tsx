@@ -4,6 +4,7 @@ import { Input } from '../ui/input';
 import { NotificationDropdown } from './NotificationDropdown';
 import { useNavigate } from 'react-router';
 import { useAuth } from '../../context/AuthContext';
+import { useState } from 'react';
 
 interface TopNavProps {
   userName: string;
@@ -15,6 +16,7 @@ interface TopNavProps {
 export function TopNav({ userName, userRole, userAvatar, onLogout }: TopNavProps) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [keyword, setKeyword] = useState('');
   const profilePaths: Record<string, string> = {
     Customer: '/customer/profile', Staff: '/sales/profile',
     'Business Admin': '/business/profile', 'Technical Admin': '/technical/profile',
@@ -22,14 +24,15 @@ export function TopNav({ userName, userRole, userAvatar, onLogout }: TopNavProps
   return (
     <div className="flex h-16 items-center justify-between border-b border-border bg-background px-6">
       <div className="flex items-center gap-4 flex-1 max-w-xl">
-        <div className="relative flex-1">
+        <form className="relative flex-1" onSubmit={event => { event.preventDefault(); navigate(`${user?.role === 'Staff' ? '/sales/products' : user && user.role !== 'Customer' ? '/business/products' : '/customer/products'}?keyword=${encodeURIComponent(keyword.trim())}`); }}>
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
             placeholder="Tìm kiếm nhanh..."
+            aria-label="Tìm sản phẩm" value={keyword} onChange={event => setKeyword(event.target.value)}
             className="pl-9 h-10 rounded-xl bg-muted/50 border-none focus-visible:ring-1 focus-visible:ring-primary/20 font-medium text-xs tracking-wider placeholder:text-muted-foreground/50"
           />
-        </div>
+        </form>
       </div>
       <div className="flex items-center gap-6">
         {user ? <><NotificationDropdown />

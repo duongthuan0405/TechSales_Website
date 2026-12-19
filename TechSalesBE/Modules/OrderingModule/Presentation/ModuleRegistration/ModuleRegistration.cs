@@ -20,6 +20,8 @@ public static class ModuleRegistration
         this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOrderingPersistence(configuration);
+        services.AddScoped<IOrderWorkCounts, OrderWorkCountsQuery>();
+        services.AddScoped<OrderingModule.Contracts.IOrderManagementPaymentQuery, OrderManagementPaymentQuery>();
         services.AddScoped<OrderingModule.Contracts.IOrderCancellationQuery, OrderingModule.Infrastructure.OrderCancellationQuery>();
         services.AddScoped<IOrderSerialSales, OrderSerialSales>();
         services.AddScoped<IOrderReturnPricing, OrderReturnPricing>();

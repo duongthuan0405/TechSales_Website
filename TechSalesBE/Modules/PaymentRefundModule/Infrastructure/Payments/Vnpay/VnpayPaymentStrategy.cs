@@ -8,6 +8,8 @@ using System.Security.Cryptography;
 using System.Text;
 using CommonModule.BusinessExceptions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using PaymentRefundModule.Application.Exceptions;
 using PaymentRefundModule.Application.Services.Payments;
 using PaymentRefundModule.Domain.Rules;
@@ -18,14 +20,52 @@ internal sealed class VnpayPaymentStrategy : IPaymentGatewayStrategy
 {
     private readonly VnpayOptions _options;
     private readonly HttpClient _client;
+    private readonly ILogger<VnpayPaymentStrategy> _logger;
 
-    public VnpayPaymentStrategy(HttpClient client, IOptions<VnpayOptions> options)
+    public VnpayPaymentStrategy(HttpClient client, IOptions<VnpayOptions> options,
+        ILogger<VnpayPaymentStrategy>? logger = null)
     {
         _options = options.Value;
         _client = client;
+        _logger = logger ?? NullLogger<VnpayPaymentStrategy>.Instance;
     }
 
     public string GatewayCode => "VNPAY";
+
+    public bool CanReuseCheckoutUrl(Payment payment, DateTimeOffset now)
+    {
+        if (!PaymentRules.IsPending(payment.Status) || string.IsNullOrWhiteSpace(_options.HashSecret)
+            || !Uri.TryCreate(payment.PaymentUrl, UriKind.Absolute, out Uri? url)
+            || !Uri.TryCreate(_options.PaymentUrl, UriKind.Absolute, out Uri? configured)
+            || url.Scheme != Uri.UriSchemeHttps || url.GetLeftPart(UriPartial.Path) != configured.GetLeftPart(UriPartial.Path)
+            || !string.IsNullOrEmpty(url.Fragment))
+        {
+            return false;
+        }
+        SortedDictionary<string, string> fields = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (string part in url.Query.TrimStart('?').Split('&'))
+        {
+            string[] pair = part.Split('=', 2);
+            if (pair.Length != 2 || !fields.TryAdd(WebUtility.UrlDecode(pair[0]), WebUtility.UrlDecode(pair[1])))
+            {
+                return false;
+            }
+        }
+        if (!fields.Remove("vnp_SecureHash", out string? signature)
+            || fields.GetValueOrDefault("vnp_TmnCode") != _options.TmnCode
+            || fields.GetValueOrDefault("vnp_TxnRef") != payment.Id.ToString("N")
+            || !long.TryParse(fields.GetValueOrDefault("vnp_Amount"), NumberStyles.None, CultureInfo.InvariantCulture, out long amount)
+            || amount % 100 != 0 || amount / 100 != payment.Amount
+            || !DateTime.TryParseExact(fields.GetValueOrDefault("vnp_ExpireDate"), "yyyyMMddHHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime expires)
+            || now >= new DateTimeOffset(expires, TimeSpan.FromHours(7)))
+        {
+            return false;
+        }
+        string signedQuery = string.Join("&", fields.Select(field => WebUtility.UrlEncode(field.Key) + "=" + WebUtility.UrlEncode(field.Value)));
+        string expected = Sign(signedQuery);
+        return signature.Length == expected.Length && CryptographicOperations.FixedTimeEquals(
+            Encoding.ASCII.GetBytes(signature.ToLowerInvariant()), Encoding.ASCII.GetBytes(expected));
+    }
 
 
     public Task<PaymentCheckoutResult> CheckoutAsync(
@@ -132,6 +172,16 @@ internal sealed class VnpayPaymentStrategy : IPaymentGatewayStrategy
         }));
 
         using HttpResponseMessage response = await _client.PostAsJsonAsync(queryUrl, fields, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            _logger.LogWarning("VNPAY status query rejected for Payment {PaymentId}: HTTP {StatusCode}",
+                payment.Id, (int)response.StatusCode);
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+            {
+                throw new BusinessException(BusinessExceptionCode.CONFLICT,
+                    BusinessExceptionMessage.PaymentGatewayQueryForbidden);
+            }
+        }
         response.EnsureSuccessStatusCode();
         using JsonDocument document = await JsonDocument.ParseAsync(
             await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);

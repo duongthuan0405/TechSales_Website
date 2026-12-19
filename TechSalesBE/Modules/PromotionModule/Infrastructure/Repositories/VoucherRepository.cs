@@ -73,6 +73,7 @@ internal sealed class VoucherRepository : IVoucherRepository
         row.MaxUsage = voucher.MaxUsage;
         row.UsedCount = voucher.UsedCount;
         row.MinOrderAmount = voucher.MinOrderAmount;
+        row.MaximumDiscountAmount = voucher.MaximumDiscountAmount;
         row.StartDate = voucher.StartDate;
         row.EndDate = voucher.EndDate;
         row.IsActive = voucher.IsActive;
@@ -83,7 +84,7 @@ internal sealed class VoucherRepository : IVoucherRepository
     private static Voucher Map(VoucherDbModel row)
     {
         return new Voucher(row.Id, row.Code, row.Type, row.Value, row.MaxUsage, row.UsedCount ?? 0,
-            row.MinOrderAmount, row.StartDate, row.EndDate, row.IsActive, row.CreatedAt, row.UpdatedAt);
+            row.MinOrderAmount, row.StartDate, row.EndDate, row.IsActive, row.CreatedAt, row.UpdatedAt, row.MaximumDiscountAmount);
     }
 
     public async Task<(List<Voucher> Items, int TotalCount)> GetPageWithCanBeUsedAsync(int pageNumber, int pageSize, CancellationToken cancellationToken)

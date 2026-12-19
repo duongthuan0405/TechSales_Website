@@ -17,6 +17,8 @@ internal sealed class UpdateVoucher_UCInput_Validator : AbstractValidator<Update
             .WithMessage(BusinessExceptionMessage.InvalidMaximumUsage);
         RuleFor(input => input.MinOrderAmount).Must(VoucherRules.ValidMinimumOrder)
             .WithMessage(BusinessExceptionMessage.InvalidMinimumOrder);
+        RuleFor(input => input.MaximumDiscountAmount).Must((input, amount) => VoucherRules.ValidMaximumDiscount(input.Type, amount))
+            .WithMessage(BusinessExceptionMessage.InvalidMaximumDiscount);
         RuleFor(input => input.EndDate).Must((input, endDate) => VoucherRules.ValidDateRange(input.StartDate, endDate))
             .WithMessage(BusinessExceptionMessage.InvalidDateRange);
     }

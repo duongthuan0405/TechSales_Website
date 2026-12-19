@@ -80,13 +80,15 @@ public sealed class ReviewController : ControllerBase
         return Ok(new ApiSuccessResponse<GetProductReviews_UCOutput>(output, GetProductReviewsMessages.Retrieved));
     }
 
+    [HttpGet("management")]
     [HttpGet("management/product/{productId:guid}")]
     [Authorize(Roles = RoleAccess.ReviewManagers)]
     [ProducesResponseType(typeof(ApiSuccessResponse<GetReviewsForManagement_UCOutput>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetReviewsForManagement([FromRoute] Guid productId, CancellationToken cancellationToken,
+    public async Task<IActionResult> GetReviewsForManagement(CancellationToken cancellationToken,
+        [FromRoute] Guid? productId = null,
         [FromQuery] string? status = null, [FromQuery] int? rating = null,
         [FromQuery] int pageNumber = ReviewPagination.DefaultPageNumber, [FromQuery] int pageSize = ReviewPagination.DefaultPageSize)
     {

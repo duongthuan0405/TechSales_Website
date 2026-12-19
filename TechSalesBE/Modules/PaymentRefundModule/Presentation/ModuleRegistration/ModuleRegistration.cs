@@ -21,11 +21,15 @@ public static class ModuleRegistration
         this IServiceCollection services, IConfiguration configuration)
     {
         services.AddPaymentRefundPersistence(configuration);
+        services.AddScoped<PaymentRefundModule.Contracts.IPaymentRefundWorkCounts, PaymentRefundWorkCountsQuery>();
         services.AddOptions<VnpayOptions>()
             .Bind(configuration.GetSection(VnpayOptions.SectionName));
         services.AddScoped<ITransactionMethodRepository, TransactionMethodRepository>();
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<IRefundManagementService, RefundManagementService>();
+        services.AddScoped<PaymentRefundModule.Contracts.IAfterSalePaymentStatusQuery, AfterSalePaymentStatusQuery>();
+        services.AddScoped<IReturnRefundCreation, ReturnRefundCreation>();
+        services.AddHostedService<ReturnRefundWorker>();
         services.AddScoped<PaymentRefundModule.Contracts.IOrderCancellationPayments, OrderCancellationPayments>();
         services.AddHostedService<CancelledOrderPaymentWorker>();
         services.AddScoped<PaymentOwnershipService>();

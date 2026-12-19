@@ -36,6 +36,10 @@ namespace OrderingModule.Migrations
                         .HasColumnName("CreatedAt")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<DateTimeOffset?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("DeliveredAt");
+
                     b.Property<long>("DiscountAmount")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")

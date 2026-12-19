@@ -57,7 +57,7 @@ public sealed class GetRepairBillingHttpTests
         Assert.Equal(1, data.GetProperty("items").GetArrayLength());
         JsonElement item = data.GetProperty("items")[0];
         Assert.Equal(seed.ItemIds[0], item.GetProperty("repairTicketItemId").GetGuid());
-        Assert.Equal("CHECKING", item.GetProperty("status").GetString());
+        Assert.Equal("READY_FOR_PICKUP", item.GetProperty("status").GetString());
         Assert.Equal(250000, item.GetProperty("amount").GetInt64());
         Assert.True(item.GetProperty("isValid").GetBoolean());
         Assert.Empty(item.GetProperty("reasons").EnumerateArray());
@@ -215,6 +215,8 @@ public sealed class GetRepairBillingHttpTests
             RepairTicketItemDbModel item = AfterSaleDbModelTests.NewRepairItem(
                 ticket.Id, serial, itemSeed.Amount);
             item.Status = itemSeed.Status;
+            item.RepairFinishedAt = itemSeed.Status == RepairTicketItemStatus.READY_FOR_PICKUP
+                || itemSeed.Status == RepairTicketItemStatus.COMPLETED ? DateTimeOffset.UtcNow : null;
             item.CustomerApprovedAt = itemSeed.approved ? DateTimeOffset.UtcNow : null;
             item.CustomerApprovalRecordedBy = itemSeed.approved ? Guid.NewGuid() : null;
             item.DeliveredToCustomerAt = itemSeed.deliveredToCustomer
@@ -241,7 +243,7 @@ public sealed class GetRepairBillingHttpTests
     }
 
     private sealed record BillingItemSeed(long? Amount,
-        RepairTicketItemStatus Status = RepairTicketItemStatus.CHECKING,
+        RepairTicketItemStatus Status = RepairTicketItemStatus.READY_FOR_PICKUP,
         bool approved = true,
         bool deliveredToCustomer = false);
 

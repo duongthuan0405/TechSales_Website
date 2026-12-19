@@ -1,11 +1,11 @@
 using FluentValidation;
 using PaymentRefundModule.Application.Exceptions;
 using PaymentRefundModule.Domain.Enums;
-namespace PaymentRefundModule.Application.UseCases.ConfirmCancellationRefund;
+namespace PaymentRefundModule.Application.UseCases.ConfirmManualRefund;
 
-internal sealed class ConfirmCancellationRefund_UCInput_Validator : AbstractValidator<ConfirmCancellationRefund_UCInput>
+internal sealed class ConfirmManualRefund_UCInput_Validator : AbstractValidator<ConfirmManualRefund_UCInput>
 {
-    public ConfirmCancellationRefund_UCInput_Validator()
+    public ConfirmManualRefund_UCInput_Validator()
     {
         RuleFor(input => input.Id).NotEmpty().WithMessage(BusinessExceptionMessage.RefundInputInvalid);
         RuleFor(input => input.ActorId).NotEmpty().WithMessage(BusinessExceptionMessage.RefundInputInvalid);

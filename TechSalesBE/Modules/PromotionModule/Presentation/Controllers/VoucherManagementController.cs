@@ -51,7 +51,7 @@ public sealed class VoucherManagementController : ControllerBase
     [ProducesResponseType(typeof(ApiSuccessResponse<CreateVoucher_UCOutput>), StatusCodes.Status201Created)]
     public async Task<IActionResult> CreateVoucher([FromBody] VoucherRequest request, CancellationToken cancellationToken)
     {
-        CreateVoucher_UCInput input = new CreateVoucher_UCInput(request.Code, request.Type, request.Value, request.MaxUsage, request.MinOrderAmount, request.StartDate, request.EndDate);
+        CreateVoucher_UCInput input = new CreateVoucher_UCInput(request.Code, request.Type, request.Value, request.MaxUsage, request.MinOrderAmount, request.StartDate, request.EndDate, request.MaximumDiscountAmount);
         CreateVoucher_UCOutput output = await _sender.Send(input, cancellationToken);
         ApiSuccessResponse<CreateVoucher_UCOutput> response = new ApiSuccessResponse<CreateVoucher_UCOutput>(output, ResponseMessage.Created);
         return CreatedAtAction(nameof(GetVoucher), new { id = output.Id }, response);
@@ -61,7 +61,7 @@ public sealed class VoucherManagementController : ControllerBase
     [ProducesResponseType(typeof(ApiSuccessResponse<UpdateVoucher_UCOutput>), StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateVoucher(Guid id, [FromBody] VoucherRequest request, CancellationToken cancellationToken)
     {
-        UpdateVoucher_UCInput input = new UpdateVoucher_UCInput(id, request.Code, request.Type, request.Value, request.MaxUsage, request.MinOrderAmount, request.StartDate, request.EndDate);
+        UpdateVoucher_UCInput input = new UpdateVoucher_UCInput(id, request.Code, request.Type, request.Value, request.MaxUsage, request.MinOrderAmount, request.StartDate, request.EndDate, request.MaximumDiscountAmount);
         UpdateVoucher_UCOutput output = await _sender.Send(input, cancellationToken);
         ApiSuccessResponse<UpdateVoucher_UCOutput> response = new ApiSuccessResponse<UpdateVoucher_UCOutput>(output, ResponseMessage.Updated);
         return Ok(response);

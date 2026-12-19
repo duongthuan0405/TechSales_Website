@@ -47,10 +47,13 @@ public sealed class GetProductReviewsHttpTests : ReviewHttpTestBase
 
         JsonElement anonymous = await GetPageAsync(product, $"?pageSize=1&viewerId={Viewer}");
         Assert.Equal(newest, Assert.Single(ReadIds(anonymous)));
+        Assert.False(anonymous.GetProperty("items")[0].GetProperty("isMine").GetBoolean());
         JsonElement authenticated = await GetPageAsync(product, $"?pageSize=1&userId={otherAuthor}", Viewer);
         Assert.Equal(ownReview, Assert.Single(ReadIds(authenticated)));
+        Assert.True(authenticated.GetProperty("items")[0].GetProperty("isMine").GetBoolean());
         JsonElement second = await GetPageAsync(product, "?pageNumber=2&pageSize=1", Viewer);
         Assert.Equal(newest, Assert.Single(ReadIds(second)));
+        Assert.False(second.GetProperty("items")[0].GetProperty("isMine").GetBoolean());
         Assert.Equal(2, authenticated.GetProperty("totalCount").GetInt32());
     }
 

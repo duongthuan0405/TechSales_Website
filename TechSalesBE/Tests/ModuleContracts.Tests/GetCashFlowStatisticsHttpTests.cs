@@ -42,7 +42,7 @@ public sealed class GetCashFlowStatisticsHttpTests
                 new CashFlowRefund(Guid.NewGuid(), "ORDER_CANCELATION", order, null, 900_000, end)
             ]));
         await using WebApplication app = await StartAsync(source);
-        using HttpResponseMessage response = await GetAsync(app, December, "Staff");
+        using HttpResponseMessage response = await GetAsync(app, December, "Business Admin");
 
         JsonElement data = (await ReadResponseAsync(response, HttpStatusCode.OK)).GetProperty("data");
         Assert.Equal(1_000_000L, data.GetProperty("orderCollectedAmount").GetInt64());
@@ -98,7 +98,7 @@ public sealed class GetCashFlowStatisticsHttpTests
     {
         CashFlowTestSource source = new CashFlowTestSource(new CashFlowTransactions([], []));
         await using WebApplication app = await StartAsync(source);
-        using HttpResponseMessage response = await GetAsync(app, query, "Staff");
+        using HttpResponseMessage response = await GetAsync(app, query, "Business Admin");
 
         JsonElement result = await ReadResponseAsync(response, HttpStatusCode.BadRequest);
         Assert.Equal("BAD_REQUEST", result.GetProperty("code").GetString());
@@ -108,6 +108,7 @@ public sealed class GetCashFlowStatisticsHttpTests
     [Theory]
     [InlineData(null, HttpStatusCode.Unauthorized)]
     [InlineData("Customer", HttpStatusCode.Forbidden)]
+    [InlineData("Staff", HttpStatusCode.Forbidden)]
     public async Task Only_the_reporting_roles_can_access_the_endpoint(string? role, HttpStatusCode expected)
     {
         CashFlowTestSource source = new CashFlowTestSource(new CashFlowTransactions([], []));
@@ -130,7 +131,7 @@ public sealed class GetCashFlowStatisticsHttpTests
         CashFlowTestSource source = new CashFlowTestSource(new CashFlowTransactions(
             [new CashFlowPayment(Guid.NewGuid(), type, Guid.NewGuid(), 500_000, completedAt)], []));
         await using WebApplication app = await StartAsync(source);
-        using HttpResponseMessage response = await GetAsync(app, December, "Staff");
+        using HttpResponseMessage response = await GetAsync(app, December, "Business Admin");
 
         JsonElement result = await ReadResponseAsync(response, HttpStatusCode.InternalServerError);
         Assert.Equal("REPORTING_CASH_FLOW_INVALID_SOURCE_DATA", result.GetProperty("code").GetString());
@@ -143,7 +144,7 @@ public sealed class GetCashFlowStatisticsHttpTests
             [new CashFlowRefund(Guid.NewGuid(), "ORDER_RETURN", Guid.NewGuid(), null, 500_000,
                 new DateTimeOffset(2026, 12, 3, 8, 0, 0, TimeSpan.Zero))]));
         await using WebApplication app = await StartAsync(source);
-        using HttpResponseMessage response = await GetAsync(app, December, "Staff");
+        using HttpResponseMessage response = await GetAsync(app, December, "Business Admin");
 
         JsonElement result = await ReadResponseAsync(response, HttpStatusCode.InternalServerError);
         Assert.Equal("REPORTING_CASH_FLOW_INVALID_SOURCE_DATA", result.GetProperty("code").GetString());
@@ -157,7 +158,7 @@ public sealed class GetCashFlowStatisticsHttpTests
         CashFlowTestSource source = new CashFlowTestSource(new CashFlowTransactions(
             [payment, payment with { Amount = 300_000 }], []));
         await using WebApplication app = await StartAsync(source);
-        using HttpResponseMessage response = await GetAsync(app, December, "Staff");
+        using HttpResponseMessage response = await GetAsync(app, December, "Business Admin");
 
         JsonElement result = await ReadResponseAsync(response, HttpStatusCode.InternalServerError);
         Assert.Equal("REPORTING_CASH_FLOW_INVALID_SOURCE_DATA", result.GetProperty("code").GetString());
@@ -167,7 +168,7 @@ public sealed class GetCashFlowStatisticsHttpTests
     public async Task Missing_provider_returns_service_unavailable()
     {
         await using WebApplication app = await StartAsync();
-        using HttpResponseMessage response = await GetAsync(app, December, "Staff");
+        using HttpResponseMessage response = await GetAsync(app, December, "Business Admin");
 
         JsonElement result = await ReadResponseAsync(response, HttpStatusCode.ServiceUnavailable);
         Assert.Equal("REPORTING_CASH_FLOW_SOURCE_UNAVAILABLE", result.GetProperty("code").GetString());

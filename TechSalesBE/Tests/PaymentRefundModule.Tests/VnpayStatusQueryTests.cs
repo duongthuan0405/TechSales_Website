@@ -5,6 +5,7 @@ using System.Text.Json;
 using CommonModule.BusinessExceptions;
 using Microsoft.Extensions.Options;
 using PaymentRefundModule.Application.Services.Payments;
+using PaymentRefundModule.Application.Exceptions;
 using PaymentRefundModule.Domain.Entities;
 using PaymentRefundModule.Domain.Enums;
 using PaymentRefundModule.Infrastructure.Payments.Vnpay;
@@ -14,6 +15,17 @@ namespace PaymentRefundModule.Tests;
 
 public sealed class VnpayStatusQueryTests
 {
+    [Fact]
+    public async Task ForbiddenQueryReportsGatewayAccessFailureInsteadOfAnUnknownTransaction()
+    {
+        using Handler http = new Handler("forbidden");
+        using HttpClient client = new HttpClient(http);
+        BusinessException error = await Assert.ThrowsAsync<BusinessException>(
+            () => NewQuery(client).QueryAsync(NewPayment(), default));
+        Assert.Equal(BusinessExceptionCode.CONFLICT, error.Code);
+        Assert.Equal(BusinessExceptionMessage.PaymentGatewayQueryForbidden, error.Message);
+    }
+
     [Theory]
     [InlineData("00", (int)GatewayPaymentStatus.Success)]
     [InlineData("01", (int)GatewayPaymentStatus.Pending)]
@@ -73,6 +85,13 @@ public sealed class VnpayStatusQueryTests
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            if (_scenario == "forbidden")
+            {
+                return new HttpResponseMessage(HttpStatusCode.Forbidden)
+                {
+                    Content = new StringContent("<html>403 Forbidden</html>", Encoding.UTF8, "text/html")
+                };
+            }
             Assert.Equal(HttpMethod.Post, request.Method);
             Assert.Equal("https://gateway.example/query", request.RequestUri!.ToString());
             Dictionary<string, string> body = JsonSerializer.Deserialize<Dictionary<string, string>>(

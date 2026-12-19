@@ -12,9 +12,10 @@ namespace PromotionModule.Tests;
 public sealed class VoucherManagementTests
 {
     private static object Request(string code = "SALE10", string type = "PERCENT", long value = 10,
-        int? maxUsage = 20, long? minOrderAmount = 0, DateTimeOffset? startDate = null, DateTimeOffset? endDate = null)
+        int? maxUsage = 20, long? minOrderAmount = 0, DateTimeOffset? startDate = null, DateTimeOffset? endDate = null,
+        long? maximumDiscountAmount = null)
     {
-        return new { code, type, value, maxUsage, minOrderAmount, startDate, endDate };
+        return new { code, type, value, maxUsage, minOrderAmount, startDate, endDate, maximumDiscountAmount };
     }
 
     private static async Task<JsonNode> Data(HttpResponseMessage response)
@@ -48,6 +49,48 @@ public sealed class VoucherManagementTests
         Assert.True(data["isActive"]!.GetValue<bool>());
         HttpResponseMessage detail = await app.SendAsync(HttpMethod.Get, response.Headers.Location!.ToString(), Guid.NewGuid(), role: role);
         Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+    }
+
+    [Fact]
+    public async Task Maximum_discount_is_saved_returned_and_can_be_removed()
+    {
+        await using PromotionTestApp app = await PromotionTestApp.CreateAsync();
+        Guid staff = Guid.NewGuid();
+        var created = await app.SendAsync(HttpMethod.Post, "/api/admin/vouchers", staff,
+            Request(maximumDiscountAmount: 200_000), "Business Admin");
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var data = await Data(created);
+        Guid id = data["id"]!.GetValue<Guid>();
+        Assert.Equal(200_000, data["maximumDiscountAmount"]!.GetValue<long>());
+        var detail = await app.SendAsync(HttpMethod.Get, $"/api/admin/vouchers/{id}", staff, role: "Business Admin");
+        Assert.Equal(200_000, (await Data(detail))["maximumDiscountAmount"]!.GetValue<long>());
+        var updated = await app.SendAsync(HttpMethod.Put, $"/api/admin/vouchers/{id}", staff,
+            Request(maximumDiscountAmount: 50_000), "Business Admin");
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        Assert.Equal(50_000, (await Data(updated))["maximumDiscountAmount"]!.GetValue<long>());
+        Assert.Equal(50_000, await app.WithDatabaseAsync(db => db.Vouchers.Where(v => v.Id == id)
+            .Select(v => v.MaximumDiscountAmount).SingleAsync()));
+        var cleared = await app.SendAsync(HttpMethod.Put, $"/api/admin/vouchers/{id}", staff,
+            Request(), "Business Admin");
+        Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
+        Assert.Null((await Data(cleared))["maximumDiscountAmount"]);
+    }
+
+    [Theory]
+    [InlineData("PERCENT", 0L)]
+    [InlineData("PERCENT", -1L)]
+    [InlineData("FIXED", 200_000L)]
+    public async Task Invalid_maximum_discount_is_rejected_for_create_and_update(string type, long cap)
+    {
+        await using PromotionTestApp app = await PromotionTestApp.CreateAsync();
+        Guid id = await Create(app);
+        foreach (var method in new[] { HttpMethod.Post, HttpMethod.Put })
+        {
+            string route = method == HttpMethod.Post ? "/api/admin/vouchers" : $"/api/admin/vouchers/{id}";
+            var response = await app.SendAsync(method, route, Guid.NewGuid(),
+                Request("OTHER", type, maximumDiscountAmount: cap), "Business Admin");
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
     }
 
     [Theory]

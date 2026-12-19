@@ -9,15 +9,9 @@ internal static class CancellationRefundRules
         return Math.Max(0, checked(checked(collected - successfulRefunds) - pendingRefunds));
     }
 
-    public static bool CanCancelUnpaid(TransactionStatus status, TransactionMethodType method, string? url)
+    public static bool CanCancelUnpaid(TransactionStatus status)
     {
-        return status == TransactionStatus.PENDING
-            && (method == TransactionMethodType.CASH || string.IsNullOrWhiteSpace(url));
-    }
-
-    public static bool CanConfirm(RefundType? type, Guid? orderId, TransactionStatus status)
-    {
-        return type == RefundType.ORDER_CANCELATION && orderId.HasValue && status == TransactionStatus.PENDING;
+        return status == TransactionStatus.PENDING;
     }
 
     public static bool IsConfirmationRetry(TransactionStatus status, string? savedReference, string reference)

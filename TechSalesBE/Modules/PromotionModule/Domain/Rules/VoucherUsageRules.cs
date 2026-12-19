@@ -7,9 +7,9 @@ namespace PromotionModule.Domain.Rules;
 internal static class VoucherUsageRules
 {
     public static long GetDiscount(bool active, DateTimeOffset? startsAt, DateTimeOffset? endsAt,
-        int? maximum, int used, long minimum, VoucherType type, long? value, long amount, DateTimeOffset now)
+        int? maximum, int used, long minimum, VoucherType type, long? value, long amount, DateTimeOffset now, long? maximumDiscountAmount = null)
     {
-        if (!active || !value.HasValue || value.Value <= 0 || amount < minimum || amount < 0
+        if (!VoucherRules.ValidMaximumDiscount(type.ToString(), maximumDiscountAmount) || !active || !value.HasValue || value.Value <= 0 || amount < minimum || amount < 0
             || (startsAt.HasValue && now < startsAt.Value) || (endsAt.HasValue && now >= endsAt.Value)
             || (maximum.HasValue && used >= maximum.Value) || used == int.MaxValue)
         {
@@ -24,6 +24,7 @@ internal static class VoucherUsageRules
         {
             throw new DomainException(DomainExceptionCode.INVALID_VOUCHER, DomainExceptionMessage.InvalidVoucher);
         }
-        return amount / 100 * value.Value + amount % 100 * value.Value / 100;
+        long discount = amount / 100 * value.Value + amount % 100 * value.Value / 100;
+        return maximumDiscountAmount.HasValue ? Math.Min(discount, maximumDiscountAmount.Value) : discount;
     }
 }

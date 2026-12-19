@@ -146,10 +146,14 @@ internal sealed class ReviewRepository : IReviewRepository
         return new ProductReviewPage(items, statistics?.TotalCount ?? 0, statistics?.AverageRating ?? 0m);
     }
 
-    public async Task<(List<ProductReviewPage.Item> Items, int TotalCount)> GetManagementPageAsync(Guid productId,
+    public async Task<(List<ProductReviewPage.Item> Items, int TotalCount)> GetManagementPageAsync(Guid? productId,
         ReviewStatus? status, int? rating, int pageNumber, int pageSize, CancellationToken cancellationToken)
     {
-        IQueryable<ReviewDbModel> reviews = _db.Reviews.AsNoTracking().Where(review => review.ProductId == productId);
+        IQueryable<ReviewDbModel> reviews = _db.Reviews.AsNoTracking();
+        if (productId.HasValue)
+        {
+            reviews = reviews.Where(review => review.ProductId == productId.Value);
+        }
         if (status.HasValue)
         {
             reviews = reviews.Where(review => review.Status == status.Value);

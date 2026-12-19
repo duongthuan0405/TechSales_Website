@@ -122,12 +122,15 @@ internal sealed class OrderRepository : IOrderRepository
             .ThenByDescending(order => order.Id)
             .Skip(offset)
             .Take(filter.PageSize)
+            .Include(order => order.Items)
+            .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
         List<Order> items = new List<Order>();
         foreach (OrderDbModel model in models)
         {
-            items.Add(MapToDomain(model, new List<OrderItem>()));
+            items.Add(MapToDomain(model, model.Items.OrderBy(item => item.ProductId)
+                .Select(item => new OrderItem(model.Id, item.ProductId, item.Price, item.Quantity)).ToList()));
         }
 
         return new OrderPage(items, totalCount);
@@ -148,7 +151,8 @@ internal sealed class OrderRepository : IOrderRepository
             TotalAmount = order.TotalAmount,
             ShippingAddressSnapshot = order.ShippingAddressSnapshot,
             CreatedAt = order.CreatedAt,
-            UpdatedAt = order.UpdatedAt
+            UpdatedAt = order.UpdatedAt,
+            DeliveredAt = order.DeliveredAt
         };
 
         foreach (OrderItem item in order.Items)
@@ -200,6 +204,7 @@ internal sealed class OrderRepository : IOrderRepository
         // Purchasing snapshots and item/unit writes have separate ownership; lifecycle updates cannot overwrite them.
         model.Status = order.Status;
         model.UpdatedAt = order.UpdatedAt;
+        model.DeliveredAt = order.DeliveredAt;
     }
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
@@ -232,6 +237,7 @@ internal sealed class OrderRepository : IOrderRepository
             model.CreatedAt,
             model.UpdatedAt,
             items,
-            model.ProductDiscountAmount);
+            model.ProductDiscountAmount,
+            model.DeliveredAt);
     }
 }

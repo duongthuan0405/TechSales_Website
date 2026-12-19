@@ -123,7 +123,7 @@ public sealed class GetRefundStatisticsHttpTests
         using HttpClient client = app.GetTestClient();
         using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, route + query);
         request.Headers.Add("X-Test-Actor", Guid.NewGuid().ToString());
-        request.Headers.Add("X-Test-Role", "Staff");
+        request.Headers.Add("X-Test-Role", "Business Admin");
         using HttpResponseMessage response = await client.SendAsync(request);
         string body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == expectedStatus, $"Expected {expectedStatus}, got {response.StatusCode}. {body}");

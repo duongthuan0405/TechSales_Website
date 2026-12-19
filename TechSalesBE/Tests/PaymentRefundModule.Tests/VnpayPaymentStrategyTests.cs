@@ -6,12 +6,38 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 using PaymentRefundModule.Application.Services.Payments;
 using PaymentRefundModule.Infrastructure.Payments.Vnpay;
+using PaymentRefundModule.Domain.Entities;
+using PaymentRefundModule.Domain.Enums;
 using Xunit;
 
 namespace PaymentRefundModule.Tests;
 
 public sealed class VnpayPaymentStrategyTests
 {
+    [Theory]
+    [InlineData("valid", true)]
+    [InlineData("expired", false)]
+    [InlineData("amount", false)]
+    [InlineData("host", false)]
+    [InlineData("signature", false)]
+    [InlineData("reference", false)]
+    [InlineData("paid", false)]
+    public async Task Reuses_only_the_same_signed_unexpired_checkout(string scenario, bool expected)
+    {
+        VnpayPaymentStrategy strategy = CreateStrategy();
+        Guid method = Guid.NewGuid();
+        Payment payment = new Payment(PaymentType.ORDER, Guid.NewGuid(), method, 10000,
+            new TransactionMethod(method, "VNPay", TransactionMethodType.ONLINE, "VNPAY"));
+        var result = await strategy.CheckoutAsync(new PaymentCheckoutRequest(payment.Id, payment.Amount, "127.0.0.1"));
+        string url = result.PaymentUrl;
+        if (scenario == "amount") url = url.Replace("vnp_Amount=1000000", "vnp_Amount=2000000");
+        if (scenario == "host") url = url.Replace("sandbox.vnpayment.vn", "example.com");
+        if (scenario == "signature") url = url.Replace("vnp_SecureHash=", "vnp_SecureHash=0");
+        if (scenario == "reference") url = url.Replace(payment.Id.ToString("N"), Guid.NewGuid().ToString("N"));
+        payment.SetPaymentUrl(url);
+        if (scenario == "paid") payment.ConfirmOnline("12345");
+        Assert.Equal(expected, strategy.CanReuseCheckoutUrl(payment, scenario == "expired" ? result.ExpiresAt!.Value : DateTimeOffset.UtcNow));
+    }
     [Theory]
     [InlineData(5)]
     [InlineData(30)]

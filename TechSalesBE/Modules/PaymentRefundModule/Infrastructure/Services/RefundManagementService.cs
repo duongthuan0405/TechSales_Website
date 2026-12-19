@@ -2,6 +2,7 @@ using CommonModule.BusinessExceptions;
 using Microsoft.EntityFrameworkCore;
 using PaymentRefundModule.Application.Exceptions;
 using PaymentRefundModule.Application.Services;
+using PaymentRefundModule.Application.Ports;
 using PaymentRefundModule.Domain.Enums;
 using PaymentRefundModule.Domain.Rules;
 using PaymentRefundModule.Infrastructure.Persistence;
@@ -14,11 +15,14 @@ internal sealed class RefundManagementService : IRefundManagementService
     private readonly PaymentRefundDbContext _db;
     private readonly IPaymentLockService _locks;
     private readonly IExecuteAtomically _transaction;
-    public RefundManagementService(PaymentRefundDbContext db, IPaymentLockService locks, IExecuteAtomically transaction)
+    private readonly IReturnRefundSource _returns;
+    public RefundManagementService(PaymentRefundDbContext db, IPaymentLockService locks, IExecuteAtomically transaction,
+        IReturnRefundSource returns)
     {
         _db = db;
         _locks = locks;
         _transaction = transaction;
+        _returns = returns;
     }
 
     public async Task<RefundPage> GetPageAsync(int page, int size, Guid? orderId, string? status, CancellationToken cancellationToken)
@@ -48,7 +52,7 @@ internal sealed class RefundManagementService : IRefundManagementService
             {
                 throw new BusinessException(BusinessExceptionCode.NOT_FOUND, BusinessExceptionMessage.RefundNotFound);
             }
-            if (snapshot.Type != RefundType.ORDER_CANCELATION || !snapshot.OrderId.HasValue)
+            if (!snapshot.OrderId.HasValue)
             {
                 throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.RefundConfirmationNotAllowed);
             }
@@ -59,9 +63,27 @@ internal sealed class RefundManagementService : IRefundManagementService
             {
                 return Map(row);
             }
-            if (!CancellationRefundRules.CanConfirm(row.Type, row.OrderId, row.Status))
+            if (!ReturnRefundRules.CanConfirm(row.Type, row.OrderId, row.ReturnTicketId, row.Status))
             {
                 throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.RefundConfirmationNotAllowed);
+            }
+            if (row.Type == RefundType.ORDER_RETURN)
+            {
+                ReturnRefundSource? source = await _returns.GetAsync(row.ReturnTicketId!.Value, cancellationToken);
+                if (source == null || source.TicketId != row.ReturnTicketId.Value || source.OrderId != row.OrderId
+                    || !ReturnRefundRules.IsReady(source.Status, source.ApprovedAmount, source.ReadyForRefund)
+                    || source.ApprovedAmount != row.Amount)
+                {
+                    throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.ReturnRefundNotReady);
+                }
+                long otherReturnRefunds = await _db.Refunds.Where(item => item.Type == RefundType.ORDER_RETURN
+                    && item.ReturnTicketId == row.ReturnTicketId && item.Id != row.Id
+                    && (item.Status == TransactionStatus.PENDING || item.Status == TransactionStatus.SUCCESS))
+                    .SumAsync(item => item.Amount, cancellationToken);
+                if (otherReturnRefunds > 0)
+                {
+                    throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.ReturnRefundSourceChanged);
+                }
             }
             long collected = await _db.Payments.Where(item => item.Type == PaymentType.ORDER
                 && item.OrderId == row.OrderId && item.Status == TransactionStatus.SUCCESS).SumAsync(item => item.Amount, cancellationToken);

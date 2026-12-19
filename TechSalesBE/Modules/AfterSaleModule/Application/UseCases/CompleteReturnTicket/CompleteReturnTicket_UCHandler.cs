@@ -1,4 +1,6 @@
 using AfterSaleModule.Application.Repositories;
+using AfterSaleModule.Application.Ports;
+using AfterSaleModule.Domain.Enums;
 using AfterSaleModule.Application.Services;
 using AfterSaleModule.Application.Exceptions;
 using AfterSaleModule.Domain.Entities;
@@ -13,11 +15,14 @@ internal sealed class CompleteReturnTicket_UCHandler : IRequestHandler<CompleteR
     private readonly IReturnTicketRepository _tickets;
     private readonly IAfterSaleTicketTransaction _transaction;
     private readonly TimeProvider _clock;
-    public CompleteReturnTicket_UCHandler(IReturnTicketRepository tickets, IAfterSaleTicketTransaction transaction, TimeProvider clock)
+    private readonly IAfterSaleFinancialStatus _finances;
+    public CompleteReturnTicket_UCHandler(IReturnTicketRepository tickets, IAfterSaleTicketTransaction transaction, TimeProvider clock,
+        IAfterSaleFinancialStatus finances)
     {
         _tickets = tickets;
         _transaction = transaction;
         _clock = clock;
+        _finances = finances;
     }
     public async Task<CompleteReturnTicket_UCOutput> Handle(CompleteReturnTicket_UCInput input, CancellationToken cancellationToken)
     {
@@ -30,10 +35,16 @@ internal sealed class CompleteReturnTicket_UCHandler : IRequestHandler<CompleteR
             }
             DateTimeOffset now = _clock.GetUtcNow();
             DateTimeOffset timestamp = new DateTimeOffset(now.UtcTicks - now.UtcTicks % TimeSpan.TicksPerMicrosecond, TimeSpan.Zero);
-            ticket.TryCompleteWithoutRefund(timestamp);
+            long refunded = 0;
+            if (ticket.Status != ReturnTicketStatus.COMPLETED && ticket.ApprovedRefundAmount.HasValue
+                && ticket.ApprovedRefundAmount.Value > 0)
+            {
+                refunded = await _finances.GetSuccessfulReturnRefundAmountAsync(ticket.Id, ticket.OrderId, cancellationToken);
+            }
+            ticket.TryComplete(timestamp, refunded);
             await _tickets.SaveClosureAsync(ticket, cancellationToken);
             return new CompleteReturnTicket_UCOutput(ticket.Id, ticket.Status.ToString(), ticket.CompletedAt, ticket.ApprovedRefundAmount,
-                ReturnCompletionRules.RemainingSteps(ticket));
+                ReturnCompletionRules.RemainingSteps(ticket, refunded));
         }, cancellationToken);
     }
 }

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Xunit;
 
@@ -6,6 +7,39 @@ namespace ReviewNotificationModule.Tests;
 
 public sealed class GetReviewsForManagementHttpTests : ReviewHttpTestBase
 {
+    [Fact]
+    public async Task ManagementCanPageAllProductsNewestFirstAndFilterAcrossProducts()
+    {
+        Guid firstProduct = Guid.NewGuid();
+        Guid secondProduct = Guid.NewGuid();
+        Guid oldest = Guid.NewGuid();
+        Guid newest = Guid.NewGuid();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        await AddReviewAsync(oldest, Guid.NewGuid(), firstProduct, 5, "VISIBLE", now.AddDays(-2));
+        await AddReviewAsync(Guid.NewGuid(), Guid.NewGuid(), secondProduct, 2, "HIDDEN", now.AddDays(-1));
+        await AddReviewAsync(newest, Guid.NewGuid(), secondProduct, 5, "VISIBLE", now);
+
+        async Task<JsonElement> ReadAllAsync(string query)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/reviews/management{query}");
+            request.Headers.Authorization = CreateAuthorization(Staff, "Staff");
+            using HttpResponseMessage response = await Client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        }
+
+        JsonElement all = await ReadAllAsync("?pageSize=2");
+        Assert.Equal(3, all.GetProperty("totalCount").GetInt32());
+        Assert.Equal(newest, all.GetProperty("items")[0].GetProperty("id").GetGuid());
+        Assert.Equal(secondProduct, all.GetProperty("items")[0].GetProperty("productId").GetGuid());
+        JsonElement next = await ReadAllAsync("?pageSize=2&pageNumber=2");
+        Assert.Equal(oldest, next.GetProperty("items")[0].GetProperty("id").GetGuid());
+
+        JsonElement filtered = await ReadAllAsync("?status=VISIBLE&rating=5");
+        Assert.Equal(2, filtered.GetProperty("totalCount").GetInt32());
+        Assert.Equal(new[] { newest, oldest }, ReadIds(filtered));
+    }
+
     [Fact]
     public async Task ManagementReviewsRequireAnAuthorizedRoleAndValidateFilters()
     {

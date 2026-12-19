@@ -44,8 +44,14 @@ internal static class RepairTicketRules
         bool validRepairType = Enum.IsDefined(repairType)
             && (repairType == RepairType.WARRANTY || repairType == RepairType.REPAIR);
         bool validTexts = ValidItemText(checkingResult) && ValidItemText(solutionDescription);
-        bool validAmount = totalAmount.HasValue && totalAmount.Value >= 0;
+        bool validAmount = ValidFee(repairType, totalAmount);
         return validRepairType && validTexts && validAmount;
+    }
+
+    public static bool ValidFee(RepairType repairType, long? amount)
+    {
+        return amount.HasValue && ((repairType == RepairType.WARRANTY && amount.Value == 0)
+            || (repairType == RepairType.REPAIR && amount.Value > 0));
     }
 
     public static bool ValidReviewInput(string? repairType, string? checkingResult,

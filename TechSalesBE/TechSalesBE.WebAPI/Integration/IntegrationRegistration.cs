@@ -17,6 +17,7 @@ internal static class IntegrationRegistration
         services.AddScoped<AfterSaleModule.Application.Ports.IAfterSaleOrders, AfterSaleOrdersAdapter>();
         services.AddScoped<AfterSaleModule.Application.Ports.IReturnOrderPricing, ReturnOrderPricingAdapter>();
         services.AddScoped<AfterSaleModule.Application.Ports.IReturnInventory, ReturnInventoryAdapter>();
+        services.AddScoped<AfterSaleModule.Application.Ports.IAfterSaleFinancialStatus, AfterSaleFinancialStatusAdapter>();
         services.AddScoped<AfterSaleModule.Application.Ports.IAfterSaleInventory, AfterSaleInventoryAdapter>();
         services.AddScoped<IAuthEmailAdapter, AuthEmailAdapter>();
         services.AddScoped<CatalogModule.Application.Ports.IProductRatings, ProductRatingsAdapter>();
@@ -35,6 +36,8 @@ internal static class IntegrationRegistration
         services.AddScoped<IOrderingPayments, OrderingPaymentsAdapter>();
         services.AddScoped<IOrderingCancellationPayments, OrderingCancellationPaymentsAdapter>();
         services.AddScoped<ICancelledOrderQuery, CancelledOrderQueryAdapter>();
+        services.AddScoped<IManagedPaymentReferenceSource, ManagedPaymentReferenceSourceAdapter>();
+        services.AddScoped<IReturnRefundSource, ReturnRefundSourceAdapter>();
         services.AddScoped<IOrderingPaymentCreation, OrderingPaymentCreationAdapter>();
         services.AddScoped<IOrderingProducts, OrderingProductsAdapter>();
         services.AddScoped<IOrderingShipping, OrderingShippingAdapter>();
@@ -46,6 +49,7 @@ internal static class IntegrationRegistration
         services.AddScoped<IReportingProductBrands>(provider => provider.GetRequiredService<ReportingProductCatalogAdapter>());
         services.AddOrderReportingQuery();
         services.AddScoped<IOrderStatisticsSource, ReportingOrdersAdapter>();
+        services.AddScoped<IStaffWorkSource, ReportingStaffWorkAdapter>();
         services.AddAfterSaleReportingQuery();
         services.AddPaymentRefundReportingQuery();
         services.AddScoped<ReportingPaymentRefundAdapter>();

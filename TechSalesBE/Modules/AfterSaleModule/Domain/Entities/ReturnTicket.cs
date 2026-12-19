@@ -163,12 +163,17 @@ internal sealed class ReturnTicket
 
     public bool TryCompleteWithoutRefund(DateTimeOffset now)
     {
+        return TryComplete(now, 0);
+    }
+
+    public bool TryComplete(DateTimeOffset now, long successfulRefundAmount)
+    {
         ReturnTicketLifecycleRules.EnsureProcessingOrCompleted(Status);
         if (Status == ReturnTicketStatus.COMPLETED)
         {
             return true;
         }
-        if (!ReturnTicketBillingRules.CanCompleteWithoutRefund(_items))
+        if (!ReturnTicketBillingRules.CanComplete(_items, successfulRefundAmount))
         {
             return false;
         }

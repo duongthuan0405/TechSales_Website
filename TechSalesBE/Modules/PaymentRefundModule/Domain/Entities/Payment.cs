@@ -71,9 +71,9 @@ internal sealed class Payment
         return true;
     }
 
-    public bool ConfirmOnlineAfterOrderCancellation(string transactionRef)
+    public bool ConfirmVerifiedOnline(string transactionRef)
     {
-        // Only reconciliation of a committed cancelled order calls this with a verified gateway result.
+        // Only trusted gateway reconciliation or verified notifications may restore a late successful payment.
         PaymentRules.EnsureOnlineConfirmationAllowed(TransactionMethod, TransactionStatus.PENDING, null, transactionRef);
         if (Status == TransactionStatus.SUCCESS)
         {
@@ -105,7 +105,8 @@ internal sealed class Payment
 
     public void CancelForReplacement(TransactionMethodType methodType)
     {
-        PaymentRules.EnsureReplacementAllowed(Status, methodType);
+        PaymentRules.EnsureReplacementAllowed(Status, methodType,
+            methodType == TransactionMethodType.ONLINE && string.IsNullOrWhiteSpace(PaymentUrl));
         Status = TransactionStatus.CANCELLED;
         UpdatedAt = DateTimeOffset.UtcNow;
     }

@@ -27,6 +27,60 @@ namespace PaymentRefundModule.Tests;
 public sealed class PaymentAccessTests
 {
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Reference_summary_includes_success_outside_the_filtered_history_page(bool management)
+    {
+        Guid reference = Guid.NewGuid();
+        Guid methodId = Guid.NewGuid();
+        TransactionMethod method = new TransactionMethod(methodId, "Cash", TransactionMethodType.CASH, "CASH");
+        Payment paid = new Payment(PaymentType.ORDER, reference, methodId, 100000, method);
+        paid.ConfirmCash(TransactionMethodType.CASH);
+        Payment cancelled = new Payment(PaymentType.ORDER, reference, methodId, 100000, method);
+        cancelled.CancelForReplacement(TransactionMethodType.CASH);
+        Repository repository = new Repository(new List<Payment> { paid, cancelled });
+        if (management)
+        {
+            var result = await new GetPaymentsForStaff_UCHandler(repository).Handle(
+                new GetPaymentsForStaff_UCInput(2, 1, "ORDER", "CANCELLED", reference), default);
+            Assert.Equal("SUCCESS", result.OverallStatus);
+            Assert.Empty(result.Items);
+            Assert.Equal(1, result.TotalCount);
+        }
+        else
+        {
+            Ownership ownership = new Ownership(true, reference);
+            var result = await new GetPayments_UCHandler(repository, new PaymentOwnershipService(ownership, ownership)).Handle(
+                new GetPayments_UCInput(Guid.NewGuid(), 2, 1, "ORDER", "CANCELLED", reference), default);
+            Assert.Equal("SUCCESS", result.OverallStatus);
+            Assert.Empty(result.Items);
+            Assert.Equal(1, result.TotalCount);
+        }
+    }
+
+    [Fact]
+    public async Task Reference_summary_never_exposes_foreign_receipts_or_another_payment_type()
+    {
+        Guid reference = Guid.NewGuid();
+        Guid methodId = Guid.NewGuid();
+        TransactionMethod method = new TransactionMethod(methodId, "Cash", TransactionMethodType.CASH, "CASH");
+        Payment repair = new Payment(PaymentType.REPAIR, reference, methodId, 100000, method);
+        repair.ConfirmCash(TransactionMethodType.CASH);
+        Payment order = new Payment(PaymentType.ORDER, reference, methodId, 100000, method);
+        Repository repository = new Repository(new List<Payment> { repair, order });
+        Ownership ownership = new Ownership(true, reference);
+        var result = await new GetPayments_UCHandler(repository, new PaymentOwnershipService(ownership, ownership)).Handle(
+            new GetPayments_UCInput(Guid.NewGuid(), Type: "ORDER", RefId: reference), default);
+        Assert.Equal("PENDING", result.OverallStatus);
+
+        Ownership foreign = new Ownership(false);
+        var hidden = await new GetPayments_UCHandler(repository, new PaymentOwnershipService(foreign, foreign)).Handle(
+            new GetPayments_UCInput(Guid.NewGuid(), Type: "REPAIR", RefId: reference), default);
+        Assert.Equal("NOT_CREATED", hidden.OverallStatus);
+        Assert.Empty(hidden.Items);
+    }
+
+    [Theory]
     [InlineData("ORDER", true)]
     [InlineData("repair", true)]
     [InlineData(" order ", true)]
@@ -172,6 +226,7 @@ public sealed class PaymentAccessTests
             client.DefaultRequestHeaders.Add("TestRole", role);
         }
         Assert.Equal(expected, (await client.GetAsync("/api/admin/refunds")).StatusCode);
+        Assert.Equal(expected, (await client.PostAsync($"/api/admin/refunds/returns/{Guid.NewGuid()}", null)).StatusCode);
         Assert.Equal(expected, (await client.PostAsJsonAsync($"/api/admin/refunds/{Guid.NewGuid()}/confirm-manual", new { Reference = "BANK-1" })).StatusCode);
     }
 
@@ -181,6 +236,7 @@ public sealed class PaymentAccessTests
         {
             services.AddLogging();
             services.AddSingleton<IRefundManagementService, Refunds>();
+            services.AddSingleton<IReturnRefundCreation, ReturnCreation>();
             services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuthentication>("Test", options => { });
             services.AddAuthorization();
             services.AddControllers().AddApplicationPart(typeof(PaymentController).Assembly);
@@ -264,10 +320,17 @@ public sealed class PaymentAccessTests
         public Task UpdateAsync(Payment payment, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task<Payment?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<Payment?>(id == Payment.Id ? Payment : null);
         public Task<List<Payment>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(_items);
-        public Task<List<Payment>> GetByRefIdAsync(Guid refId, PaymentType type, CancellationToken cancellationToken = default) => GetAllAsync(cancellationToken);
+        public Task<List<Payment>> GetByRefIdAsync(Guid refId, PaymentType type, CancellationToken cancellationToken = default)
+            => Task.FromResult(_items.Where(payment => payment.Type == type && (payment.OrderId ?? payment.RepairRequestId) == refId).ToList());
         public Task<(List<Payment> Items, int TotalCount)> GetPageAsync(int pageNumber, int pageSize, PaymentType? type,
             TransactionStatus? status, Guid? refId, CancellationToken cancellationToken = default)
-            => Task.FromResult((new List<Payment> { Payment }, 1));
+        {
+            List<Payment> rows = _items.Where(payment => (!type.HasValue || payment.Type == type)
+                && (!status.HasValue || payment.Status == status)
+                && (!refId.HasValue || (payment.OrderId ?? payment.RepairRequestId) == refId)).ToList();
+            return Task.FromResult((rows.OrderByDescending(payment => payment.CreatedAt).ThenBy(payment => payment.Id)
+                .Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList(), rows.Count));
+        }
     }
     private sealed class Refunds : IRefundManagementService
     {
@@ -280,6 +343,13 @@ public sealed class PaymentAccessTests
             Assert.Equal(Guid.Parse("8d01ec19-1174-4915-a82e-ff226f80c8e0"), actor);
             return Task.FromResult(new RefundDetails(id, Guid.NewGuid(), null, "ORDER_CANCELATION", "SUCCESS", 100000,
                 reference, actor, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow));
+        }
+    }
+    private sealed class ReturnCreation : IReturnRefundCreation
+    {
+        public Task<ReturnRefundCreationResult> EnsureAsync(Guid ticketId, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(new ReturnRefundCreationResult(ticketId, Guid.NewGuid(), Guid.NewGuid(), 100000, "PENDING", true));
         }
     }
 }

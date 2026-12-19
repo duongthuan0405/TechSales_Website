@@ -8,6 +8,8 @@ using OrderingModule.Application.Messages;
 using OrderingModule.Application.UseCases.Orders.GetMyOrderById;
 using OrderingModule.Application.UseCases.Orders.GetMyOrders;
 using OrderingModule.Presentation.DTOs;
+using OrderingModule.Application.UseCases.CancelMyOrder;
+using OrderingModule.Presentation.Authorization;
 
 namespace OrderingModule.Presentation.Controllers;
 
@@ -36,6 +38,16 @@ public sealed class MyOrdersController : ControllerBase
         ApiSuccessResponse<GetMyOrders_UCOutput> response = new ApiSuccessResponse<GetMyOrders_UCOutput>(
             output, ResponseMessage.OrdersRetrieved);
         return Ok(response);
+    }
+
+    [HttpPost("{orderId:guid}/cancel")]
+    [Authorize(Roles = RoleAccess.Customer)]
+    [ProducesResponseType(typeof(ApiSuccessResponse<CancelMyOrder_UCOutput>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> CancelMyOrder(Guid orderId, CancellationToken cancellationToken)
+    {
+        CancelMyOrder_UCOutput output = await _sender.Send(
+            new CancelMyOrder_UCInput(this.GetActorId(), orderId), cancellationToken);
+        return Ok(new ApiSuccessResponse<CancelMyOrder_UCOutput>(output, ResponseMessage.OrderCancelled));
     }
 
     [HttpGet("{orderId:guid}")]

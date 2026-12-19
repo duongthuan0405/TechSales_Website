@@ -51,6 +51,17 @@ internal static class RepairTicketBillingRules
             return new RepairBillingAssessment(null, false, itemAssessments, reasons);
         }
 
+        if (total > 0)
+        {
+            bool unfinished = items.Any(item => item.Status != RepairTicketItemStatus.CANCELLED
+                && ((item.Status != RepairTicketItemStatus.READY_FOR_PICKUP && item.Status != RepairTicketItemStatus.COMPLETED)
+                    || !item.RepairFinishedAt.HasValue));
+            if (unfinished)
+            {
+                reasons.Add(RepairBillingReasonCode.RepairNotFinished);
+                return new RepairBillingAssessment(null, false, itemAssessments, reasons);
+            }
+        }
         bool readyToPay = total > 0;
         return new RepairBillingAssessment(total, readyToPay, itemAssessments, reasons);
     }
@@ -93,6 +104,11 @@ internal static class RepairTicketBillingRules
         if (!item.RepairType.HasValue || !Enum.IsDefined(item.RepairType.Value))
         {
             reasons.Add(RepairBillingReasonCode.InvalidRepairType);
+        }
+        else if (item.TotalAmount.HasValue && item.TotalAmount.Value >= 0
+            && !RepairTicketRules.ValidFee(item.RepairType.Value, item.TotalAmount))
+        {
+            reasons.Add(RepairBillingReasonCode.FeeTypeMismatch);
         }
 
         if (string.IsNullOrWhiteSpace(item.CheckingResult))

@@ -1,3 +1,4 @@
+using AfterSaleModule.Infrastructure.Queries;
 using AfterSaleModule.Application.Repositories;
 using AfterSaleModule.Domain.Entities;
 using AfterSaleModule.Domain.Enums;
@@ -123,7 +124,7 @@ internal sealed class RepairTicketRepository : IRepairTicketRepository
         }
         if (filter.Status.HasValue)
         {
-            query = ApplyTicketStatusFilter(query, filter.Status.Value);
+            query = RepairTicketStatusQuery.Apply(query, filter.Status.Value);
         }
 
         int totalCount = await query.CountAsync(cancellationToken);
@@ -137,57 +138,6 @@ internal sealed class RepairTicketRepository : IRepairTicketRepository
             .ToListAsync(cancellationToken);
         List<RepairTicket> tickets = rows.Select(Map).ToList();
         return (tickets, totalCount);
-    }
-
-    private static IQueryable<RepairTicketDbModel> ApplyTicketStatusFilter(
-        IQueryable<RepairTicketDbModel> query, RepairTicketStatus status)
-    {
-        if (status == RepairTicketStatus.CANCELLED)
-        {
-            return query.Where(ticket => ticket.Items.Any()
-                && !ticket.Items.Any(item => item.Status != RepairTicketItemStatus.CANCELLED
-                    || item.DeliveredToCustomerAt == null));
-        }
-        if (status == RepairTicketStatus.COMPLETED)
-        {
-            return query.Where(ticket => ticket.Items.Any()
-                && !ticket.Items.Any(item => item.DeliveredToCustomerAt == null
-                    || (item.Status != RepairTicketItemStatus.COMPLETED
-                        && item.Status != RepairTicketItemStatus.CANCELLED))
-                && ticket.Items.Any(item => item.Status == RepairTicketItemStatus.COMPLETED));
-        }
-        if (status == RepairTicketStatus.READY_FOR_PICKUP)
-        {
-            return query.Where(ticket => ticket.Items.Any()
-                && !ticket.Items.Any(item => !(item.DeliveredToCustomerAt != null
-                    && (item.Status == RepairTicketItemStatus.COMPLETED
-                        || item.Status == RepairTicketItemStatus.CANCELLED))
-                    && item.Status != RepairTicketItemStatus.READY_FOR_PICKUP
-                    && item.Status != RepairTicketItemStatus.CANCELLED)
-                && !ticket.Items.All(item => item.Status == RepairTicketItemStatus.CANCELLED
-                    && item.DeliveredToCustomerAt != null)
-                && !(!ticket.Items.Any(item => item.DeliveredToCustomerAt == null
-                    || (item.Status != RepairTicketItemStatus.COMPLETED
-                        && item.Status != RepairTicketItemStatus.CANCELLED))));
-        }
-        if (status == RepairTicketStatus.CHECKING)
-        {
-            return query.Where(ticket => !ticket.Items.Any(item => item.Status != RepairTicketItemStatus.CHECKING));
-        }
-
-        return query.Where(ticket => ticket.Items.Any()
-            && !ticket.Items.All(item => item.Status == RepairTicketItemStatus.CANCELLED
-                && item.DeliveredToCustomerAt != null)
-            && !(!ticket.Items.Any(item => item.DeliveredToCustomerAt == null
-                || (item.Status != RepairTicketItemStatus.COMPLETED
-                    && item.Status != RepairTicketItemStatus.CANCELLED))
-                && ticket.Items.Any(item => item.Status == RepairTicketItemStatus.COMPLETED))
-            && !(!ticket.Items.Any(item => !(item.DeliveredToCustomerAt != null
-                && (item.Status == RepairTicketItemStatus.COMPLETED
-                    || item.Status == RepairTicketItemStatus.CANCELLED))
-                && item.Status != RepairTicketItemStatus.READY_FOR_PICKUP
-                && item.Status != RepairTicketItemStatus.CANCELLED))
-            && !ticket.Items.All(item => item.Status == RepairTicketItemStatus.CHECKING));
     }
 
     private static RepairTicket Map(RepairTicketDbModel row)

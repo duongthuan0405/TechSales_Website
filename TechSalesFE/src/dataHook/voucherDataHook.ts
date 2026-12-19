@@ -18,6 +18,20 @@ export const useCreateVoucher = () => {
   });
 };
 
+export const useGetVoucher = (id?: string) => useQuery({
+  queryKey: ['vouchers', 'detail', id],
+  queryFn: () => voucherService.getVoucher(id!),
+  enabled: !!id,
+});
+
+export const useUpdateVoucher = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: voucherService.updateVoucher,
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['vouchers'] }); },
+  });
+};
+
 export const useDeleteVoucher = () => {
   const queryClient = useQueryClient();
   return useMutation({

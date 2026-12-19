@@ -1,5 +1,6 @@
 using AfterSaleModule.Application.Exceptions;
 using AfterSaleModule.Application.Repositories;
+using AfterSaleModule.Application.Ports;
 using AfterSaleModule.Application.Services;
 using AfterSaleModule.Domain.Entities;
 using AfterSaleModule.Domain.Enums;
@@ -18,13 +19,15 @@ internal sealed class DeliverRepairItems_UCHandler
     private readonly IRepairTicketRepository _tickets;
     private readonly IAfterSaleTicketTransaction _transaction;
     private readonly TimeProvider _clock;
+    private readonly IAfterSaleFinancialStatus _finances;
 
     public DeliverRepairItems_UCHandler(IRepairTicketRepository tickets,
-        IAfterSaleTicketTransaction transaction, TimeProvider clock)
+        IAfterSaleTicketTransaction transaction, TimeProvider clock, IAfterSaleFinancialStatus finances)
     {
         _tickets = tickets;
         _transaction = transaction;
         _clock = clock;
+        _finances = finances;
     }
 
     public async Task<DeliverRepairItems_UCOutput> Handle(DeliverRepairItems_UCInput input,
@@ -59,9 +62,14 @@ internal sealed class DeliverRepairItems_UCHandler
                 item.RepairFinishedAt,
                 item.Id)).ToList();
             RepairBillingAssessment assessment = RepairTicketBillingRules.Assess(billingItems);
+            bool paid = false;
+            if (assessment.AmountPayable.HasValue && assessment.AmountPayable.Value > 0)
+            {
+                paid = await _finances.IsRepairPaidAsync(ticket.Id, assessment.AmountPayable.Value, cancellationToken);
+            }
             try
             {
-                RepairTicketDeliveryRules.EnsureFreeBilling(assessment);
+                RepairTicketDeliveryRules.EnsurePaidOrFreeBilling(assessment, paid);
             }
             catch (DomainException error)
             {

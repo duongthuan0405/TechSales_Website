@@ -1,3 +1,4 @@
+import { ProductReviews } from '../operations/ReviewsPage';
 import { ProductImageGallery } from '../../components/ProductImageGallery';
 import { useState, useEffect } from 'react';
 import { formatCurrency } from '../../../utils/format';
@@ -89,7 +90,7 @@ export function ProductDetailPage() {
                 <Star className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400" />
                 <span className="text-sm font-bold text-foreground">{product.rating || 0}</span>
               </div>
-              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">{reviews.length} đánh giá xác thực</span>
+              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">{reviewData?.totalCount ?? 0} đánh giá xác thực</span>
             </div>
           </div>
 
@@ -198,7 +199,7 @@ export function ProductDetailPage() {
             value="reviews" 
             className="h-12 rounded-none border-b-2 border-transparent px-1 font-bold uppercase tracking-widest text-[10px] text-muted-foreground data-[state=active]:border-primary data-[state=active]:text-foreground transition-all"
           >
-            Đánh giá ({reviews.length})
+            Đánh giá ({reviewData?.totalCount ?? 0})
           </TabsTrigger>
           <TabsTrigger 
             value="description" 
@@ -208,86 +209,7 @@ export function ProductDetailPage() {
           </TabsTrigger>
         </TabsList>
         
-        <TabsContent value="reviews" className="py-8">
-          <div className="flex flex-col gap-10 lg:flex-row">
-            <div className="w-full lg:w-64">
-              <div className="p-6 rounded-2xl bg-muted/30 text-center space-y-1 border border-border/50">
-                <div className="text-5xl font-bold text-foreground tracking-tighter">{product.rating || 0}</div>
-                <div className="flex justify-center gap-1">
-                  {[1,2,3,4,5].map(i => (
-                    <Star key={i} className={`h-3.5 w-3.5 ${i <= (product.rating || 0) ? 'fill-yellow-400 text-yellow-400' : 'text-muted'}`} />
-                  ))}
-                </div>
-                <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Điểm trung bình</p>
-              </div>
-            </div>
-
-            <div className="flex-1 space-y-6">
-              <h3 className="text-xl font-bold uppercase tracking-tight text-foreground">Đánh giá gần đây</h3>
-              {reviewError ? <p role="status" className="text-sm text-muted-foreground">{reviewError.message}</p> : isReviewsLoading ? (
-                <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
-              ) : reviews.length === 0 ? (
-                <div className="py-12 text-center text-muted-foreground font-bold uppercase tracking-widest bg-muted/20 rounded-2xl border border-dashed border-border">
-                  Chưa có đánh giá nào
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {reviews.map((rev) => (
-                    <div key={rev.id} className="p-6 rounded-2xl bg-card border border-border transition-shadow hover:shadow-sm">
-                      <div className="space-y-4">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="h-10 w-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-sm">
-                              {rev.userName.charAt(0)}
-                            </div>
-                            <div>
-                              <p className="font-bold text-sm uppercase tracking-tight">{rev.userName}</p>
-                              <div className="flex gap-0.5">
-                                {[1,2,3,4,5].map(j => (
-                                  <Star key={j} className={`h-2.5 w-2.5 ${j <= rev.rating ? 'fill-yellow-400 text-yellow-400' : 'text-muted'}`} />
-                                ))}
-                              </div>
-                            </div>
-                          </div>
-                          <span className="text-[9px] font-medium text-muted-foreground uppercase tracking-widest">
-                            {new Date(rev.createdAt).toLocaleDateString()}
-                          </span>
-                        </div>
-                        <p className="text-sm text-muted-foreground leading-relaxed font-medium italic">
-                          "{rev.comment}"
-                        </p>
-
-                        {/* Multiple Responses */}
-                        {rev.responses && rev.responses.length > 0 ? (
-                          <div className="mt-4 space-y-3">
-                            {rev.responses.map((resp) => (
-                              <div key={resp.id} className="p-4 rounded-xl bg-muted/40 border-l-2 border-primary space-y-1">
-                                <div className="flex justify-between items-center">
-                                  <p className="text-[9px] font-bold uppercase tracking-widest text-primary">
-                                    {resp.userName || 'Phản hồi từ cửa hàng'}
-                                  </p>
-                                  <span className="text-[8px] text-muted-foreground uppercase font-medium">
-                                    {new Date(resp.createdAt).toLocaleDateString()}
-                                  </span>
-                                </div>
-                                <p className="text-xs text-foreground font-medium leading-relaxed italic">"{resp.content}"</p>
-                              </div>
-                            ))}
-                          </div>
-                        ) : rev.reply ? (
-                          <div className="mt-4 p-4 rounded-xl bg-muted/40 border-l-2 border-primary space-y-1">
-                            <p className="text-[9px] font-bold uppercase tracking-widest text-primary">Phản hồi từ cửa hàng</p>
-                            <p className="text-xs text-foreground font-medium leading-relaxed italic">"{rev.reply}"</p>
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </TabsContent>
+        <TabsContent value="reviews" className="py-8"><ProductReviews productId={product.id} /></TabsContent>
 
         <TabsContent value="description" className="py-8">
           <div className="max-w-3xl space-y-6">

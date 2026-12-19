@@ -74,9 +74,15 @@ public sealed class AfterSaleDbModelTests
         RepairPaymentQuery query = new RepairPaymentQuery(database.Db);
         Assert.Null((await query.GetAsync(ticket.Id))!.Amount);
         second.TotalAmount = 75000;
+        Assert.Null((await query.GetAsync(ticket.Id))!.Amount);
+        first.Status = RepairTicketItemStatus.READY_FOR_PICKUP;
+        second.Status = RepairTicketItemStatus.READY_FOR_PICKUP;
+        first.RepairFinishedAt = DateTimeOffset.UtcNow;
+        second.RepairFinishedAt = DateTimeOffset.UtcNow;
         await database.Db.SaveChangesAsync();
         Assert.Equal(225000, (await query.GetAsync(ticket.Id))!.Amount);
         second.TotalAmount = 0;
+        second.RepairType = RepairType.WARRANTY;
         await database.Db.SaveChangesAsync();
         Assert.Equal(150000, (await query.GetAsync(ticket.Id))!.Amount);
     }
@@ -113,6 +119,8 @@ public sealed class AfterSaleDbModelTests
 
         item.CustomerApprovedAt = DateTimeOffset.UtcNow;
         item.CustomerApprovalRecordedBy = Guid.NewGuid();
+        item.Status = RepairTicketItemStatus.READY_FOR_PICKUP;
+        item.RepairFinishedAt = DateTimeOffset.UtcNow;
         await database.Db.SaveChangesAsync();
 
         Assert.Equal(120000, (await query.GetAsync(ticket.Id))!.Amount);
@@ -292,7 +300,7 @@ public sealed class AfterSaleDbModelTests
         {
             Id = Guid.NewGuid(), RepairTicketId = ticketId, OrderId = Guid.NewGuid(), ProductId = Guid.NewGuid(),
             SerialNumber = serial, ProblemDescription = "Máy không khởi động", ReceivedCondition = "Nhận máy và sạc",
-            RepairType = RepairType.REPAIR, CheckingResult = "Đã kiểm tra thiết bị",
+            RepairType = amount == 0 ? RepairType.WARRANTY : RepairType.REPAIR, CheckingResult = "Đã kiểm tra thiết bị",
             SolutionDescription = "Thay linh kiện bị lỗi", TotalAmount = amount,
             CustomerApprovedAt = now, CustomerApprovalRecordedBy = Guid.NewGuid(), UpdatedAt = now
         };

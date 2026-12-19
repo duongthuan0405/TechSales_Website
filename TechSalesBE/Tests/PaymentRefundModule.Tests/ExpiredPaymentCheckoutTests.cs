@@ -13,6 +13,24 @@ namespace PaymentRefundModule.Tests;
 
 public sealed class ExpiredPaymentCheckoutTests
 {
+    [Fact]
+    public async Task Reopening_a_verified_live_link_does_not_require_status_query_or_create_a_new_payment()
+    {
+        Fixture fixture = new Fixture("VNPAY", GatewayPaymentStatus.Unknown)
+        {
+            ReusableUrl = true,
+            QueryError = new HttpRequestException("Query unavailable")
+        };
+        CheckoutPayment_UCOutput first = await fixture.Checkout();
+        CheckoutPayment_UCOutput second = await fixture.Checkout();
+        Assert.Equal(fixture.Original.Id, first.PaymentId);
+        Assert.Equal(fixture.Original.PaymentUrl, first.PaymentUrl);
+        Assert.Equal(first, second);
+        Assert.Equal(0, fixture.QueryCalls);
+        Assert.Equal(0, fixture.CheckoutCalls);
+        Assert.Single(fixture.Rows);
+        Assert.Equal(TransactionStatus.PENDING, fixture.Original.Status);
+    }
     [Theory]
     [InlineData("VNPAY", (int)GatewayPaymentStatus.Failed)]
     public async Task VerifiedTerminalSessionCreatesNewPaymentAndReturnsItsUrl(string gateway, int status)
@@ -149,6 +167,8 @@ public sealed class ExpiredPaymentCheckoutTests
         public Action? DuringQuery { get; set; }
         public Exception? QueryError { get; set; }
         public bool FailCreate { get; set; }
+        public bool ReusableUrl { get; set; }
+        public bool CanReuseCheckoutUrl(Payment payment, DateTimeOffset now) => ReusableUrl;
         public string GatewayCode => "TEST";
 
         public Fixture(string gateway, GatewayPaymentStatus queryStatus)

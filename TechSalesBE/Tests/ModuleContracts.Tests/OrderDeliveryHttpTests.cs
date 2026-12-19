@@ -17,12 +17,26 @@ public sealed class OrderDeliveryHttpTests
     {
         await using var app = await OrderingHttpTestApp.CreateAsync(ManualApprovalHttpTests.UseSqliteLifecycle);
         Guid orderId = await SeedAsync(app, OrderStatus.APPROVED, true);
+        DateTimeOffset? firstDelivery = null;
         foreach (string action in new[] { "ship", "ship", "deliver", "deliver" })
         {
             using var response = await app.SendAsync(HttpMethod.Post, $"/api/orders/management/{orderId}/{action}", Guid.NewGuid(), role: role);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             Assert.Equal(action == "ship" ? "SHIPPING" : "DELIVERED", json.RootElement.GetProperty("data").GetProperty("status").GetString());
+            var timestamps = await app.WithDatabaseAsync(db => db.Orders.Where(row => row.Id == orderId)
+                .Select(row => new { row.UpdatedAt, row.DeliveredAt }).SingleAsync());
+            if (action == "ship")
+            {
+                Assert.Null(timestamps.DeliveredAt);
+            }
+            else
+            {
+                Assert.NotNull(timestamps.DeliveredAt);
+                firstDelivery ??= timestamps.DeliveredAt;
+                Assert.Equal(firstDelivery, timestamps.DeliveredAt);
+                Assert.Equal(timestamps.UpdatedAt, timestamps.DeliveredAt);
+            }
         }
         Assert.Equal(OrderStatus.DELIVERED, await app.WithDatabaseAsync(db => db.Orders.Where(row => row.Id == orderId).Select(row => row.Status).SingleAsync()));
     }

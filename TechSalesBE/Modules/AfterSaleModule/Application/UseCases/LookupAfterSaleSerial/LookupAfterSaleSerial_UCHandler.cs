@@ -19,7 +19,8 @@ internal sealed class LookupAfterSaleSerial_UCHandler : IRequestHandler<LookupAf
         List<AfterSaleSerialItem> items = assessments.Select(item => new AfterSaleSerialItem(item.ProductId,
             item.SerialNumber, item.Sale?.OrderId, item.Sale?.CustomerId, item.Sale?.OrderStatus,
             item.CanReturn, item.CanRepair, item.BlockingCode, item.BlockingReason,
-            item.HoldingTickets.Select(ticket => new AfterSaleHoldingTicket(ticket.TicketId, ticket.TicketType)).ToList())).ToList();
+            item.HoldingTickets.Select(ticket => new AfterSaleHoldingTicket(ticket.TicketId, ticket.TicketType)).ToList(),
+            item.Sale?.OrderedAt)).ToList();
         return new LookupAfterSaleSerial_UCOutput(items);
     }
 }

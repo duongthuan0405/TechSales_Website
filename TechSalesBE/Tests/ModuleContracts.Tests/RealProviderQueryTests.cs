@@ -32,7 +32,10 @@ public sealed class RealProviderQueryTests
         Assert.False(await ownership.IsOwnedByCustomerAsync(repair, Guid.NewGuid()));
         Assert.False(await ownership.IsOwnedByCustomerAsync(Guid.NewGuid(), customer));
         Assert.Null((await query.GetAsync(repair))!.Amount);
-        db.RepairTicketItems.Add(AfterSaleDbModelTests.NewRepairItem(repair, "REPAIR-PAYMENT", 375000));
+        var repairItem = AfterSaleDbModelTests.NewRepairItem(repair, "REPAIR-PAYMENT", 375000);
+        repairItem.Status = AfterSaleModule.Domain.Enums.RepairTicketItemStatus.READY_FOR_PICKUP;
+        repairItem.RepairFinishedAt = DateTimeOffset.UtcNow;
+        db.RepairTicketItems.Add(repairItem);
         await db.SaveChangesAsync();
         Assert.Equal(375000, (await query.GetAsync(repair))!.Amount);
     }

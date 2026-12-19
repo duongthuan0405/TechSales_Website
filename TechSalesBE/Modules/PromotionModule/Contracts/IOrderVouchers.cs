@@ -8,4 +8,4 @@ public interface IOrderVouchers
 }
 
 public sealed record OrderVoucherSnapshot(Guid Id, string Code, bool IsActive, DateTimeOffset? StartsAt,
-    DateTimeOffset? EndsAt, int? MaxUsage, int UsedCount, long MinimumAmount, string Kind, long Value);
+    DateTimeOffset? EndsAt, int? MaxUsage, int UsedCount, long MinimumAmount, string Kind, long Value, long? MaximumDiscountAmount = null);

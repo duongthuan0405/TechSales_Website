@@ -1,0 +1,3 @@
+namespace PaymentRefundModule.Application.UseCases.CheckoutPaymentByRefForManagement;
+
+internal sealed record CheckoutPaymentByRefForManagement_UCOutput(Guid PaymentId, string PaymentUrl);
