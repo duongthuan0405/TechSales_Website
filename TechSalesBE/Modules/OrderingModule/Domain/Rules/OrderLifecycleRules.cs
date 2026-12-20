@@ -6,6 +6,14 @@ namespace OrderingModule.Domain.Rules;
 
 internal static class OrderLifecycleRules
 {
+    public static void EnsureCustomerCanCancel(OrderStatus status)
+    {
+        if (status != OrderStatus.PENDING)
+        {
+            throw new DomainException(DomainExceptionCode.INVALID_ORDER_STATUS_TRANSITION,
+                DomainExceptionMessage.CustomerCancellationNotAllowed);
+        }
+    }
     public static void EnsureCanSuggestSerials(OrderStatus status)
     {
         if (status != OrderStatus.PENDING)

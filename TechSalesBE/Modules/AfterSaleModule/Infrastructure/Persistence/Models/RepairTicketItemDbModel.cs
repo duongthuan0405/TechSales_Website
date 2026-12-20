@@ -20,7 +20,16 @@ internal sealed class RepairTicketItemDbModel
     public Guid? CustomerApprovalRecordedBy { get; set; }
     public DateTimeOffset? RepairFinishedAt { get; set; }
     public DateTimeOffset? DeliveredToCustomerAt { get; set; }
+    public string? CancellationReason { get; set; }
+    public Guid? CancelledBy { get; set; }
+    public DateTimeOffset? CancelledAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+    public Guid? ReviewedBy { get; set; }
+    public Guid? StartedBy { get; set; }
+    public Guid? FinishedBy { get; set; }
+    public Guid? DeliveredBy { get; set; }
+    public DateTimeOffset? ReviewedAt { get; set; }
+    public DateTimeOffset? StartedAt { get; set; }
 
     public RepairTicketDbModel RepairTicket { get; set; } = null!;
 }

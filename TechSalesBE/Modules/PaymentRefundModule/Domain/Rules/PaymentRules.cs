@@ -7,6 +7,14 @@ namespace PaymentRefundModule.Domain.Rules;
 
 internal static class PaymentRules
 {
+    public static bool IsDifferentMethod(Guid currentMethodId, Guid requestedMethodId)
+    {
+        return currentMethodId != requestedMethodId;
+    }
+    public static bool CanOpenManagementCheckout(TransactionMethod method)
+    {
+        return method.Type == TransactionMethodType.ONLINE && IsSupportedMethod(method);
+    }
     public static bool CanCheckoutReference(bool isCancelled, long? amount)
     {
         return !isCancelled && amount.HasValue && HasValidAmount(amount.Value);
@@ -106,9 +114,10 @@ internal static class PaymentRules
     public static bool IsPending(TransactionStatus status) => status == TransactionStatus.PENDING;
     public static bool IsPaid(TransactionStatus status) => status == TransactionStatus.SUCCESS;
 
-    public static void EnsureReplacementAllowed(TransactionStatus status, TransactionMethodType methodType)
+    public static void EnsureReplacementAllowed(TransactionStatus status, TransactionMethodType methodType, bool onlineSessionNotIssued = false)
     {
-        if (methodType != TransactionMethodType.CASH)
+        if (methodType != TransactionMethodType.CASH
+            && !(methodType == TransactionMethodType.ONLINE && onlineSessionNotIssued))
         {
             throw new DomainException(DomainExceptionCode.CashMethodRequired, DomainExceptionMessage.CashMethodRequired);
         }

@@ -8,5 +8,6 @@ internal sealed class NotificationDbModel
     public string? Content { get; set; }
     public bool? IsRead { get; set; }
     public Guid? RefTo { get; set; }
+    public string? Kind { get; set; }
     public DateTimeOffset? CreatedAt { get; set; }
 }

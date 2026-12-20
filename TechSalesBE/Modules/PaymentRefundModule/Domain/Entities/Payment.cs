@@ -71,6 +71,23 @@ internal sealed class Payment
         return true;
     }
 
+    public bool ConfirmVerifiedOnline(string transactionRef)
+    {
+        // Only trusted gateway reconciliation or verified notifications may restore a late successful payment.
+        PaymentRules.EnsureOnlineConfirmationAllowed(TransactionMethod, TransactionStatus.PENDING, null, transactionRef);
+        if (Status == TransactionStatus.SUCCESS)
+        {
+            PaymentRules.EnsureOnlineConfirmationAllowed(TransactionMethod, Status, TransactionRef, transactionRef);
+            return false;
+        }
+        Status = TransactionStatus.SUCCESS;
+        TransactionRef = transactionRef;
+        FailureReason = null;
+        CompletedAt = DateTimeOffset.UtcNow;
+        UpdatedAt = CompletedAt.Value;
+        return true;
+    }
+
     public bool RecordExpiredCheckout(string transactionRef)
     {
         if (!PaymentRules.CanRecordOnlineFailure(TransactionMethod, Status))
@@ -88,7 +105,8 @@ internal sealed class Payment
 
     public void CancelForReplacement(TransactionMethodType methodType)
     {
-        PaymentRules.EnsureReplacementAllowed(Status, methodType);
+        PaymentRules.EnsureReplacementAllowed(Status, methodType,
+            methodType == TransactionMethodType.ONLINE && string.IsNullOrWhiteSpace(PaymentUrl));
         Status = TransactionStatus.CANCELLED;
         UpdatedAt = DateTimeOffset.UtcNow;
     }

@@ -1,3 +1,4 @@
+import { calculateVoucherDiscount } from "../../services/voucherService";
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '../../components/ui/card';
@@ -25,7 +26,7 @@ import { useGetPaymentMethods } from '../../dataHook/paymentDataHook';
 import { useGetAddresses } from '../../dataHook/addressDataHook';
 import { useValidateVoucher } from '../../dataHook/voucherDataHook';
 import { VoucherModal } from '../../components/customer/VoucherModal';
-import { Voucher, VoucherType } from '../../models/ui_types/voucher';
+import { Voucher } from '../../models/ui_types/voucher';
 import { DynamicIcon } from '../../components/ui/DynamicIcon';
 import { toast } from 'sonner';
 
@@ -80,16 +81,7 @@ export function CheckoutPage() {
   const shippingFee = summary?.shippingFee || 0;
   
   // Recalculate discount based on applied voucher
-  const calculateDiscount = () => {
-    if (!appliedVoucher) return 0;
-    
-    if (appliedVoucher.type === VoucherType.FIXED) {
-      return appliedVoucher.value;
-    } else {
-      let discountAmount = (subtotal * appliedVoucher.value) / 100;
-      return discountAmount;
-    }
-  };
+  const calculateDiscount = () => appliedVoucher ? calculateVoucherDiscount(appliedVoucher, subtotal) : 0;
 
   const discount = calculateDiscount();
   const total = Math.max(0, subtotal - discount) + shippingFee;

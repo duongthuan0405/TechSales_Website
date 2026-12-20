@@ -20,6 +20,7 @@ internal sealed class VoucherConfiguration : IEntityTypeConfiguration<VoucherDbM
         builder.Property(e => e.Value).HasColumnName("Value").HasColumnType("bigint").IsRequired(false);
         builder.Property(e => e.MaxUsage).HasColumnName("MaxUsage").HasColumnType("integer").IsRequired(false);
         builder.Property(e => e.UsedCount).HasColumnName("UsedCount").HasColumnType("integer").IsRequired(false).HasDefaultValue(0);
+        builder.Property(e => e.MaximumDiscountAmount).HasColumnType("bigint").IsRequired(false);
         builder.Property(e => e.MinOrderAmount).HasColumnName("MinOrderAmount").HasColumnType("bigint").IsRequired(false);
         builder.Property(e => e.StartDate).HasColumnName("StartDate").HasColumnType("timestamp with time zone").IsRequired(false);
         builder.Property(e => e.EndDate).HasColumnName("EndDate").HasColumnType("timestamp with time zone").IsRequired(false);

@@ -11,7 +11,7 @@ export interface ProductUnit {
   productId: string;
   productName?: string;
   orderId?: string;
-  status: 'AVAILABLE' | 'ASSIGNED' | 'SOLD' | 'RETURNED';
+  status: 'IN_STOCK' | 'RESERVED' | 'SOLD' | 'DAMAGED';
   warrantyMonths?: number;
   assignedAt?: string;
 }
@@ -28,13 +28,13 @@ export interface OrderItem {
 
 export interface Order {
   id: string;
-  userId: string;
+  userId?: string;
   status: OrderStatus;
   totalProductAmount: number;
   shippingFee: number;
   discountAmount: number;
   totalAmount: number;
-  shippingAddressSnapshot: string;
+  shippingAddressSnapshot?: string;
   createdAt: string;
   updatedAt?: string;
   

@@ -109,6 +109,9 @@ namespace PaymentRefundModule.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("CompletedAt");
 
+                    b.Property<Guid?>("ConfirmedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")

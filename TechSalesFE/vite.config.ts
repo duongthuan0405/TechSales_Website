@@ -4,9 +4,10 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 
 const backendProxy = Object.fromEntries(
-  ['/api', '/product-images', '/avatars'].map(prefix => [prefix, {
+  ['/api', '/product-images', '/avatars', '/hubs'].map(prefix => [prefix, {
     target: process.env.TECHSALES_API_TARGET || 'http://localhost:5030',
     changeOrigin: true,
+    ws: prefix === '/hubs',
   }]),
 )
 

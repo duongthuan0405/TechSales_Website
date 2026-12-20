@@ -2,11 +2,22 @@ namespace PaymentRefundModule.Application.Exceptions;
 
 internal static class BusinessExceptionMessage
 {
+    public const string PaymentMethodUnchanged = "Phương thức được chọn trùng với phương thức thanh toán hiện tại. Vui lòng chọn phương thức khác.";
+    public const string ManagementCheckoutOnlineRequired = "Chọn phương thức thanh toán online được hỗ trợ để mở trang thanh toán tại quầy.";
+    public const string RefundNotFound = "Không tìm thấy khoản hoàn tiền.";
+    public const string RefundOrderNotFound = "Đơn hàng không tồn tại.";
+    public const string RefundInputInvalid = "Thông tin hoàn tiền không hợp lệ. Kiểm tra mã, phân trang, trạng thái và mã chứng từ.";
+    public const string RefundConfirmationNotAllowed = "Khoản hoàn không ở trạng thái chờ hoặc thiếu liên kết nguồn hợp lệ; không thể xác nhận.";
+    public const string ReturnRefundSourceNotFound = "Không tìm thấy phiếu trả hàng để lập khoản hoàn tiền.";
+    public const string ReturnRefundNotReady = "Phiếu trả hàng chưa chốt tiền hoặc chưa hoàn tất nhận lại kho; chưa thể xử lý hoàn tiền.";
+    public const string ReturnRefundSourceChanged = "Thông tin phiếu trả hàng hoặc khoản hoàn đã thay đổi; cần kiểm tra đối soát trước khi xử lý tiếp.";
+    public const string RefundAmountExceeded = "Số tiền hoàn vượt quá tiền thực thu còn được hoàn.";
     public const string PaymentReferenceNotFound = "Không tìm thấy đơn cần thanh toán.";
     public const string PaymentReferenceNotPayable = "Đơn đã hủy hoặc chưa có số tiền hợp lệ để thanh toán.";
     public const string PendingPaymentRequired = "Đơn chưa có giao dịch đang chờ. Vui lòng chọn phương thức và tạo giao dịch thanh toán trước.";
     public const string PaymentReferenceAmountChanged = "Số tiền giao dịch không còn khớp đơn. Vui lòng kiểm tra lại giao dịch trước khi thanh toán.";
     public const string PaymentStatusUnconfirmed = "Chưa xác nhận được kết quả giao dịch tại cổng thanh toán. Vui lòng thử lại sau; hệ thống chưa tạo giao dịch thay thế.";
+    public const string PaymentGatewayQueryForbidden = "VNPay đang từ chối truy vấn trạng thái thanh toán (HTTP 403). Vui lòng liên hệ cửa hàng; hệ thống chưa tạo giao dịch thay thế.";
     public const string PendingPaymentChanged = "Phương thức thanh toán đã thay đổi. Vui lòng sử dụng giao dịch đang chờ hiện tại.";
     public const string CheckoutInProgress = "Giao dịch đang được khởi tạo thanh toán. Vui lòng không gửi yêu cầu trùng.";
     public const string PaymentClientIpInvalid = "Không xác định được địa chỉ IP của khách hàng để tạo liên kết thanh toán.";

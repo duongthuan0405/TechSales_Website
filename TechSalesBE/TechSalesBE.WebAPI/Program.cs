@@ -14,6 +14,8 @@ using ReportingRegistration = ReportingModule.Presentation.ModuleRegistration.Mo
 using CommonModule.Presentation.Middlewares;
 using TechSalesBE.WebAPI.Integration;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using ReviewNotificationModule.Presentation.Hubs;
 
 namespace TechSalesBE.WebAPI
 {
@@ -59,9 +61,29 @@ namespace TechSalesBE.WebAPI
             AfterSaleRegistration.RegisterModule(builder.Services, builder.Configuration);
             PaymentRefundRegistration.RegisterModule(builder.Services, builder.Configuration);
             ReviewNotificationRegistration.RegisterModule(builder.Services, builder.Configuration);
+            builder.Services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+            {
+                Func<MessageReceivedContext, Task>? previous = options.Events.OnMessageReceived;
+                options.Events.OnMessageReceived = async context =>
+                {
+                    if (previous != null)
+                    {
+                        await previous(context);
+                    }
+
+                    if (string.IsNullOrEmpty(context.Token) &&
+                        context.Request.Path.StartsWithSegments(NotificationHub.Route) &&
+                        context.Request.Query.TryGetValue("access_token", out var accessToken))
+                    {
+                        context.Token = accessToken;
+                    }
+                };
+            });
             MailRegistration.RegisterModule(builder.Services, builder.Configuration);
             ReportingRegistration.RegisterModule(builder.Services, builder.Configuration);
             IntegrationRegistration.RegisterModule(builder.Services, builder.Environment);
+            builder.Services.AddScoped<ActivityAuditFilter>();
+            builder.Services.AddControllers(options => options.Filters.AddService<ActivityAuditFilter>());
 
             var app = builder.Build();
             app.UseMiddleware<GlobalExceptionMiddleware>();
@@ -84,6 +106,8 @@ namespace TechSalesBE.WebAPI
             app.UseRateLimiter();
             app.UseAuthorization();
             app.MapControllers();
+            app.MapHub<NotificationHub>(NotificationHub.Route,
+                options => options.CloseOnAuthenticationExpiration = true);
 
             app.Run();
         }

@@ -57,10 +57,11 @@ internal sealed class ShipOrder_UCHandler : IRequestHandler<ShipOrder_UCInput, S
             // so a retry can finish the local transition after an ambiguous/failed local commit.
             await _inventory.MarkUnitsSoldAsync(order.Id, units, cancellationToken);
 
-            order.TransitionTo(OrderStatus.SHIPPING, _timeProvider.GetUtcNow());
+            order.TransitionTo(OrderStatus.SHIPPING, _timeProvider.GetUtcNow(), request.ActorId,
+                request.ShippingNote);
             await _orders.UpdateAsync(order, cancellationToken);
 
-            return CreateOutput(order);
+            return CreateOutput(order, true);
         }, cancellationToken);
     }
 
@@ -88,8 +89,8 @@ internal sealed class ShipOrder_UCHandler : IRequestHandler<ShipOrder_UCInput, S
         return units;
     }
 
-    private static ShipOrder_UCOutput CreateOutput(Order order)
+    private static ShipOrder_UCOutput CreateOutput(Order order, bool changed = false)
     {
-        return new ShipOrder_UCOutput(order.Id, order.Status.ToString());
+        return new ShipOrder_UCOutput(order.Id, order.Status.ToString(), changed);
     }
 }

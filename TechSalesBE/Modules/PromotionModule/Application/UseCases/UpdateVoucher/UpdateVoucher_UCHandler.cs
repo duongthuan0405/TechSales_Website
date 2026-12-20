@@ -41,10 +41,10 @@ internal sealed class UpdateVoucher_UCHandler : IRequestHandler<UpdateVoucher_UC
                 throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.UsageLimitTooSmall);
             }
 
-            voucher.Update(input.Code, input.Type, input.Value, input.MaxUsage, input.MinOrderAmount, input.StartDate, input.EndDate, DateTimeOffset.UtcNow);
+            voucher.Update(input.Code, input.Type, input.Value, input.MaxUsage, input.MinOrderAmount, input.StartDate, input.EndDate, DateTimeOffset.UtcNow, input.MaximumDiscountAmount);
             await _vouchers.SaveAsync(voucher, cancellationToken);
             return new UpdateVoucher_UCOutput(voucher.Id, voucher.Code, voucher.Type.ToString(), voucher.Value, voucher.MaxUsage, voucher.UsedCount,
-                voucher.MinOrderAmount, voucher.StartDate, voucher.EndDate, voucher.IsActive, voucher.CreatedAt, voucher.UpdatedAt);
+                voucher.MinOrderAmount, voucher.StartDate, voucher.EndDate, voucher.IsActive, voucher.CreatedAt, voucher.UpdatedAt, voucher.MaximumDiscountAmount);
         }, cancellationToken);
     }
 }

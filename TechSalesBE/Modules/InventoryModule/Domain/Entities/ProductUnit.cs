@@ -26,6 +26,12 @@ internal sealed class ProductUnit
         ChangeStatus(ProductUnitStatus.RESERVED);
     }
 
+    public void ReceiveReturn(string target)
+    {
+        ReturnStockRules.EnsureSold(Status, target);
+        Status = Enum.Parse<ProductUnitStatus>(target);
+    }
+
     public void ReleaseReservation()
     {
         ChangeStatus(ProductUnitStatus.IN_STOCK);

@@ -5,4 +5,6 @@ internal sealed record GetOrdersForManagement_UCOutput(
 
 internal sealed record GetOrdersForManagement_Order(
     Guid Id, Guid UserId, string Status, long TotalProductAmount, long ShippingFee, long DiscountAmount,
-    long TotalAmount, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt);
+    long TotalAmount, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt, List<GetOrdersForManagement_Item> Items);
+
+internal sealed record GetOrdersForManagement_Item(Guid ProductId, long Price, int Quantity);

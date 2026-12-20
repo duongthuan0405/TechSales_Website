@@ -4,4 +4,6 @@ internal sealed record GetMyOrders_UCOutput(List<GetMyOrders_Order> Items, int T
 
 internal sealed record GetMyOrders_Order(
     Guid Id, string Status, long TotalProductAmount, long ShippingFee, long DiscountAmount,
-    long TotalAmount, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt);
+    long TotalAmount, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt, List<GetMyOrders_Item> Items);
+
+internal sealed record GetMyOrders_Item(Guid ProductId, long Price, int Quantity);

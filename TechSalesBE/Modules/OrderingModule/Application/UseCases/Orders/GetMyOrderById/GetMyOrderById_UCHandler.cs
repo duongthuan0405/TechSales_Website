@@ -44,6 +44,8 @@ internal sealed class GetMyOrderById_UCHandler : IRequestHandler<GetMyOrderById_
 
         return new GetMyOrderById_UCOutput(order.Id, order.Status.ToString(), order.TotalProductAmount,
             order.ShippingFee, order.DiscountAmount, order.TotalAmount, order.ShippingAddressSnapshot,
-            order.CreatedAt, order.UpdatedAt, items);
+            order.CreatedAt, order.UpdatedAt, items, order.ApprovedBy, order.ApprovedAt,
+            order.ShippedBy, order.ShippedAt, order.DeliveredBy, order.DeliveredAt,
+            order.CancelledBy, order.CancelledAt, order.ShippingNote);
     }
 }

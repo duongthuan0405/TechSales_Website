@@ -18,57 +18,75 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
-import { VoucherType } from "../../../models/ui_types/voucher";
+import { Voucher, VoucherType } from "../../../models/ui_types/voucher";
+import { VoucherRequest } from "../../../services/voucherService";
+import { format } from 'date-fns';
 import { Loader2 } from "lucide-react";
 import { DatePicker } from '../ui/date-picker';
 
+const optionalPositiveInteger = z.preprocess(value => value === '' || value == null ? null : Number(value),
+  z.number().int('Phải là số nguyên.').positive('Phải lớn hơn 0.').max(Number.MAX_SAFE_INTEGER).nullable());
 const voucherSchema = z.object({
-  code: z.string().min(3, "Mã phải có ít nhất 3 ký tự.").max(20, 'Mã tối đa 20 ký tự.'),
+  code: z.string().trim().min(1, "Vui lòng nhập mã giảm giá.").max(50, 'Mã tối đa 50 ký tự.'),
   type: z.nativeEnum(VoucherType),
-  value: z.coerce.number().min(0.01, "Giá trị giảm phải lớn hơn 0."),
-  maxUsage: z.coerce.number().int('Số lượt sử dụng phải là số nguyên.').min(1, "Số lượt sử dụng tối thiểu là 1."),
-  minOrderAmount: z.coerce.number().min(0, "Giá trị đơn tối thiểu không được âm."),
+  value: z.coerce.number().int('Giá trị giảm phải là số nguyên.').min(1, "Giá trị giảm phải lớn hơn 0.").max(Number.MAX_SAFE_INTEGER),
+  maxUsage: optionalPositiveInteger.refine(value => value == null || value <= 2147483647, 'Số lượt vượt giới hạn cho phép.'),
+  minOrderAmount: z.coerce.number().int('Số tiền phải là số nguyên.').min(0, "Giá trị đơn tối thiểu không được âm.").max(Number.MAX_SAFE_INTEGER),
+  maximumDiscountAmount: optionalPositiveInteger,
   startDate: z.string().optional(),
   endDate: z.string().optional(),
-}).refine(data => !data.startDate || !data.endDate || data.endDate >= data.startDate, {
-  message: 'Ngày kết thúc không được trước ngày bắt đầu.', path: ['endDate'],
+}).refine(data => data.type !== VoucherType.PERCENTAGE || data.value <= 100, {
+  message: 'Phần trăm giảm không được vượt quá 100%.', path: ['value'],
 });
 
 type VoucherFormValues = z.infer<typeof voucherSchema>;
 
 interface VoucherFormProps {
-  onSubmit: (data: any) => void;
+  onSubmit: (data: VoucherRequest) => void;
   isLoading?: boolean;
+  voucher?: Voucher;
 }
 
-export function VoucherForm({ onSubmit, isLoading }: VoucherFormProps) {
+export function VoucherForm({ onSubmit, isLoading, voucher }: VoucherFormProps) {
+  const dateValue = (value?: string) => value ? format(new Date(value), 'yyyy-MM-dd') : '';
   const form = useForm<VoucherFormValues>({
     resolver: zodResolver(voucherSchema) as any,
     defaultValues: {
-      code: "",
-      type: VoucherType.FIXED,
-      value: 1,
-      maxUsage: 100,
-      minOrderAmount: 0,
-      startDate: "",
-      endDate: "",
+      code: voucher?.code ?? "",
+      type: voucher?.type ?? VoucherType.FIXED,
+      value: voucher?.value ?? 1,
+      maxUsage: voucher ? (voucher.maxUsage === Number.MAX_SAFE_INTEGER ? null : voucher.maxUsage) : 100,
+      minOrderAmount: voucher?.minOrderAmount ?? 0,
+      maximumDiscountAmount: voucher?.maximumDiscountAmount ?? null,
+      startDate: dateValue(voucher?.startDate),
+      endDate: dateValue(voucher?.endDate),
     },
   });
 
   const handleFormSubmit = (data: VoucherFormValues) => {
+    if (data.maxUsage != null && data.maxUsage < (voucher?.usedCount ?? 0)) {
+      form.setError('maxUsage', { message: `Không được thấp hơn ${voucher!.usedCount} lượt đã sử dụng.` });
+      return;
+    }
     // Transform empty strings to undefined and convert to ISO string for the API
     const submissionData = {
       ...data,
       code: data.code.toUpperCase(),
-      startDate: data.startDate ? new Date(data.startDate).toISOString() : undefined,
-      endDate: data.endDate ? new Date(data.endDate).toISOString() : undefined,
+      maximumDiscountAmount: data.type === VoucherType.PERCENTAGE ? data.maximumDiscountAmount : null,
+      startDate: data.startDate ? (!form.formState.dirtyFields.startDate && voucher?.startDate ? voucher.startDate : new Date(data.startDate).toISOString()) : undefined,
+      endDate: data.endDate ? (!form.formState.dirtyFields.endDate && voucher?.endDate ? voucher.endDate : new Date(data.endDate).toISOString()) : undefined,
     };
+    if (submissionData.startDate && submissionData.endDate && Date.parse(submissionData.endDate) <= Date.parse(submissionData.startDate)) {
+      form.setError('endDate', { message: 'Ngày kết thúc phải sau ngày bắt đầu.' });
+      return;
+    }
     onSubmit(submissionData);
   };
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-4">
+        <fieldset disabled={isLoading} className="space-y-4">
         <FormField
           control={form.control}
           name="code"
@@ -90,7 +108,7 @@ export function VoucherForm({ onSubmit, isLoading }: VoucherFormProps) {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Loại giảm giá</FormLabel>
-                <Select onValueChange={field.onChange} value={field.value}>
+                <Select onValueChange={value => { field.onChange(value); if (value === VoucherType.FIXED) form.setValue('maximumDiscountAmount', null, { shouldValidate: true }); }} value={field.value} disabled={isLoading}>
                   <FormControl>
                     <SelectTrigger>
                       <SelectValue placeholder="Chọn loại" />
@@ -112,7 +130,7 @@ export function VoucherForm({ onSubmit, isLoading }: VoucherFormProps) {
               <FormItem>
                 <FormLabel>Giá trị giảm</FormLabel>
                 <FormControl>
-                  <Input type="number" step="0.01" {...field} />
+                  <Input type="number" min="1" step="1" max={form.watch('type') === VoucherType.PERCENTAGE ? 100 : undefined} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -126,9 +144,9 @@ export function VoucherForm({ onSubmit, isLoading }: VoucherFormProps) {
             name="maxUsage"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Lượt sử dụng tối đa</FormLabel>
+                <FormLabel>Lượt sử dụng tối đa (tùy chọn)</FormLabel>
                 <FormControl>
-                  <Input type="number" {...field} />
+                  <Input type="number" min={Math.max(1, voucher?.usedCount ?? 0)} step="1" placeholder="Để trống nếu không giới hạn" {...field} value={field.value ?? ''} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -141,13 +159,23 @@ export function VoucherForm({ onSubmit, isLoading }: VoucherFormProps) {
               <FormItem>
                 <FormLabel>Giá trị đơn tối thiểu (VND)</FormLabel>
                 <FormControl>
-                  <Input type="number" step="0.01" {...field} />
+                  <Input type="number" min="0" step="1" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
             )}
           />
         </div>
+
+        {form.watch('type') === VoucherType.PERCENTAGE && <FormField
+          control={form.control} name="maximumDiscountAmount"
+          render={({ field }) => <FormItem>
+            <FormLabel>Số tiền giảm tối đa (VND, tùy chọn)</FormLabel>
+            <FormControl><Input type="number" min="1" step="1" placeholder="Để trống nếu không giới hạn" {...field} value={field.value ?? ''} /></FormControl>
+            <p className="text-xs text-muted-foreground">Tiền giảm theo phần trăm sẽ không vượt quá mức này.</p>
+            <FormMessage />
+          </FormItem>}
+        />}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormField
@@ -181,9 +209,10 @@ export function VoucherForm({ onSubmit, isLoading }: VoucherFormProps) {
         <div className="flex justify-end pt-4">
           <Button type="submit" disabled={isLoading} className="w-full">
             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Tạo mã giảm giá
+            {voucher ? 'Lưu thay đổi' : 'Tạo mã giảm giá'}
           </Button>
         </div>
+        </fieldset>
       </form>
     </Form>
   );

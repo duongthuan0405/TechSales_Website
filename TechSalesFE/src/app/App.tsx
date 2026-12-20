@@ -1,3 +1,12 @@
+import { OrdersPage, OrderDetailPage } from './pages/operations/OrdersPage';
+import { AfterSalePage } from './pages/operations/AfterSalePage';
+import { FinancePage } from './pages/operations/FinancePage';
+import { PaymentResultPage } from './pages/operations/PaymentResultPage';
+import { ReviewsPage } from './pages/operations/ReviewsPage';
+import { NotificationsPage } from './pages/operations/NotificationsPage';
+import { ReportsPage } from './pages/operations/ReportsPage';
+import { ActivityLogsPage } from './pages/operations/ActivityLogsPage';
+import { StaffWorkPage } from './pages/sales/StaffWorkPage';
 import { UnavailableFeature } from './components/UnavailableFeature';
 import { ShippingFeeManagementPage } from './pages/business/ShippingFeeManagementPage';
 
@@ -23,9 +32,7 @@ import { StaffManagementPage } from './pages/business/StaffManagementPage';
 import { ProductManagementPage } from './pages/business/ProductManagementPage';
 import { CatalogManagementPage } from './pages/business/CatalogManagementPage';
 import { VoucherManagementPage } from './pages/business/VoucherManagementPage';
-import { TechnicalDashboardPage } from './pages/technical/TechnicalDashboardPage';
 import { UserManagementPage } from './pages/technical/UserManagementPage';
-import { SystemLogsPage } from './pages/technical/SystemLogsPage';
 import { Button } from './components/ui/button';
 import { Toaster } from 'sonner';
 import { Loader2 } from 'lucide-react';
@@ -63,6 +70,7 @@ function AppContent() {
               <Route path="/customer" element={<HomePage />} />
               <Route path="/customer/products" element={<ProductCatalogPage />} />
               <Route path="/customer/products/:id" element={<ProductDetailPage />} />
+              <Route path="/payment-result" element={<PaymentResultPage />} />
               <Route path="*" element={<Navigate to="/auth/login" replace />} />
             </Routes>
           </DashboardLayout>
@@ -74,7 +82,7 @@ function AppContent() {
   const roleBasedDefaultPath: Record<string, string> = {
     Customer: '/customer',
     Staff: '/sales',
-    'Business Admin': '/business',
+    'Business Admin': '/business/reports',
     'Technical Admin': '/technical/users',
   };
 
@@ -99,6 +107,7 @@ function AppContent() {
       <Routes>
         {/* Default Redirect */}
         <Route path="/" element={<Navigate to={roleBasedDefaultPath[user.role]} replace />} />
+        <Route path="/payment-result" element={<PaymentResultPage />} />
 
         {/* Redirect auth pages to home if already logged in */}
         <Route path="/auth/*" element={<Navigate to="/" replace />} />
@@ -111,11 +120,14 @@ function AppContent() {
             <Route path="/customer/products/:id" element={<ProductDetailPage />} />
             <Route path="/customer/cart" element={<ShoppingCartPage />} />
             <Route path="/customer/checkout" element={<CheckoutPage />} />
-            <Route path="/customer/order-success" element={<UnavailableFeature title="Đặt hàng" />} />
-            <Route path="/customer/orders" element={<UnavailableFeature title="Quản lý đơn hàng" />} />
-            <Route path="/customer/orders/:id" element={<UnavailableFeature title="Chi tiết đơn hàng" />} />
-            <Route path="/customer/returns" element={<UnavailableFeature title="Yêu cầu hoàn trả" />} />
-            <Route path="/customer/repairs" element={<UnavailableFeature title="Sửa chữa" />} />
+            <Route path="/customer/order-success" element={<Navigate to="/customer/orders" replace />} />
+            <Route path="/customer/orders" element={<OrdersPage />} />
+            <Route path="/customer/notifications" element={<NotificationsPage />} />
+            <Route path="/customer/orders/:id" element={<OrderDetailPage />} />
+            <Route path="/customer/returns" element={<AfterSalePage kind="returns" />} />
+            <Route path="/customer/repairs" element={<AfterSalePage kind="repairs" />} />
+            <Route path="/customer/returns/:id" element={<AfterSalePage kind="returns" />} />
+            <Route path="/customer/repairs/:id" element={<AfterSalePage kind="repairs" />} />
             <Route path="/customer/profile" element={<ProfilePage />} />
             <Route path="/customer/change-password" element={<Navigate to="/customer/profile" replace />} />
             <Route path="/customer/addresses" element={<AddressBookPage />} />
@@ -125,15 +137,20 @@ function AppContent() {
         {/* Sales Routes */}
         {user.role === 'Staff' && (
           <>
-            <Route path="/sales" element={<UnavailableFeature title="Tổng quan" />} />
+            <Route path="/sales" element={<StaffWorkPage />} />
+            <Route path="/sales/notifications" element={<NotificationsPage />} />
+            <Route path="/sales/returns/:id" element={<AfterSalePage kind="returns" management base="/sales" />} />
+            <Route path="/sales/repairs/:id" element={<AfterSalePage kind="repairs" management base="/sales" />} />
+            <Route path="/sales/payments" element={<FinancePage base="/sales" />} />
+            <Route path="/sales/refunds" element={<FinancePage refunds base="/sales" />} />
             <Route path="/sales/profile" element={<ProfilePage />} />
             <Route path="/sales/change-password" element={<Navigate to="/sales/profile" replace />} />
             <Route path="/sales/inventory" element={<Navigate to="/sales/products" replace />} />
-            <Route path="/sales/orders" element={<UnavailableFeature title="Quản lý đơn hàng" />} />
-            <Route path="/sales/orders/:id" element={<UnavailableFeature title="Chi tiết đơn hàng" />} />
-            <Route path="/sales/returns" element={<UnavailableFeature title="Quản lý hoàn trả" />} />
-            <Route path="/sales/repairs" element={<UnavailableFeature title="Quản lý sửa chữa" />} />
-            <Route path="/sales/reviews" element={<UnavailableFeature title="Quản lý đánh giá" />} />
+            <Route path="/sales/orders" element={<OrdersPage management base="/sales" />} />
+            <Route path="/sales/orders/:id" element={<OrderDetailPage management />} />
+            <Route path="/sales/returns" element={<AfterSalePage kind="returns" management base="/sales" />} />
+            <Route path="/sales/repairs" element={<AfterSalePage kind="repairs" management base="/sales" />} />
+            <Route path="/sales/reviews" element={<ReviewsPage />} />
             <Route path="/sales/products" element={<ProductManagementPage readOnly={true} />} />
             <Route path="/sales/products/:id" element={<StaffProductDetailPage />} />
             <Route path="/sales/customers" element={<CustomerManagementPage />} />
@@ -143,7 +160,8 @@ function AppContent() {
         {/* Business Routes */}
         {user.role === 'Business Admin' && (
           <>
-            <Route path="/business" element={<UnavailableFeature title="Tổng quan" />} />
+            <Route path="/business" element={<Navigate to="/business/reports" replace />} />
+            <Route path="/business/notifications" element={<NotificationsPage />} />
             <Route path="/business/products" element={<CatalogManagementPage />} />
             <Route path="/business/shipping-fees" element={<ShippingFeeManagementPage />} />
             <Route path="/business/inventory" element={<Navigate to="/business/products" replace />} />
@@ -152,8 +170,16 @@ function AppContent() {
             <Route path="/business/customers" element={<CustomerManagementPage />} />
             <Route path="/business/staff" element={<StaffManagementPage />} />
             <Route path="/business/vouchers" element={<VoucherManagementPage />} />
-            <Route path="/business/reports" element={<UnavailableFeature title="Báo cáo" />} />
-            <Route path="/business/orders/:id" element={<UnavailableFeature title="Chi tiết đơn hàng" />} />
+            <Route path="/business/reports" element={<ReportsPage />} />
+            <Route path="/business/orders/:id" element={<OrderDetailPage management />} />
+            <Route path="/business/orders" element={<OrdersPage management base="/business" />} />
+            <Route path="/business/returns" element={<AfterSalePage kind="returns" management base="/business" />} />
+            <Route path="/business/repairs" element={<AfterSalePage kind="repairs" management base="/business" />} />
+            <Route path="/business/reviews" element={<ReviewsPage />} />
+            <Route path="/business/returns/:id" element={<AfterSalePage kind="returns" management base="/business" />} />
+            <Route path="/business/repairs/:id" element={<AfterSalePage kind="repairs" management base="/business" />} />
+            <Route path="/business/payments" element={<FinancePage base="/business" />} />
+            <Route path="/business/refunds" element={<FinancePage refunds base="/business" />} />
             <Route path="/business/profile" element={<ProfilePage />} />
             <Route path="/business/change-password" element={<Navigate to="/business/profile" replace />} />
           </>
@@ -162,7 +188,19 @@ function AppContent() {
         {/* Technical Routes */}
         {user.role === 'Technical Admin' && (
           <>
-            <Route path="/technical" element={<TechnicalDashboardPage />} />
+            <Route path="/technical" element={<ReportsPage />} />
+            <Route path="/technical/notifications" element={<NotificationsPage />} />
+            <Route path="/technical/orders" element={<OrdersPage management base="/technical" />} />
+            <Route path="/technical/returns" element={<AfterSalePage kind="returns" management base="/technical" />} />
+            <Route path="/technical/repairs" element={<AfterSalePage kind="repairs" management base="/technical" />} />
+            <Route path="/technical/reviews" element={<ReviewsPage />} />
+            <Route path="/technical/orders/:id" element={<OrderDetailPage management />} />
+            <Route path="/technical/reports" element={<ReportsPage />} />
+            <Route path="/business/vouchers" element={<VoucherManagementPage />} />
+            <Route path="/technical/returns/:id" element={<AfterSalePage kind="returns" management base="/technical" />} />
+            <Route path="/technical/repairs/:id" element={<AfterSalePage kind="repairs" management base="/technical" />} />
+            <Route path="/technical/payments" element={<FinancePage base="/technical" />} />
+            <Route path="/technical/refunds" element={<FinancePage refunds base="/technical" />} />
             <Route path="/technical/profile" element={<ProfilePage />} />
             <Route path="/technical/change-password" element={<Navigate to="/technical/profile" replace />} />
             <Route path="/business/categories" element={<Navigate to="/business/products?tab=categories" replace />} />
@@ -171,7 +209,8 @@ function AppContent() {
             <Route path="/business/inventory" element={<Navigate to="/business/products" replace />} />
             <Route path="/business/products/:id" element={<StaffProductDetailPage />} />
             <Route path="/technical/users" element={<UserManagementPage />} />
-            <Route path="/technical/logs" element={<SystemLogsPage />} />
+            <Route path="/technical/logs" element={<ActivityLogsPage />} />
+            <Route path="/technical/permissions" element={<Navigate to="/technical/users" replace />} />
           </>
         )}
 

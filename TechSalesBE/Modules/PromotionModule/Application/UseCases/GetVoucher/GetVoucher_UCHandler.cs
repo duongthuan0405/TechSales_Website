@@ -24,6 +24,6 @@ internal sealed class GetVoucherForCustomer_UCHandler : IRequestHandler<GetVouch
         }
 
         return new GetVoucherForCustomer_UCOutput(voucher.Id, voucher.Code, voucher.Type.ToString(), voucher.Value, voucher.MaxUsage, voucher.UsedCount,
-                voucher.MinOrderAmount, voucher.StartDate, voucher.EndDate, voucher.IsActive, voucher.CreatedAt, voucher.UpdatedAt);
+                voucher.MinOrderAmount, voucher.StartDate, voucher.EndDate, voucher.IsActive, voucher.CreatedAt, voucher.UpdatedAt, voucher.MaximumDiscountAmount);
     }
 }

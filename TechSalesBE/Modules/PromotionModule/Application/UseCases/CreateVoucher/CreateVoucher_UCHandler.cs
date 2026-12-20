@@ -30,10 +30,10 @@ internal sealed class CreateVoucher_UCHandler : IRequestHandler<CreateVoucher_UC
                 throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.DuplicateCode);
             }
 
-            Voucher voucher = Voucher.Create(input.Code, input.Type, input.Value, input.MaxUsage, input.MinOrderAmount, input.StartDate, input.EndDate, DateTimeOffset.UtcNow);
+            Voucher voucher = Voucher.Create(input.Code, input.Type, input.Value, input.MaxUsage, input.MinOrderAmount, input.StartDate, input.EndDate, DateTimeOffset.UtcNow, input.MaximumDiscountAmount);
             await _vouchers.SaveAsync(voucher, cancellationToken);
             return new CreateVoucher_UCOutput(voucher.Id, voucher.Code, voucher.Type.ToString(), voucher.Value, voucher.MaxUsage, voucher.UsedCount,
-                voucher.MinOrderAmount, voucher.StartDate, voucher.EndDate, voucher.IsActive, voucher.CreatedAt, voucher.UpdatedAt);
+                voucher.MinOrderAmount, voucher.StartDate, voucher.EndDate, voucher.IsActive, voucher.CreatedAt, voucher.UpdatedAt, voucher.MaximumDiscountAmount);
         }, cancellationToken);
     }
 }

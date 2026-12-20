@@ -8,6 +8,7 @@ import { LocationFields } from '../../components/customer/LocationFields';
 import { toast } from 'sonner';
 import { CheckCircle2, MapPin } from 'lucide-react';
 import { Badge } from '../../components/ui/badge';
+import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 
 const empty = { province: '', provinceCode: '', ward: '', wardCode: '', detail: '', isDefault: false };
 export function AddressBookPage() {
@@ -17,6 +18,7 @@ export function AddressBookPage() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Address>();
   const [form, setForm] = useState(empty);
+  const [confirmAction, setConfirmAction] = useState<{ title: string; description: string; confirmText: string; variant: 'info' | 'destructive'; run: () => Promise<unknown> } | null>(null);
   const busy = create.isPending || update.isPending || remove.isPending || setDefault.isPending;
   const start = (address?: Address) => {
     setEditing(address); setForm(address ? { ...empty, ...address } : empty); setOpen(true);
@@ -38,20 +40,20 @@ export function AddressBookPage() {
       <p className={address.isDefault ? 'font-medium' : undefined}>{address.detail}, {address.ward}, {address.province}</p>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" disabled={busy} onClick={() => start(address)}>Sửa</Button>
-        {!address.isDefault && <Button variant="outline" disabled={busy} onClick={() => setDefault.mutate(address.id, { onError: showError })}>Đặt mặc định</Button>}
-        <Button variant="outline" disabled={busy} onClick={() => {
-          if (confirm('Xóa địa chỉ này?')) remove.mutate(address.id, { onError: showError });
-        }}>Xóa</Button>
+        {!address.isDefault && <Button variant="outline" disabled={busy} onClick={() => setConfirmAction({ title: 'Xác nhận địa chỉ mặc định', description: `Dùng địa chỉ ${address.detail}, ${address.ward} làm mặc định?`, confirmText: 'Đặt mặc định', variant: 'info', run: () => setDefault.mutateAsync(address.id) })}>Đặt mặc định</Button>}
+        <Button variant="outline" disabled={busy} onClick={() => setConfirmAction({ title: 'Xác nhận xóa địa chỉ', description: `Xóa địa chỉ ${address.detail}, ${address.ward}?`, confirmText: 'Xóa địa chỉ', variant: 'destructive', run: () => remove.mutateAsync(address.id) })}>Xóa</Button>
       </div>
     </div>)}
-    <Modal open={open} onOpenChange={setOpen} title={editing ? 'Sửa địa chỉ' : 'Thêm địa chỉ'}>
-      <form className="space-y-4" onSubmit={async event => {
+    <Modal open={open} onOpenChange={nextOpen => { if (!confirmAction) setOpen(nextOpen); }} title={editing ? 'Sửa địa chỉ' : 'Thêm địa chỉ'}>
+      <form className="space-y-4" onSubmit={event => {
         event.preventDefault();
-        try {
-          if (editing) await update.mutateAsync({ id: editing.id, updates: form });
-          else await create.mutateAsync(form);
-          setOpen(false); toast.success('Đã lưu địa chỉ.');
-        } catch (error) { showError(error as Error); }
+        setConfirmAction({ title: editing ? 'Xác nhận sửa địa chỉ' : 'Xác nhận thêm địa chỉ',
+          description: `Lưu địa chỉ ${form.detail}, ${form.ward}, ${form.province}?`,
+          confirmText: 'Lưu địa chỉ', variant: 'info', run: async () => {
+            if (editing) await update.mutateAsync({ id: editing.id, updates: form });
+            else await create.mutateAsync(form);
+            setOpen(false); toast.success('Đã lưu địa chỉ.');
+          } });
       }}>
         <LocationFields value={form} onChange={patch => setForm(previous => ({ ...previous, ...patch }))} />
         <label className="block text-sm">Địa chỉ chi tiết<Input required value={form.detail}
@@ -61,5 +63,9 @@ export function AddressBookPage() {
         <Button disabled={busy || !form.wardCode} type="submit">{busy ? 'Đang lưu…' : 'Lưu địa chỉ'}</Button>
       </form>
     </Modal>
+    <ConfirmDialog open={confirmAction !== null} onOpenChange={nextOpen => { if (!nextOpen) setConfirmAction(null); }}
+      title={confirmAction?.title ?? ''} description={confirmAction?.description ?? ''}
+      confirmText={confirmAction?.confirmText} variant={confirmAction?.variant} busy={busy}
+      onConfirm={async () => { if (!confirmAction) return; try { await confirmAction.run(); } catch (error) { showError(error as Error); throw error; } }} />
   </div>;
 }

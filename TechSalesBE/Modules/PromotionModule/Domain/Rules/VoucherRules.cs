@@ -62,15 +62,20 @@ internal static class VoucherRules
         return !minimumOrderAmount.HasValue || minimumOrderAmount.Value >= PromotionLimits.MinimumOrderAmount;
     }
 
+    public static bool ValidMaximumDiscount(string? type, long? amount)
+    {
+        return !amount.HasValue || (string.Equals(type, nameof(VoucherType.PERCENT), StringComparison.OrdinalIgnoreCase) && amount.Value > 0);
+    }
+
     public static bool ValidDateRange(DateTimeOffset? startDate, DateTimeOffset? endDate)
     {
         return !startDate.HasValue || !endDate.HasValue || endDate.Value > startDate.Value;
     }
 
     public static bool ValidDefinition(string code, string type, long? value, int? maximumUsage,
-        long? minimumOrderAmount, DateTimeOffset? startDate, DateTimeOffset? endDate)
+        long? minimumOrderAmount, DateTimeOffset? startDate, DateTimeOffset? endDate, long? maximumDiscountAmount = null)
     {
-        return ValidCode(code) && ValidType(type) && ValidValue(type, value)
+        return ValidMaximumDiscount(type, maximumDiscountAmount) && ValidCode(code) && ValidType(type) && ValidValue(type, value)
             && ValidMaximumUsage(maximumUsage) && ValidMinimumOrder(minimumOrderAmount)
             && ValidDateRange(startDate, endDate);
     }

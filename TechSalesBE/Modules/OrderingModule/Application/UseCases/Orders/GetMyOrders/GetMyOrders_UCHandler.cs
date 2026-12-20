@@ -20,7 +20,8 @@ internal sealed class GetMyOrders_UCHandler : IRequestHandler<GetMyOrders_UCInpu
         OrderPage page = await _orders.GetPageAsync(filter, cancellationToken);
         List<GetMyOrders_Order> items = page.Items.Select(order => new GetMyOrders_Order(
             order.Id, order.Status.ToString(), order.TotalProductAmount, order.ShippingFee, order.DiscountAmount,
-            order.TotalAmount, order.CreatedAt, order.UpdatedAt)).ToList();
+            order.TotalAmount, order.CreatedAt, order.UpdatedAt,
+            order.Items.Select(item => new GetMyOrders_Item(item.ProductId, item.Price, item.Quantity)).ToList())).ToList();
         return new GetMyOrders_UCOutput(items, page.TotalCount, input.PageNumber, input.PageSize);
     }
 }

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using CommonModule.BusinessExceptions;
 using MediatR;
 using OrderingModule.Application.Exceptions;
@@ -18,26 +19,31 @@ internal sealed class CancelOrderForManagement_UCHandler :
     private readonly IOrderingInventory _inventory;
     private readonly IOrderingPromotions _promotions;
     private readonly TimeProvider _timeProvider;
+    private readonly IOrderingCancellationPayments _cancellationPayments;
+    private readonly ILogger<CancelOrderForManagement_UCHandler> _logger;
 
     public CancelOrderForManagement_UCHandler(
         IOrderRepository orders,
         IExecuteAtomically executeAtomically,
         IOrderingInventory inventory,
         IOrderingPromotions promotions,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider, IOrderingCancellationPayments cancellationPayments,
+        ILogger<CancelOrderForManagement_UCHandler> logger)
     {
         _orders = orders;
         _executeAtomically = executeAtomically;
         _inventory = inventory;
         _promotions = promotions;
         _timeProvider = timeProvider;
+        _cancellationPayments = cancellationPayments;
+        _logger = logger;
     }
 
-    public Task<CancelOrderForManagement_UCOutput> Handle(
+    public async Task<CancelOrderForManagement_UCOutput> Handle(
         CancelOrderForManagement_UCInput request,
         CancellationToken cancellationToken)
     {
-        return _executeAtomically.ExecuteAtomicallyAsync(async () =>
+        CancelOrderForManagement_UCOutput output = await _executeAtomically.ExecuteAtomicallyAsync(async () =>
         {
             Order? order = await _orders.GetByIdForUpdateAsync(request.OrderId, cancellationToken);
             if (order == null)
@@ -59,15 +65,25 @@ internal sealed class CancelOrderForManagement_UCHandler :
             await _inventory.ReleaseAsync(order.Id, cancellationToken);
             await _promotions.RestoreUsageAsync(order.Id, cancellationToken);
 
-            order.TransitionTo(OrderStatus.CANCELLED, _timeProvider.GetUtcNow());
+            order.TransitionTo(OrderStatus.CANCELLED, _timeProvider.GetUtcNow(), request.ActorId);
             await _orders.UpdateAsync(order, cancellationToken);
 
-            return CreateOutput(order);
+            return CreateOutput(order, true);
         }, cancellationToken);
+        try
+        {
+            await _cancellationPayments.ReconcileAsync(request.OrderId, cancellationToken);
+        }
+        catch (Exception error)
+        {
+            // Cancellation is already committed. The reconciliation worker retries from persisted data.
+            _logger.LogError(error, "Order {OrderId} cancelled; payment reconciliation will retry.", request.OrderId);
+        }
+        return output;
     }
 
-    private static CancelOrderForManagement_UCOutput CreateOutput(Order order)
+    private static CancelOrderForManagement_UCOutput CreateOutput(Order order, bool changed = false)
     {
-        return new CancelOrderForManagement_UCOutput(order.Id, order.Status.ToString());
+        return new CancelOrderForManagement_UCOutput(order.Id, order.Status.ToString(), changed);
     }
 }

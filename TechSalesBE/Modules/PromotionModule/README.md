@@ -1,6 +1,6 @@
 # Promotion — quản trị voucher
 
-Các API dưới đây chỉ cho Business Admin và Technical Admin truy cập, khai báo trực tiếp `[Authorize(Roles = RoleAccess.Administrators)]` tại Controller. Không dùng policy nhóm role. Chưa triển khai API dành cho khách hàng hoặc tích hợp Ordering.
+Các API quản trị dưới đây chỉ cho Business Admin và Technical Admin truy cập, khai báo trực tiếp `[Authorize(Roles = RoleAccess.Administrators)]` tại Controller. Không dùng policy nhóm role. Ordering đọc và ghi nhận sử dụng voucher qua contract IOrderVouchers, nối bằng OrderingPromotionsAdapter tại WebAPI.
 
 | Method | Route | Chức năng |
 |---|---|---|
@@ -19,6 +19,7 @@ Body tạo/sửa:
   "value": 10,
   "maxUsage": 100,
   "minOrderAmount": 500000,
+  "maximumDiscountAmount": 200000,
   "startDate": "2026-12-01T00:00:00Z",
   "endDate": "2026-12-31T23:59:59Z"
 }
@@ -26,7 +27,17 @@ Body tạo/sửa:
 
 Code, Type và Value bắt buộc xuất hiện trong JSON. Code được trim và viết hoa, duy nhất không phân biệt hoa/thường, tối đa PromotionLimits.VoucherCodeMaxLength. Type là FIXED hoặc PERCENT, không phân biệt hoa/thường; Value là số nguyên dương theo schema bigint, phần trăm không vượt PromotionLimits.MaximumPercent.
 
-Các trường nullable vẫn được lưu null nếu bỏ trống, không tự điền dữ liệu. Nếu cấu hình MaxUsage thì phải dương và không thấp hơn UsedCount; MinOrderAmount không âm. Nếu có cả hai ngày thì EndDate phải sau StartDate. Thời điểm được đổi về UTC trước khi ghi PostgreSQL. Cách diễn giải các trường null khi áp dụng vào đơn hàng sẽ được xử lý trong phạm vi nghiệp vụ đặt hàng sau này.
+`MaximumDiscountAmount` là mức tiền giảm tối đa cho PERCENT, phải lớn hơn 0 nếu được cấu hình; null nghĩa là không giới hạn. FIXED phải để trường này null. API tạo/sửa và danh sách/chi tiết đều hỗ trợ trường này. PUT bỏ trường này hoặc gửi null sẽ xóa mức giới hạn hiện tại.
+
+Ví dụ trên: tổng tiền hàng trước giảm giá phải đạt 500.000đ, không cộng phí giao hàng. Tiền giảm = min(floor(tiền hàng × 10 / 100), 200.000). Đơn 1.000.000đ giảm 100.000đ; đơn 5.000.000đ giảm 200.000đ. Order preview/tạo đơn và Promotion ghi nhận lượt dùng áp dụng cùng mức giới hạn; không thay đổi giá trị đã chốt của đơn cũ.
+
+Đã thêm migration `ADD_cl_MaximumDiscountAmount_tb_Voucher`, chỉ thêm cột bigint nullable; voucher cũ giữ null. Chưa chạy migration lên database. Từ thư mục gốc dự án:
+
+```powershell
+dotnet ef database update --project TechSalesBE/Modules/PromotionModule -- --environment Development
+```
+
+Các trường nullable vẫn được lưu null nếu bỏ trống, không tự điền dữ liệu. Nếu cấu hình MaxUsage thì phải dương và không thấp hơn UsedCount; MinOrderAmount không âm. Nếu có cả hai ngày thì EndDate phải sau StartDate. Thời điểm được đổi về UTC trước khi ghi PostgreSQL. Khi áp dụng voucher, MinOrderAmount null tương đương 0; MaximumDiscountAmount null nghĩa là không giới hạn mức giảm.
 
 Sửa cấu hình giữ nguyên Id, CreatedAt, UsedCount, IsActive và các liên kết OrderVoucher. Sửa voucher đã ngừng không tự kích hoạt lại. Ngừng voucher có thể gọi lại; không xóa dữ liệu, không giảm lượt đã dùng và không thay đổi đơn hàng.
 
@@ -38,4 +49,4 @@ Handler dùng IExecuteAtomically tại Application/Services; implementation Infr
 dotnet test TechSalesBE/Tests/PromotionModule.Tests/PromotionModule.Tests.csproj
 ```
 
-Test dùng database trong bộ nhớ, không kết nối database thật. Không thêm/chạy migration cho phần này. Chưa tính tiền giảm, kiểm tra voucher khả dụng cho khách, tăng UsedCount hoặc ghi OrderVoucher từ luồng đặt hàng.
+Test dùng database trong bộ nhớ, không kết nối database thật. Bộ ModuleContracts.Tests bổ sung kiểm tra lưu mức giới hạn, contract/adapter sang Order và công thức ghi nhận sử dụng voucher. Chưa chạy migration lên database thật.

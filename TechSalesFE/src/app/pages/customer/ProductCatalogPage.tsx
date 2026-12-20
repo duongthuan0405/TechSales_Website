@@ -233,6 +233,7 @@ export function ProductCatalogPage() {
                   alt={product.name}
                   className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 grayscale-[0.3] group-hover:grayscale-0"
                 />
+                {product.stock === 0 && <Badge variant="danger" className="absolute left-3 top-3 z-10 rounded-md px-3 py-1 text-[10px] font-bold uppercase tracking-wide shadow-sm">Hết hàng</Badge>}
                 <div className="absolute right-3 top-3">
                   <Badge className="bg-primary text-primary-foreground border-none font-bold text-[8px] uppercase tracking-wider px-2 py-0.5 rounded-md">
                     {product.categoryName}

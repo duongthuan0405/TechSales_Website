@@ -18,7 +18,7 @@ internal sealed class OrderingPromotionsAdapter : IOrderingPromotions
         int remaining = row.MaxUsage.HasValue ? Math.Max(0, row.MaxUsage.Value - row.UsedCount) : int.MaxValue - row.UsedCount;
         string kind = row.Kind == "PERCENT" ? "PERCENTAGE" : row.Kind;
         return new OrderingVoucher(row.Id, row.Code, row.IsActive, row.StartsAt ?? DateTimeOffset.MinValue,
-            row.EndsAt ?? DateTimeOffset.MaxValue, remaining, row.MinimumAmount, kind, row.Value, null, "PRODUCT");
+            row.EndsAt ?? DateTimeOffset.MaxValue, remaining, row.MinimumAmount, kind, row.Value, row.MaximumDiscountAmount, "PRODUCT");
     }
     public Task UseAsync(Guid voucherId, Guid orderId, Guid customerId, long productAmount, long discountAmount, CancellationToken cancellationToken)
     {

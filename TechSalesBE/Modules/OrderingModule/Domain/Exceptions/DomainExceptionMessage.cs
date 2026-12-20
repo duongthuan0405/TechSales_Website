@@ -2,6 +2,7 @@ namespace OrderingModule.Domain.Exceptions;
 
 internal static partial class DomainExceptionMessage
 {
+    public const string CustomerCancellationNotAllowed = "Chỉ được tự hủy đơn đang chờ duyệt. Vui lòng liên hệ cửa hàng nếu đơn đã được xử lý.";
     public const string ApprovedSerialsCannotChange = "Không được thay đổi serial của đơn đã duyệt.";
     // OrderItemUnit và Order Lifecycle
     public const string InvalidOrderItemUnit = "Thông tin serial của sản phẩm không hợp lệ.";
@@ -17,4 +18,5 @@ internal static partial class DomainExceptionMessage
     public const string InvalidAmount = "Giá, số lượng hoặc các khoản tiền của đơn hàng không hợp lệ.";
     public const string AmountOverflow = "Số tiền đơn hàng vượt giới hạn cho phép.";
     public const string InvalidSnapshot = "Thông tin địa chỉ giao hàng không hợp lệ.";
+    public const string InvalidShippingNote = "Ghi chú giao hàng không được vượt quá 500 ký tự.";
 }

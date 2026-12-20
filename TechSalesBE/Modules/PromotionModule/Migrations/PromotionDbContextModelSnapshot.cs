@@ -84,6 +84,9 @@ namespace PromotionModule.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("MaxUsage");
 
+                    b.Property<long?>("MaximumDiscountAmount")
+                        .HasColumnType("bigint");
+
                     b.Property<long?>("MinOrderAmount")
                         .HasColumnType("bigint")
                         .HasColumnName("MinOrderAmount");

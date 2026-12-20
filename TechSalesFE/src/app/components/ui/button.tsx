@@ -13,11 +13,11 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
         success:
-          "bg-emerald-500 text-white hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-700",
+          "bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:ring-emerald-500/30 dark:bg-emerald-600 dark:hover:bg-emerald-700",
         warning:
-          "bg-amber-500 text-white hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-700",
+          "border border-amber-300 bg-amber-100 text-amber-950 hover:bg-amber-200 focus-visible:ring-amber-500/30 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200 dark:hover:bg-amber-900",
         info:
-          "bg-sky-500 text-white hover:bg-sky-600 dark:bg-sky-600 dark:hover:bg-sky-700",
+          "bg-blue-600 text-white hover:bg-blue-700 focus-visible:ring-blue-500/30 dark:bg-blue-600 dark:hover:bg-blue-700",
         danger:
           "bg-destructive text-white hover:bg-destructive/90 dark:bg-destructive/60",
         pending:

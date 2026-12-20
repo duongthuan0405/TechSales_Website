@@ -97,6 +97,8 @@ public static class ModuleRegistration
             };
         });
         services.AddScoped<AuthModule.Contracts.IUserProfiles, AuthModule.Infrastructure.Services.UserProfiles>();
+        services.AddScoped<AuthModule.Contracts.INotificationAudience, AuthModule.Infrastructure.Services.NotificationAudience>();
+        services.AddScoped<AuthModule.Contracts.IActorProfiles, AuthModule.Infrastructure.Services.ActorProfiles>();
         return services;
     }
 }

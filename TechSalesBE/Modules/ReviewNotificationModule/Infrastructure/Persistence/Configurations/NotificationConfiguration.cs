@@ -16,6 +16,8 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         builder.Property(e => e.Content).HasColumnName("Content").HasColumnType("text").IsRequired(false);
         builder.Property(e => e.IsRead).HasColumnName("IsRead").HasColumnType("boolean").IsRequired(false).HasDefaultValue(false);
         builder.Property(e => e.RefTo).HasColumnName("RefTo").HasColumnType("uuid").IsRequired(false);
+        builder.Property(e => e.Kind).HasColumnName("Kind").HasMaxLength(30).IsRequired(false);
         builder.Property(e => e.CreatedAt).HasColumnName("CreatedAt").HasColumnType("timestamp with time zone").IsRequired(false);
+        builder.HasIndex(e => new { e.UserId, e.CreatedAt });
     }
 }

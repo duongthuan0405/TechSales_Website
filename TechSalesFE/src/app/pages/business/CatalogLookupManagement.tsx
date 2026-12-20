@@ -13,6 +13,7 @@ import { Card, CardContent } from '../../components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog';
 import { ListPagination } from '../../components/ui/list-pagination';
+import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 
 export function CatalogLookupManagement({ kind }: { kind: 'brands' | 'categories' }) {
   const title = kind === 'brands' ? 'thương hiệu' : 'danh mục';
@@ -23,6 +24,7 @@ export function CatalogLookupManagement({ kind }: { kind: 'brands' | 'categories
 
 
   const [open, setOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [editingId, setEditingId] = useState<string>();
   const [name, setName] = useState('');
   const client = useQueryClient();
@@ -72,17 +74,22 @@ export function CatalogLookupManagement({ kind }: { kind: 'brands' | 'categories
       </Table></CardContent></Card>}
     <ListPagination pageNumber={pageNumber} pageSize={pageSize} totalCount={data?.totalCount ?? 0} disabled={isFetching || keyword !== debouncedKeyword}
       onPageChange={setPageNumber} onPageSizeChange={setPageSize} />
-    <Dialog open={open} onOpenChange={value => { if (!mutation.isPending) setOpen(value); }}>
+    <Dialog open={open} onOpenChange={value => { if (!mutation.isPending && !confirmOpen) setOpen(value); }}>
       <DialogContent className="max-w-md"><DialogHeader>
         <DialogTitle>{editingId ? 'Sửa' : 'Thêm'} {title}</DialogTitle>
         <DialogDescription>Nhập tên {title} của sản phẩm.</DialogDescription>
       </DialogHeader>
-        <form className="space-y-4" onSubmit={event => { event.preventDefault(); if (name.trim()) mutation.mutate(); }}>
+        <form className="space-y-4" onSubmit={event => { event.preventDefault(); if (name.trim()) setConfirmOpen(true); }}>
           <div className="space-y-2"><Label htmlFor={`${kind}-name`}>Tên {title}</Label><Input id={`${kind}-name`} value={name} onChange={event => setName(event.target.value)} required maxLength={100} disabled={mutation.isPending} /></div>
           <DialogFooter><Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => setOpen(false)}>Hủy</Button>
             <Button type="submit" disabled={mutation.isPending || !name.trim()}>{mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Lưu</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
+    <ConfirmDialog open={confirmOpen} onOpenChange={setConfirmOpen}
+      title={editingId ? `Xác nhận sửa ${title}` : `Xác nhận thêm ${title}`}
+      description={`${editingId ? 'Lưu thay đổi cho' : 'Tạo'} ${title} ${name.trim()}?`}
+      confirmText={editingId ? 'Lưu thay đổi' : `Thêm ${title}`} variant="info" busy={mutation.isPending}
+      onConfirm={() => mutation.mutateAsync(undefined)} />
   </div>;
 }

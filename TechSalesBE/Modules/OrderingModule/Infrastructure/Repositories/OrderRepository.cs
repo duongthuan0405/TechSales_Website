@@ -122,12 +122,15 @@ internal sealed class OrderRepository : IOrderRepository
             .ThenByDescending(order => order.Id)
             .Skip(offset)
             .Take(filter.PageSize)
+            .Include(order => order.Items)
+            .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
         List<Order> items = new List<Order>();
         foreach (OrderDbModel model in models)
         {
-            items.Add(MapToDomain(model, new List<OrderItem>()));
+            items.Add(MapToDomain(model, model.Items.OrderBy(item => item.ProductId)
+                .Select(item => new OrderItem(model.Id, item.ProductId, item.Price, item.Quantity)).ToList()));
         }
 
         return new OrderPage(items, totalCount);
@@ -144,10 +147,20 @@ internal sealed class OrderRepository : IOrderRepository
             TotalProductAmount = order.TotalProductAmount,
             ShippingFee = order.ShippingFee,
             DiscountAmount = order.DiscountAmount,
+            ProductDiscountAmount = order.ProductDiscountAmount,
             TotalAmount = order.TotalAmount,
             ShippingAddressSnapshot = order.ShippingAddressSnapshot,
             CreatedAt = order.CreatedAt,
-            UpdatedAt = order.UpdatedAt
+            UpdatedAt = order.UpdatedAt,
+            DeliveredAt = order.DeliveredAt,
+            ApprovedBy = order.ApprovedBy,
+            ApprovedAt = order.ApprovedAt,
+            ShippedBy = order.ShippedBy,
+            ShippedAt = order.ShippedAt,
+            ShippingNote = order.ShippingNote,
+            DeliveredBy = order.DeliveredBy,
+            CancelledBy = order.CancelledBy,
+            CancelledAt = order.CancelledAt
         };
 
         foreach (OrderItem item in order.Items)
@@ -199,6 +212,15 @@ internal sealed class OrderRepository : IOrderRepository
         // Purchasing snapshots and item/unit writes have separate ownership; lifecycle updates cannot overwrite them.
         model.Status = order.Status;
         model.UpdatedAt = order.UpdatedAt;
+        model.DeliveredAt = order.DeliveredAt;
+        model.ApprovedBy = order.ApprovedBy;
+        model.ApprovedAt = order.ApprovedAt;
+        model.ShippedBy = order.ShippedBy;
+        model.ShippedAt = order.ShippedAt;
+        model.ShippingNote = order.ShippingNote;
+        model.DeliveredBy = order.DeliveredBy;
+        model.CancelledBy = order.CancelledBy;
+        model.CancelledAt = order.CancelledAt;
     }
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
@@ -230,6 +252,10 @@ internal sealed class OrderRepository : IOrderRepository
             model.ShippingAddressSnapshot,
             model.CreatedAt,
             model.UpdatedAt,
-            items);
+            items,
+            model.ProductDiscountAmount,
+            model.DeliveredAt,
+            model.ApprovedBy, model.ApprovedAt, model.ShippedBy, model.ShippedAt,
+            model.DeliveredBy, model.CancelledBy, model.CancelledAt, model.ShippingNote);
     }
 }

@@ -13,6 +13,7 @@ export interface Voucher {
   maxUsage: number;
   usedCount: number;
   minOrderAmount: number;
+  maximumDiscountAmount?: number | null;
   startDate?: string;
   endDate?: string;
   isActive: boolean;

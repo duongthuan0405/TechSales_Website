@@ -14,6 +14,8 @@ internal sealed class ReturnTicketItemDbModel
     public ReturnStockDisposition? StockDisposition { get; set; }
     public DateTimeOffset? InventoryProcessedAt { get; set; }
     public DateTimeOffset? ReturnedToCustomerAt { get; set; }
+    public Guid? InventoryProcessedBy { get; set; }
+    public Guid? ReturnedToCustomerBy { get; set; }
 
     public ReturnTicketDbModel ReturnTicket { get; set; } = null!;
 }

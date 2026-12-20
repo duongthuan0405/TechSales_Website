@@ -6,9 +6,25 @@ namespace OrderingModule.Domain.Rules;
 
 internal static class OrderRules
 {
+    public const int ShippingNoteMaxLength = 500;
+
+    public static string? NormalizeShippingNote(string? note)
+    {
+        string? normalized = note?.Trim();
+        if (string.IsNullOrEmpty(normalized)) return null;
+        if (normalized.Length > ShippingNoteMaxLength)
+            throw new DomainException(DomainExceptionCode.InvalidShippingNote, DomainExceptionMessage.InvalidShippingNote);
+        return normalized;
+    }
+
+    public static bool ValidId(Guid id)
+    {
+        return id != Guid.Empty;
+    }
+
     public static void EnsureValidId(Guid id)
     {
-        if (id == Guid.Empty)
+        if (!ValidId(id))
         {
             throw new DomainException(DomainExceptionCode.InvalidId, DomainExceptionMessage.InvalidId);
         }
@@ -94,6 +110,15 @@ internal static class OrderRules
     public static void EnsureTotals(long productAmount, long shippingFee, long discountAmount, long totalAmount)
     {
         if (GetTotalAmount(productAmount, shippingFee, discountAmount) != totalAmount)
+        {
+            throw new DomainException(DomainExceptionCode.InvalidAmount, DomainExceptionMessage.InvalidAmount);
+        }
+    }
+
+    public static void EnsureProductDiscount(long productAmount, long shippingFee, long discountAmount, long? productDiscountAmount)
+    {
+        if (productDiscountAmount.HasValue && (productDiscountAmount.Value < 0 || productDiscountAmount.Value > productAmount
+            || productDiscountAmount.Value > discountAmount || discountAmount - productDiscountAmount.Value > shippingFee))
         {
             throw new DomainException(DomainExceptionCode.InvalidAmount, DomainExceptionMessage.InvalidAmount);
         }

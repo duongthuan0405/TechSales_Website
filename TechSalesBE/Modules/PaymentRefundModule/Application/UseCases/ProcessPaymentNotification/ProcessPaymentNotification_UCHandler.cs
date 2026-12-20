@@ -2,6 +2,7 @@ using CommonModule.BusinessExceptions;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using PaymentRefundModule.Application.Exceptions;
+using PaymentRefundModule.Application.Ports;
 using PaymentRefundModule.Application.Repositories;
 using PaymentRefundModule.Application.Services;
 using PaymentRefundModule.Domain.Entities;
@@ -14,18 +15,25 @@ internal sealed class ProcessPaymentNotification_UCHandler : IRequestHandler<Pro
     private readonly IPaymentRepository _payments;
     private readonly IExecuteAtomically _transaction;
     private readonly ILogger<ProcessPaymentNotification_UCHandler> _logger;
+    private readonly ICancelledOrderQuery _orders;
+    private readonly IPaymentActivityLog? _activityLog;
+    private readonly IPaymentNotifications? _notifications;
 
     public ProcessPaymentNotification_UCHandler(IPaymentRepository payments,
-        IExecuteAtomically transaction, ILogger<ProcessPaymentNotification_UCHandler> logger)
+        IExecuteAtomically transaction, ILogger<ProcessPaymentNotification_UCHandler> logger, ICancelledOrderQuery orders,
+        IPaymentActivityLog? activityLog = null, IPaymentNotifications? notifications = null)
     {
         _payments = payments;
         _transaction = transaction;
         _logger = logger;
+        _orders = orders;
+        _activityLog = activityLog;
+        _notifications = notifications;
     }
 
-    public Task<ProcessPaymentNotification_UCOutput> Handle(ProcessPaymentNotification_UCInput request, CancellationToken cancellationToken)
+    public async Task<ProcessPaymentNotification_UCOutput> Handle(ProcessPaymentNotification_UCInput request, CancellationToken cancellationToken)
     {
-        return _transaction.ExecuteAtomicallyAsync(async () =>
+        ProcessPaymentNotification_UCOutput output = await _transaction.ExecuteAtomicallyAsync(async () =>
         {
             Payment? payment = await _payments.GetByIdForUpdateAsync(request.PaymentId, cancellationToken);
             if (payment == null)
@@ -57,12 +65,43 @@ internal sealed class ProcessPaymentNotification_UCHandler : IRequestHandler<Pro
                 return new ProcessPaymentNotification_UCOutput(false);
             }
 
-            bool changed = payment.ConfirmOnline(request.TransactionRef);
+            bool cancelledOrder = payment.OrderId.HasValue
+                && await _orders.IsCancelledAsync(payment.OrderId.Value, cancellationToken);
+            bool changed;
+            if (cancelledOrder)
+            {
+                changed = payment.ConfirmVerifiedOnline(request.TransactionRef);
+            }
+            else
+            {
+                changed = payment.ConfirmOnline(request.TransactionRef);
+            }
             if (changed)
             {
                 await _payments.UpdateAsync(payment, cancellationToken);
             }
             return new ProcessPaymentNotification_UCOutput(changed);
         }, cancellationToken);
+        if (output.Updated)
+        {
+            string action = request.Status == PaymentNotificationStatus.Success
+                ? "PAYMENT_GATEWAY_SUCCEEDED" : "PAYMENT_GATEWAY_FAILED";
+            await PaymentNotificationDelivery.TryPublishAsync(_notifications, action, request.PaymentId,
+                null, _logger, cancellationToken);
+        }
+        if (output.Updated && _activityLog is not null)
+        {
+            try
+            {
+                await _activityLog.WriteAsync(
+                    request.Status == PaymentNotificationStatus.Success ? "PAYMENT_GATEWAY_SUCCEEDED" : "PAYMENT_GATEWAY_FAILED",
+                    "Payment", request.PaymentId, "GATEWAY", null, cancellationToken);
+            }
+            catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+            {
+                _logger.LogError(error, "Payment audit failed after gateway notification for {PaymentId}", request.PaymentId);
+            }
+        }
+        return output;
     }
 }

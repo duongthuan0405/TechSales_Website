@@ -23,4 +23,5 @@ public static class ResponseMessage
     public const string SuccessRolesUpdated = "Cập nhật vai trò tài khoản thành công.";
     public const string SuccessStaff = "Lấy danh sách nhân viên thành công.";
     public const string SuccessUsers = "Lấy danh sách người dùng thành công.";
+    public const string SuccessActorProfiles = "Đã tải người xử lý.";
 }

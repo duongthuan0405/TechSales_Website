@@ -3,6 +3,7 @@ import useEmblaCarousel from 'embla-carousel-react';
 import { ChevronLeft, ChevronRight, ImageOff } from 'lucide-react';
 import { Product } from '../../models/ui_types/product';
 import { Button } from './ui/button';
+import { Badge } from './ui/badge';
 
 export function ProductImageGallery({ product }: { product: Product }) {
   const images = Array.from(new Set([
@@ -31,7 +32,8 @@ export function ProductImageGallery({ product }: { product: Product }) {
   }, [api, product.id, imageKey]);
 
   if (!images.length) {
-    return <div className="flex aspect-square flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card text-muted-foreground">
+    return <div className="relative flex aspect-square flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card text-muted-foreground">
+      {product.stock === 0 && <Badge variant="danger" className="absolute left-4 top-4 rounded-md px-3 py-1 text-xs font-bold uppercase shadow-sm">Hết hàng</Badge>}
       <ImageOff className="h-10 w-10" aria-hidden="true" />
       <span>Chưa có ảnh sản phẩm</span>
     </div>;
@@ -46,6 +48,7 @@ export function ProductImageGallery({ product }: { product: Product }) {
           else api?.scrollNext();
         }
       }}>
+      {product.stock === 0 && <Badge variant="danger" className="absolute left-4 top-4 z-10 rounded-md px-3 py-1 text-xs font-bold uppercase shadow-sm">Hết hàng</Badge>}
       <div ref={viewportRef} className="overflow-hidden rounded-2xl border border-border bg-card">
         <div className="flex touch-pan-y">
           {images.map((url, index) => <div key={url} className="aspect-square min-w-0 shrink-0 basis-full p-10" role="group" aria-label={`Ảnh ${index + 1} / ${images.length}`}>

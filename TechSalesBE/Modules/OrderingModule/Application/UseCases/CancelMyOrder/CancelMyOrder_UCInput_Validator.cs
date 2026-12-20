@@ -6,6 +6,7 @@ internal sealed class CancelMyOrder_UCInput_Validator : AbstractValidator<Cancel
 {
     public CancelMyOrder_UCInput_Validator()
     {
+        RuleFor(input => input.CustomerId).NotEmpty();
         RuleFor(input => input.OrderId).NotEmpty();
     }
 }

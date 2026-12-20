@@ -3,11 +3,45 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
 const modules = {};
+let calculateVoucherDiscount;
 for (const name of ['cart', 'category', 'address', 'voucher', 'user', 'payment', 'product', 'order', 'inventory', 'shipping', 'auth', 'return', 'repair', 'review', 'notification', 'dashboard']) {
   const result = await build({ entryPoints: [`src/services/${name}Service.ts`], bundle: true,
     write: false, format: 'esm', platform: 'browser', define: { 'import.meta.env': '{}' } });
-  modules[name] = (await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`))[`${name}Service`];
+  const exports = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
+  modules[name] = exports[`${name}Service`];
+  if (name === 'voucher') calculateVoucherDiscount = exports.calculateVoucherDiscount;
 }
+
+test('voucher create, detail and update preserve cap and allow clearing it', async () => {
+  const voucher = { id: 'v', code: 'SALE10', type: 'PERCENT', value: 10, maxUsage: null,
+    usedCount: 0, minOrderAmount: 500000, maximumDiscountAmount: 200000, isActive: true };
+  backend(() => voucher);
+  const data = { code: 'SALE10', type: 'PERCENT', value: 10, maxUsage: null, minOrderAmount: 500000, maximumDiscountAmount: 200000 };
+  assert.equal((await modules.voucher.createVoucher(data)).maximumDiscountAmount, 200000);
+  assert.equal(JSON.parse(calls[0].body).maximumDiscountAmount, 200000);
+  assert.equal(JSON.parse(calls[0].body).maxUsage, null);
+  assert.equal((await modules.voucher.getVoucher('v')).maximumDiscountAmount, 200000);
+  assert.equal(calls[1].url, '/api/admin/vouchers/v');
+  await modules.voucher.updateVoucher({ id: 'v', data: { ...data, maximumDiscountAmount: null } });
+  assert.equal(calls[2].method, 'PUT');
+  assert.equal(calls[2].url, '/api/admin/vouchers/v');
+  assert.equal(JSON.parse(calls[2].body).maximumDiscountAmount, null);
+  await modules.voucher.updateVoucher({ id: 'v', data: { ...data, type: 'FIXED' } });
+  assert.equal(JSON.parse(calls[3].body).maximumDiscountAmount, null);
+  backend(() => ({ status: 409 }));
+  await assert.rejects(modules.voucher.updateVoucher({ id: 'v', data }), error => error.status === 409);
+});
+
+test('voucher preview respects minimum, percentage cap, rounding, and fixed amount', () => {
+  const voucher = { type: 'PERCENT', value: 10, minOrderAmount: 500000, maximumDiscountAmount: 200000 };
+  assert.equal(calculateVoucherDiscount(voucher, 499999), 0);
+  assert.equal(calculateVoucherDiscount(voucher, 1000000), 100000);
+  assert.equal(calculateVoucherDiscount(voucher, 2000000), 200000);
+  assert.equal(calculateVoucherDiscount(voucher, 5000000), 200000);
+  assert.equal(calculateVoucherDiscount({ ...voucher, maximumDiscountAmount: null }, 5000000), 500000);
+  assert.equal(calculateVoucherDiscount({ ...voucher, minOrderAmount: 0 }, 199), 19);
+  assert.equal(calculateVoucherDiscount({ ...voucher, type: 'FIXED', value: 1000000 }, 500000), 500000);
+});
 let calls = [];
 function backend(handler) {
   calls = [];
@@ -383,37 +417,28 @@ test('changing payment method uses the replace API without mutating mock orders'
   assert.equal(calls[0].url, '/api/payments/replace');
   assert.deepEqual(JSON.parse(calls[0].body), { type: 'ORDER', refId: productId, transactionMethodId: 'method-id' });
 });
-test('inventory sends serials, and order creation cannot clear the real cart', async () => {
-  backend(() => null);
+test('inventory sends serials and order creation leaves cart cleanup to the backend', async () => {
+  backend(() => ({ orderId: productId, cartUpdated: false, paymentInitialized: true }));
   await modules.product.updateInventory(productId, ['SN-1', 'SN-2']);
   assert.equal(calls[0].url, `/api/inventory/${productId}/receive`);
   assert.deepEqual(JSON.parse(calls[0].body), { serialNumbers: ['SN-1', 'SN-2'] });
-  await assert.rejects(modules.order.createOrder({}), error => error.status === 501);
-  assert.equal(calls.length, 1);
+  const created = await modules.order.createOrder({ items: [{ productId, quantity: 2 }], addressId: 'address', transactionMethodId: 'cash' });
+  assert.equal(created.orderId, productId);
+  assert.equal(calls[1].url, '/api/orders');
+  assert.equal(calls.length, 2);
 });
-test('payment retries query a real order then request the checkout URL', async () => {
-  backend(call => call.method === 'GET' ? { items: [{ id: 'payment', status: 'PENDING' }] } : { paymentUrl: 'https://payment.example/checkout' });
+test('payment retry resolves the pending session at the backend by order reference', async () => {
+  backend(() => ({ paymentUrl: 'https://payment.example/checkout' }));
   assert.equal(await modules.order.repay(productId), 'https://payment.example/checkout');
-  assert.equal(calls[1].url, '/api/payments/payment/checkout');
-  await assert.rejects(modules.order.repay('ORD-100'), error => error.status === 400);
+  assert.equal(calls[0].url, '/api/payments/checkout/by-ref');
+  assert.deepEqual(JSON.parse(calls[0].body), { type: 'ORDER', refId: productId });
 });
 
 test('unimplemented features reject reads and writes instead of using RAM records', async () => {
   backend(() => { throw new Error('Unexpected HTTP request'); });
   const operations = [
-    () => modules.order.getOrders(),
-    () => modules.order.getOrderById('example'),
-    () => modules.order.updateOrderStatus('example', 'COMPLETED'),
-    () => modules.return.getReturnRequests(),
-    () => modules.return.createReturnRequest({}),
-    () => modules.repair.getRepairRequests(),
-    () => modules.repair.createRepairRequest({}),
-    () => modules.review.getReviewsByProductId(productId),
-    () => modules.review.submitReview({}),
     () => modules.notification.getNotifications(),
     () => modules.notification.markAllAsRead(),
-    () => modules.dashboard.getSalesStats(),
-    () => modules.dashboard.getReportSummary(),
   ];
   for (const operation of operations) {
     await assert.rejects(operation, error => error.status === 501 && error.message.includes('API'));

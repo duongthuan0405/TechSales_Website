@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using PaymentRefundModule.Application.UseCases.ReceiveVnpayIpn;
 using PaymentRefundModule.Presentation.DTOs;
@@ -63,5 +64,23 @@ public sealed class VnpayCallbackController : ControllerBase
     {
         // VNPAY requires this protocol payload, without the application's usual API envelope.
         return Ok(new VnpayIpnResponseDto(output.RspCode, output.Message));
+    }
+
+    [AllowAnonymous]
+    [HttpGet("return")]
+    public IActionResult ReturnFromGateway([FromServices] IConfiguration configuration)
+    {
+        string? frontendUrl = configuration["AUTH:FrontendUrl"];
+        if (!Uri.TryCreate(frontendUrl, UriKind.Absolute, out Uri? frontend)
+            || (frontend.Scheme != Uri.UriSchemeHttp && frontend.Scheme != Uri.UriSchemeHttps)
+            || !string.IsNullOrEmpty(frontend.Query) || !string.IsNullOrEmpty(frontend.Fragment))
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+
+        string destination = frontend.ToString().TrimEnd('/') + "/payment-result";
+        if (Guid.TryParseExact(Request.Query["vnp_TxnRef"].ToString(), "N", out Guid paymentId))
+            destination += "?paymentId=" + paymentId.ToString("D");
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        return Redirect(destination);
     }
 }

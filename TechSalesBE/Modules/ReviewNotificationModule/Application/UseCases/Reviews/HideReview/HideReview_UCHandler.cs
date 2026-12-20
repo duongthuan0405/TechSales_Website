@@ -16,9 +16,9 @@ internal sealed class HideReview_UCHandler : IRequestHandler<HideReview_UCInput,
 
     public async Task<HideReview_UCOutput> Handle(HideReview_UCInput input, CancellationToken cancellationToken)
     {
-        Review review = await ReviewStatusChange.ApplyAsync(_reviews, input.ReviewId,
+        (Review review, bool changed) = await ReviewStatusChange.ApplyAsync(_reviews, input.ReviewId,
             static (review, now) => review.Hide(now), HideReviewMessages.InvalidStatus, HideReviewMessages.Changed,
             cancellationToken);
-        return new HideReview_UCOutput(review.Id, review.Status!.Value.ToString(), review.UpdatedAt);
+        return new HideReview_UCOutput(review.Id, review.Status!.Value.ToString(), review.UpdatedAt, changed);
     }
 }

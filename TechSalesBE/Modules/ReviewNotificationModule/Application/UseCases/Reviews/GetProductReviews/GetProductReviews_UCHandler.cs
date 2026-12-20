@@ -22,13 +22,13 @@ internal sealed class GetProductReviews_UCHandler : IRequestHandler<GetProductRe
         ProductReviewPage page = await _reviews.GetPublicPageAsync(input.ProductId, input.ViewerId, input.PageNumber,
             input.PageSize, cancellationToken);
         Dictionary<Guid, ReviewUserProfile> profiles = await ReviewPageProfiles.LoadAsync(page.Items, _users, cancellationToken);
-        List<GetProductReviews_UCOutput.Item> items = page.Items.Select(item => MapItem(item, profiles)).ToList();
+        List<GetProductReviews_UCOutput.Item> items = page.Items.Select(item => MapItem(item, profiles, input.ViewerId)).ToList();
 
         return new GetProductReviews_UCOutput(items, page.TotalCount, input.PageNumber, input.PageSize, page.AverageRating);
     }
 
     private static GetProductReviews_UCOutput.Item MapItem(ProductReviewPage.Item item,
-        Dictionary<Guid, ReviewUserProfile> profilesById)
+        Dictionary<Guid, ReviewUserProfile> profilesById, Guid? viewerId)
     {
         Review review = item.Review;
         ReviewUserProfile? reviewer = profilesById.GetValueOrDefault(review.UserId);
@@ -44,6 +44,6 @@ internal sealed class GetProductReviews_UCHandler : IRequestHandler<GetProductRe
         }
 
         return new GetProductReviews_UCOutput.Item(review.Id, review.Rating, review.Comment, review.CreatedAt,
-            review.UpdatedAt, author, responses);
+            review.UpdatedAt, author, responses, viewerId.HasValue && review.UserId == viewerId.Value);
     }
 }

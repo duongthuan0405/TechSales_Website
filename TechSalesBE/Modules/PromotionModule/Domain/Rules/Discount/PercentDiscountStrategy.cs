@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -20,7 +20,12 @@ namespace PromotionModule.Domain.Rules.Discount
                 
 
 
-            float newOrderAmount = totalOrderAmount * (1 - voucherValue / 100f);
+            float discount = totalOrderAmount * voucherValue / 100f;
+            if (voucherInfo.MaximumDiscountAmount.HasValue)
+            {
+                discount = Math.Min(discount, voucherInfo.MaximumDiscountAmount.Value);
+            }
+            float newOrderAmount = totalOrderAmount - discount;
             return Task.FromResult(newOrderAmount);
         }
     }

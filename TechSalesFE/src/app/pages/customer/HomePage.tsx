@@ -133,6 +133,7 @@ export function HomePage() {
                 <div className="relative aspect-[4/3] overflow-hidden">
                   <img src={product.imageUrl || ''} alt={product.name} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
                   <div className="absolute left-4 top-4 bg-black text-white px-3 py-1 rounded-md font-black text-[10px] uppercase tracking-widest shadow-sm">GIẢM GIÁ</div>
+                  {product.stock === 0 && <Badge variant="danger" className="absolute right-4 top-4 z-10 rounded-md px-3 py-1 text-[10px] font-bold uppercase tracking-wide shadow-sm">Hết hàng</Badge>}
                 </div>
                 <CardContent className="p-5 flex flex-col flex-1">
                   <div className="flex flex-col flex-1">
@@ -148,6 +149,7 @@ export function HomePage() {
                       size="icon" 
                       className="h-10 w-10 rounded-xl bg-black text-white hover:opacity-90 transition-all flex-shrink-0"
                       onClick={(e) => { e.stopPropagation(); handleAddToCart(product.id); }}
+                      disabled={product.stock === 0 || isAdding}
                     >
                       <Plus className="h-5 w-5" />
                     </Button>
@@ -183,6 +185,7 @@ export function HomePage() {
               >
                 <div className="relative aspect-square overflow-hidden bg-zinc-50 border-b border-border/10">
                   <img src={product.imageUrl || ''} alt={product.name} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                  {product.stock === 0 && <Badge variant="danger" className="absolute left-3 top-3 z-10 rounded-md px-3 py-1 text-[10px] font-bold uppercase tracking-wide shadow-sm">Hết hàng</Badge>}
                   <div className="absolute right-3 top-3">
                     <Badge className="bg-black text-white border-none font-bold text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-md">
                       {product.categoryName}
@@ -206,6 +209,7 @@ export function HomePage() {
                       size="icon" 
                       className="h-10 w-10 rounded-xl bg-black text-white hover:opacity-90 transition-all flex-shrink-0"
                       onClick={(e) => { e.stopPropagation(); handleAddToCart(product.id); }}
+                      disabled={product.stock === 0 || isAdding}
                     >
                       <Plus className="h-5 w-5" />
                     </Button>

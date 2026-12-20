@@ -4,7 +4,7 @@ public sealed record GetProductReviews_UCOutput(List<GetProductReviews_UCOutput.
     int TotalCount, int PageNumber, int PageSize, decimal AverageRating)
 {
     public sealed record Item(Guid Id, int Rating, string? Comment, DateTimeOffset? CreatedAt, DateTimeOffset? UpdatedAt,
-        AuthorProfile Profile, List<Response> Responses);
+        AuthorProfile Profile, List<Response> Responses, bool IsMine = false);
 
     public sealed record AuthorProfile(string FullName, string? AvatarUrl);
 

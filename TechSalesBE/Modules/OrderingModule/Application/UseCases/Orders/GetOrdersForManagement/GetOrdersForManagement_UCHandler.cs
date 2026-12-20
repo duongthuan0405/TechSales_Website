@@ -22,7 +22,8 @@ internal sealed class GetOrdersForManagement_UCHandler
         OrderPage page = await _orders.GetPageAsync(filter, cancellationToken);
         List<GetOrdersForManagement_Order> items = page.Items.Select(order => new GetOrdersForManagement_Order(
             order.Id, order.UserId, order.Status.ToString(), order.TotalProductAmount, order.ShippingFee,
-            order.DiscountAmount, order.TotalAmount, order.CreatedAt, order.UpdatedAt)).ToList();
+            order.DiscountAmount, order.TotalAmount, order.CreatedAt, order.UpdatedAt,
+            order.Items.Select(item => new GetOrdersForManagement_Item(item.ProductId, item.Price, item.Quantity)).ToList())).ToList();
         return new GetOrdersForManagement_UCOutput(items, page.TotalCount, input.PageNumber, input.PageSize);
     }
 }

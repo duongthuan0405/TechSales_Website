@@ -28,17 +28,22 @@ import {
   Calendar,
   Zap,
   TrendingDown,
-  Info
+  Info,
+  Pencil
 } from "lucide-react";
 import { 
   useGetVouchers, 
   useCreateVoucher, 
-  useDeleteVoucher 
+  useDeleteVoucher,
+  useGetVoucher,
+  useUpdateVoucher
 } from "../../../dataHook/voucherDataHook";
 import { Voucher, VoucherType } from "../../../models/ui_types/voucher";
 import { toast } from "sonner";
 import { VoucherForm } from "../../components/business/VoucherForm";
 import { formatCurrency } from "../../../utils/format";
+import { VoucherRequest } from '../../../services/voucherService';
+import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 
 export function VoucherManagementPage() {
   const { pageNumber: page, setPageNumber: setPage, pageSize, setPageSize } = useListUrlState({});
@@ -49,29 +54,38 @@ export function VoucherManagementPage() {
   const deactivateMutation = useDeleteVoucher(); // Still use the same hook as it calls the soft-delete API
 
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string>();
+  const [pendingSave, setPendingSave] = useState<VoucherRequest | null>(null);
+  const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
+  const { data: editingVoucher, isPending: detailLoading, error: detailError, refetch: retryDetail } = useGetVoucher(editingId);
+  const updateMutation = useUpdateVoucher();
+  const isSaving = createMutation.isPending || updateMutation.isPending;
 
-  const handleCreate = (data: any) => {
-    createMutation.mutate(data, {
-      onSuccess: () => {
-        toast.success("Đã tạo mã giảm giá thành công.");
-        setIsFormOpen(false);
-      },
-      onError: (error: any) => {
-        toast.error(error.message || "Không tạo được mã giảm giá.");
-      },
-    });
+  const handleSave = (data: VoucherRequest) => setPendingSave(data);
+
+  const confirmSave = async () => {
+    if (!pendingSave) return;
+    try {
+      if (editingId) await updateMutation.mutateAsync({ id: editingId, data: pendingSave });
+      else await createMutation.mutateAsync(pendingSave);
+      toast.success(editingId ? 'Đã cập nhật mã giảm giá.' : 'Đã tạo mã giảm giá thành công.');
+      setIsFormOpen(false);
+      setEditingId(undefined);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không lưu được mã giảm giá.');
+      throw error;
+    }
   };
 
-  const handleDeactivate = (id: string) => {
-    if (window.confirm("Bạn có chắc muốn ngừng mã giảm giá trước hạn? Thao tác này không thể hoàn tác.")) {
-      deactivateMutation.mutate(id, {
-        onSuccess: () => {
-          toast.success("Đã ngừng mã giảm giá.");
-        },
-        onError: () => {
-          toast.error("Không ngừng được mã giảm giá.");
-        },
-      });
+  const handleDeactivate = (id: string) => setDeactivatingId(id);
+  const confirmDeactivate = async () => {
+    if (!deactivatingId) return;
+    try {
+      await deactivateMutation.mutateAsync(deactivatingId);
+      toast.success('Đã ngừng mã giảm giá.');
+    } catch (error) {
+      toast.error('Không ngừng được mã giảm giá.');
+      throw error;
     }
   };
 
@@ -95,7 +109,7 @@ export function VoucherManagementPage() {
           <h1 className="text-3xl font-bold tracking-tight">Quản lý mã giảm giá</h1>
           <p className="text-muted-foreground">Tạo và quản lý mã giảm giá dành cho khách hàng</p>
         </div>
-        <Button onClick={() => setIsFormOpen(true)}>
+        <Button onClick={() => { setEditingId(undefined); setIsFormOpen(true); }}>
           <Plus className="mr-2 h-4 w-4" />
           Tạo mã giảm giá
         </Button>
@@ -125,6 +139,8 @@ export function VoucherManagementPage() {
                   <TableHead>Mã giảm giá</TableHead>
                   <TableHead>Loại giảm</TableHead>
                   <TableHead>Giá trị</TableHead>
+                  <TableHead>Đơn tối thiểu</TableHead>
+                  <TableHead>Giảm tối đa</TableHead>
                   <TableHead>Lượt sử dụng</TableHead>
                   <TableHead>Thời gian áp dụng</TableHead>
                   <TableHead>Trạng thái</TableHead>
@@ -147,6 +163,9 @@ export function VoucherManagementPage() {
                     <TableCell className="font-semibold">
                       {voucher.type === VoucherType.PERCENTAGE ? `${voucher.value}%` : formatCurrency(voucher.value)}
                     </TableCell>
+                    <TableCell>{formatCurrency(voucher.minOrderAmount)}</TableCell>
+                    <TableCell>{voucher.type === VoucherType.PERCENTAGE
+                      ? (voucher.maximumDiscountAmount != null ? formatCurrency(voucher.maximumDiscountAmount) : 'Không giới hạn') : '—'}</TableCell>
                     <TableCell>
                       <div className="space-y-1">
                         <div className="text-xs text-muted-foreground">
@@ -175,6 +194,10 @@ export function VoucherManagementPage() {
                     </TableCell>
                     <TableCell>{getStatusBadge(voucher)}</TableCell>
                     <TableCell className="text-right">
+                      <Button variant="ghost" size="icon" title="Sửa mã giảm giá" aria-label={`Sửa ${voucher.code}`}
+                        onClick={() => { setEditingId(voucher.id); setIsFormOpen(true); }}>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
                       {voucher.isActive && (new Date() < new Date(voucher.endDate || '2099-12-31')) && (
                         <Button 
                           variant="ghost" 
@@ -209,7 +232,7 @@ export function VoucherManagementPage() {
             <p className="font-semibold text-primary">Điều kiện áp dụng</p>
             <ul className="list-disc list-inside text-muted-foreground mt-1 space-y-1">
               <li>Đơn hàng phải đạt giá trị tối thiểu để sử dụng mã giảm giá.</li>
-              <li>Mã giảm theo phần trăm được tính dựa trên giá trị đơn hàng.</li>
+              <li>Mã phần trăm tính trên tiền hàng trước giảm, không gồm phí giao hàng, và không vượt mức giảm tối đa nếu có.</li>
               <li>Mã không còn áp dụng khi hết hạn hoặc hết lượt sử dụng.</li>
             </ul>
           </div>
@@ -217,20 +240,29 @@ export function VoucherManagementPage() {
       </Card>
 
       {/* Form Dialog */}
-      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+      <Dialog open={isFormOpen} onOpenChange={open => { if (!isSaving && !pendingSave) { setIsFormOpen(open); if (!open) setEditingId(undefined); } }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Tạo mã giảm giá mới</DialogTitle>
+            <DialogTitle>{editingId ? 'Sửa mã giảm giá' : 'Tạo mã giảm giá mới'}</DialogTitle>
             <DialogDescription>
-              Nhập thông tin để tạo mã giảm giá cho cửa hàng.
+              {editingId ? 'Cập nhật cấu hình cho các lần áp dụng tiếp theo. Đơn đã chốt không thay đổi; mã đã ngừng không tự kích hoạt lại.' : 'Nhập thông tin để tạo mã giảm giá cho cửa hàng.'}
             </DialogDescription>
           </DialogHeader>
-          <VoucherForm 
-            onSubmit={handleCreate}
-            isLoading={createMutation.isPending}
-          />
+          {editingId && detailLoading ? <Loader2 className="mx-auto h-6 w-6 animate-spin" aria-label="Đang tải voucher" />
+            : editingId && detailError ? <div role="alert" className="space-y-3"><p>{detailError.message}</p><Button onClick={() => retryDetail()}>Thử lại</Button></div>
+            : <VoucherForm key={editingId ?? 'new'} voucher={editingId ? editingVoucher : undefined}
+                onSubmit={handleSave} isLoading={isSaving} />}
         </DialogContent>
       </Dialog>
+      <ConfirmDialog open={pendingSave !== null} onOpenChange={open => { if (!open) setPendingSave(null); }}
+        title={editingId ? 'Xác nhận cập nhật voucher' : 'Xác nhận tạo voucher'}
+        description={`Lưu mã ${pendingSave?.code ?? ''} với giá trị ${pendingSave?.value ?? 0}${pendingSave?.type === VoucherType.PERCENTAGE ? '%' : ' ₫'}?`}
+        confirmText={editingId ? 'Lưu thay đổi' : 'Tạo voucher'} variant="info" busy={isSaving}
+        onConfirm={confirmSave} />
+      <ConfirmDialog open={deactivatingId !== null} onOpenChange={open => { if (!open) setDeactivatingId(null); }}
+        title="Xác nhận ngừng voucher" description="Ngừng mã giảm giá trước hạn? Thao tác này không thể hoàn tác."
+        confirmText="Ngừng voucher" variant="destructive" busy={deactivateMutation.isPending}
+        onConfirm={confirmDeactivate} />
     </div>
   );
 }
