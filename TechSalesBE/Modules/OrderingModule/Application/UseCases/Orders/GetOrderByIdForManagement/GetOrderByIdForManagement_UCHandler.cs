@@ -29,6 +29,9 @@ internal sealed class GetOrderByIdForManagement_UCHandler
             item.ProductId, item.Price, item.Quantity, item.SerialNumbers.ToList())).ToList();
         return new GetOrderByIdForManagement_UCOutput(order.Id, order.UserId, order.Status.ToString(),
             order.TotalProductAmount, order.ShippingFee, order.DiscountAmount, order.TotalAmount,
-            order.ShippingAddressSnapshot, order.CreatedAt, order.UpdatedAt, items);
+            order.ShippingAddressSnapshot, order.CreatedAt, order.UpdatedAt, items,
+            order.ApprovedBy, order.ApprovedAt, order.ShippedBy, order.ShippedAt,
+            order.DeliveredBy, order.DeliveredAt, order.CancelledBy, order.CancelledAt,
+            order.ShippingNote);
     }
 }

@@ -1,8 +1,10 @@
 using CommonModule.Presentation.ApiResponseModels;
+using CommonModule.Presentation.Extensions;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using OrderingModule.Application.Messages;
 using OrderingModule.Application.UseCases.CancelOrderForManagement;
 using OrderingModule.Presentation.Authorization;
@@ -52,7 +54,7 @@ public sealed class OrderManagementCommandController : ControllerBase
                 }
             }
         }
-        ApproveOrder_UCOutput output = await _sender.Send(new ApproveOrder_UCInput(orderId, units), cancellationToken);
+        ApproveOrder_UCOutput output = await _sender.Send(new ApproveOrder_UCInput(orderId, units, this.GetActorId()), cancellationToken);
         return Ok(new ApiSuccessResponse<ApproveOrder_UCOutput>(output, ResponseMessage.ApprovedWithSerials));
     }
 
@@ -64,9 +66,12 @@ public sealed class OrderManagementCommandController : ControllerBase
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> ShipOrder(Guid orderId, CancellationToken cancellationToken)
+    public async Task<IActionResult> ShipOrder(Guid orderId,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ShipOrderRequest? request,
+        CancellationToken cancellationToken)
     {
-        ShipOrder_UCOutput output = await _sender.Send(new ShipOrder_UCInput(orderId), cancellationToken);
+        ShipOrder_UCOutput output = await _sender.Send(new ShipOrder_UCInput(orderId, this.GetActorId(),
+            request?.ShippingNote), cancellationToken);
         return Ok(new ApiSuccessResponse<ShipOrder_UCOutput>(output, ResponseMessage.OrderShipping));
     }
 
@@ -79,7 +84,7 @@ public sealed class OrderManagementCommandController : ControllerBase
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> DeliverOrder(Guid orderId, CancellationToken cancellationToken)
     {
-        DeliverOrder_UCOutput output = await _sender.Send(new DeliverOrder_UCInput(orderId), cancellationToken);
+        DeliverOrder_UCOutput output = await _sender.Send(new DeliverOrder_UCInput(orderId, this.GetActorId()), cancellationToken);
         return Ok(new ApiSuccessResponse<DeliverOrder_UCOutput>(output, ResponseMessage.OrderDelivered));
     }
 
@@ -91,7 +96,7 @@ public sealed class OrderManagementCommandController : ControllerBase
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CancelOrderForManagement(Guid orderId, CancellationToken cancellationToken)
     {
-        CancelOrderForManagement_UCInput input = new CancelOrderForManagement_UCInput(orderId);
+        CancelOrderForManagement_UCInput input = new CancelOrderForManagement_UCInput(orderId, this.GetActorId());
         CancelOrderForManagement_UCOutput output = await _sender.Send(input, cancellationToken);
         ApiSuccessResponse<CancelOrderForManagement_UCOutput> response = new ApiSuccessResponse<CancelOrderForManagement_UCOutput>(
             output, ResponseMessage.OrderCancelled);

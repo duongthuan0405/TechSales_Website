@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { ListPagination } from '../ui/list-pagination';
 import { StockAdjustmentForm } from './StockAdjustmentForm';
 import { useAuth } from '../../context/AuthContext';
+import { ConfirmDialog } from '../ui/confirm-dialog';
 
 const statuses: Record<UnitStatus, string> = { IN_STOCK: 'Trong kho', RESERVED: 'Đã giữ chỗ', SOLD: 'Đã bán', DAMAGED: 'Hỏng' };
 
@@ -37,6 +38,7 @@ export function ProductStockDialog({ product, onClose }: { product: Product; onC
 
 
   const [receiving, setReceiving] = useState(false);
+  const [pendingSerials, setPendingSerials] = useState<string[] | null>(null);
   const [damaging, setDamaging] = useState<InventoryUnit>();
   const refresh = useRefreshStock();
   const current = useGetProduct(product.id);
@@ -85,10 +87,14 @@ export function ProductStockDialog({ product, onClose }: { product: Product; onC
           onPageChange={setPageNumber} onPageSizeChange={setPageSize} />
       </DialogContent>
     </Dialog>
-    <Dialog open={canReceive && receiving} onOpenChange={open => { if (!receive.isPending) setReceiving(open); }}><DialogContent><DialogHeader>
+    <Dialog open={canReceive && receiving} onOpenChange={open => { if (!receive.isPending && !pendingSerials) setReceiving(open); }}><DialogContent><DialogHeader>
       <DialogTitle>Nhập kho — {product.name}</DialogTitle><DialogDescription>Nhập serial thủ công, mỗi dòng một serial.</DialogDescription></DialogHeader>
-      <StockAdjustmentForm product={current.data ?? product} isLoading={receive.isPending} onSubmit={data => receive.mutate(data.serialNumbers)} />
+      <StockAdjustmentForm product={current.data ?? product} isLoading={receive.isPending} onSubmit={data => setPendingSerials(data.serialNumbers)} />
     </DialogContent></Dialog>
+    <ConfirmDialog open={pendingSerials !== null} onOpenChange={open => { if (!open) setPendingSerials(null); }}
+      title="Xác nhận nhập kho" description={`Nhập ${pendingSerials?.length ?? 0} serial cho sản phẩm ${product.name}?`}
+      confirmText="Nhập kho" variant="success" busy={receive.isPending}
+      onConfirm={() => pendingSerials ? receive.mutateAsync(pendingSerials) : Promise.resolve()} />
     <Dialog open={!!damaging} onOpenChange={open => { if (!open && !damage.isPending) setDamaging(undefined); }}><DialogContent><DialogHeader>
       <DialogTitle>{damaging?.status === 'DAMAGED' ? 'Khôi phục về kho' : 'Đánh dấu hỏng'}</DialogTitle><DialogDescription>Serial {damaging?.serialNumber}: {damaging?.status === 'DAMAGED' ? 'Xác nhận thiết bị đã hoạt động bình thường. Khôi phục sẽ tăng tồn khả dụng một thiết bị.' : 'Thiết bị sẽ chuyển sang hỏng và giảm tồn khả dụng một thiết bị.'}</DialogDescription></DialogHeader>
       <DialogFooter><Button variant="outline" disabled={damage.isPending} onClick={() => setDamaging(undefined)}>Hủy</Button><Button variant="destructive" disabled={damage.isPending} onClick={() => damaging && damage.mutate(damaging)}>Xác nhận</Button></DialogFooter>

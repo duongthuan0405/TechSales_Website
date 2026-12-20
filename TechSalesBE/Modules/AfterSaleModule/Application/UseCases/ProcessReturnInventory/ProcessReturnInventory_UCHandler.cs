@@ -56,7 +56,7 @@ internal sealed class ProcessReturnInventory_UCHandler : IRequestHandler<Process
                         // Record when AfterSale acknowledges success, including recovery of an older provider receipt.
                         DateTimeOffset now = _clock.GetUtcNow();
                         DateTimeOffset acknowledgedAt = new DateTimeOffset(now.UtcTicks - now.UtcTicks % TimeSpan.TicksPerMicrosecond, TimeSpan.Zero);
-                        current.MarkInventoryProcessed(id, acknowledgedAt);
+                        current.MarkInventoryProcessed(id, acknowledgedAt, input.ActorId);
                         await _tickets.SaveProgressAsync(current, cancellationToken);
                     }
                     return new ReturnInventoryItemResult(id, current.Items.Single(item => item.Id == id).InventoryProcessedAt, null, null, changed);

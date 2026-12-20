@@ -17,6 +17,7 @@ internal sealed class ReturnTicketDbModel
     public Guid? ReviewedBy { get; set; }
     public DateTimeOffset? ReviewedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
+    public Guid? CompletedBy { get; set; }
     public string? CancellationReason { get; set; }
     public Guid? CancelledBy { get; set; }
     public DateTimeOffset? CancelledAt { get; set; }

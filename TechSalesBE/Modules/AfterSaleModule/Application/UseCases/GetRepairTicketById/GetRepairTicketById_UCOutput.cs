@@ -33,4 +33,7 @@ public sealed record RepairTicketDetailItem(
     string? CancellationReason,
     Guid? CancelledBy,
     DateTimeOffset? CancelledAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    Guid? ReviewedBy = null, Guid? StartedBy = null, Guid? FinishedBy = null,
+    Guid? DeliveredBy = null, DateTimeOffset? ReviewedAt = null,
+    DateTimeOffset? StartedAt = null);

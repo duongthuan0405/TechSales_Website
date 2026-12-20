@@ -55,7 +55,13 @@ internal sealed class RepairTicketRepository : IRepairTicketRepository
                 CancellationReason = item.CancellationReason,
                 CancelledBy = item.CancelledBy,
                 CancelledAt = item.CancelledAt,
-                UpdatedAt = item.UpdatedAt
+                UpdatedAt = item.UpdatedAt,
+                ReviewedBy = item.ReviewedBy,
+                StartedBy = item.StartedBy,
+                FinishedBy = item.FinishedBy,
+                DeliveredBy = item.DeliveredBy,
+                ReviewedAt = item.ReviewedAt,
+                StartedAt = item.StartedAt
             }).ToList()
         };
         await _db.RepairTickets.AddAsync(row, cancellationToken);
@@ -151,7 +157,8 @@ internal sealed class RepairTicketRepository : IRepairTicketRepository
                 item.SolutionDescription, item.TotalAmount, item.CustomerApprovedAt,
                 item.CustomerApprovalRecordedBy, item.RepairFinishedAt,
                 item.DeliveredToCustomerAt, item.UpdatedAt, item.CancellationReason,
-                item.CancelledBy, item.CancelledAt))
+                item.CancelledBy, item.CancelledAt, item.ReviewedBy, item.StartedBy,
+                item.FinishedBy, item.DeliveredBy, item.ReviewedAt, item.StartedAt))
             .ToList();
         return RepairTicket.Restore(row.Id, row.CustomerId, row.ContactName, row.ContactPhone,
             row.ContactNote, row.CreatedBy, row.Note, row.CreatedAt, row.UpdatedAt,
@@ -171,6 +178,8 @@ internal sealed class RepairTicketRepository : IRepairTicketRepository
         storedItem.CheckingResult = item.CheckingResult;
         storedItem.SolutionDescription = item.SolutionDescription;
         storedItem.TotalAmount = item.TotalAmount;
+        storedItem.ReviewedBy = item.ReviewedBy;
+        storedItem.ReviewedAt = item.ReviewedAt;
         storedItem.UpdatedAt = item.UpdatedAt;
     }
 
@@ -198,6 +207,8 @@ internal sealed class RepairTicketRepository : IRepairTicketRepository
 
         row.UpdatedAt = ticket.UpdatedAt;
         storedItem.Status = item.Status;
+        storedItem.StartedBy = item.StartedBy;
+        storedItem.StartedAt = item.StartedAt;
         storedItem.UpdatedAt = item.UpdatedAt;
     }
 
@@ -213,6 +224,7 @@ internal sealed class RepairTicketRepository : IRepairTicketRepository
         storedItem.Status = item.Status;
         storedItem.SolutionDescription = item.SolutionDescription;
         storedItem.RepairFinishedAt = item.RepairFinishedAt;
+        storedItem.FinishedBy = item.FinishedBy;
         storedItem.UpdatedAt = item.UpdatedAt;
     }
 
@@ -231,6 +243,7 @@ internal sealed class RepairTicketRepository : IRepairTicketRepository
             RepairTicketItemDbModel storedItem = row.Items.Single(stored => stored.Id == itemId);
             storedItem.Status = item.Status;
             storedItem.DeliveredToCustomerAt = item.DeliveredToCustomerAt;
+            storedItem.DeliveredBy = item.DeliveredBy;
             storedItem.UpdatedAt = item.UpdatedAt;
         }
     }
@@ -252,6 +265,7 @@ internal sealed class RepairTicketRepository : IRepairTicketRepository
         storedItem.CancelledBy = item.CancelledBy;
         storedItem.CancelledAt = item.CancelledAt;
         storedItem.DeliveredToCustomerAt = item.DeliveredToCustomerAt;
+        storedItem.DeliveredBy = item.DeliveredBy;
         storedItem.UpdatedAt = item.UpdatedAt;
     }
 
@@ -269,6 +283,7 @@ internal sealed class RepairTicketRepository : IRepairTicketRepository
             RepairTicketItem item = ticket.Items.Single(stored => stored.Id == itemId);
             RepairTicketItemDbModel storedItem = row.Items.Single(stored => stored.Id == itemId);
             storedItem.DeliveredToCustomerAt = item.DeliveredToCustomerAt;
+            storedItem.DeliveredBy = item.DeliveredBy;
             storedItem.UpdatedAt = item.UpdatedAt;
         }
     }

@@ -20,12 +20,14 @@ internal sealed class PaymentCheckoutService
     private readonly IPaymentLockService _paymentLock;
     private readonly IPaymentAmountPort _amounts;
     private readonly IPaymentActivityLog? _activityLog;
+    private readonly IPaymentNotifications? _notifications;
     private readonly ILogger<PaymentCheckoutService> _logger;
 
     public PaymentCheckoutService(IPaymentRepository payments,
         PaymentOwnershipService ownership, IPaymentGatewayFactory gatewayFactory, IExecuteAtomically transaction,
         IPaymentLockService paymentLock, IPaymentAmountPort amounts,
-        IPaymentActivityLog? activityLog = null, ILogger<PaymentCheckoutService>? logger = null)
+        IPaymentActivityLog? activityLog = null, ILogger<PaymentCheckoutService>? logger = null,
+        IPaymentNotifications? notifications = null)
     {
         _payments = payments;
         _ownership = ownership;
@@ -34,6 +36,7 @@ internal sealed class PaymentCheckoutService
         _paymentLock = paymentLock;
         _amounts = amounts;
         _activityLog = activityLog;
+        _notifications = notifications;
         _logger = logger ?? NullLogger<PaymentCheckoutService>.Instance;
     }
 
@@ -67,9 +70,9 @@ internal sealed class PaymentCheckoutService
             // A failed network call must not restore the old expired payment to PENDING.
             PreparationOutcome prepared = await PrepareCheckoutAsync(payment, referenceId, cancellationToken);
             if (prepared.GatewayAction is not null && prepared.GatewayPaymentId.HasValue)
-                await TryAuditAsync(prepared.GatewayAction, prepared.GatewayPaymentId.Value, "GATEWAY", cancellationToken);
+                await RecordEventAsync(prepared.GatewayAction, prepared.GatewayPaymentId.Value, "GATEWAY", cancellationToken);
             if (prepared.CreatedPaymentId.HasValue)
-                await TryAuditAsync("PAYMENT_CREATED", prepared.CreatedPaymentId.Value, "USER", cancellationToken);
+                await RecordEventAsync("PAYMENT_CREATED", prepared.CreatedPaymentId.Value, "USER", cancellationToken);
             Guid? preparedId = prepared.PaymentId;
             string? verifiedUrl = prepared.VerifiedUrl;
             if (!preparedId.HasValue)
@@ -236,8 +239,10 @@ internal sealed class PaymentCheckoutService
         }, cancellationToken);
     }
 
-    private async Task TryAuditAsync(string action, Guid paymentId, string source, CancellationToken cancellationToken)
+    private async Task RecordEventAsync(string action, Guid paymentId, string source, CancellationToken cancellationToken)
     {
+        await PaymentNotificationDelivery.TryPublishAsync(_notifications, action, paymentId, null,
+            _logger, cancellationToken);
         if (_activityLog is null) return;
         try
         {

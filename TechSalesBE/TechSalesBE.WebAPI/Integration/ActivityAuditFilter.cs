@@ -71,7 +71,6 @@ public sealed class ActivityAuditFilter : IAsyncActionFilter
 
     private readonly IActivityLogWriter _writer;
     private readonly ILogger<ActivityAuditFilter> _logger;
-
     public ActivityAuditFilter(IActivityLogWriter writer, ILogger<ActivityAuditFilter> logger)
     {
         _writer = writer;
@@ -95,12 +94,15 @@ public sealed class ActivityAuditFilter : IAsyncActionFilter
              GetProperty(output, "Changed") is false))
             return;
 
+        // Get Actor
         Guid? actorId = ReadActorId(context.HttpContext.User);
         if (!actorId.HasValue) return;
         string? name = context.HttpContext.User.FindFirstValue("name")
             ?? context.HttpContext.User.FindFirstValue(ClaimTypes.Name);
         string? role = context.HttpContext.User.FindFirstValue("role")
             ?? context.HttpContext.User.FindFirstValue(ClaimTypes.Role);
+
+
         if (audit.Action == "RETURN_INVENTORY_RECEIVED" &&
             output is not null && GetProperty(output, "Items") is System.Collections.IEnumerable inventoryItems)
         {

@@ -17,6 +17,12 @@ internal sealed class RepairTicketItemConfiguration : IEntityTypeConfiguration<R
         builder.Property(e => e.OrderId).HasColumnType("uuid").IsRequired();
         builder.Property(e => e.ProductId).HasColumnType("uuid").IsRequired();
         builder.Property(e => e.CustomerApprovalRecordedBy).HasColumnType("uuid");
+        builder.Property(e => e.ReviewedBy).HasColumnType("uuid");
+        builder.Property(e => e.StartedBy).HasColumnType("uuid");
+        builder.Property(e => e.FinishedBy).HasColumnType("uuid");
+        builder.Property(e => e.DeliveredBy).HasColumnType("uuid");
+        builder.Property(e => e.ReviewedAt).HasColumnType("timestamp with time zone");
+        builder.Property(e => e.StartedAt).HasColumnType("timestamp with time zone");
         builder.Property(e => e.ProblemDescription).HasColumnType("text").IsRequired();
         builder.Property(e => e.ReceivedCondition).HasColumnType("text").IsRequired();
         builder.Property(e => e.CheckingResult).HasColumnType("text");

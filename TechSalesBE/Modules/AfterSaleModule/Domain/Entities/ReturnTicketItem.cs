@@ -17,12 +17,15 @@ internal sealed class ReturnTicketItem
     public ReturnStockDisposition? StockDisposition { get; }
     public DateTimeOffset? InventoryProcessedAt { get; }
     public DateTimeOffset? ReturnedToCustomerAt { get; }
+    public Guid? InventoryProcessedBy { get; }
+    public Guid? ReturnedToCustomerBy { get; }
     public bool IsHeldByStore => ReturnTicketRules.IsHeldByStore(this);
 
     private ReturnTicketItem(Guid id, Guid returnTicketId, Guid productId, string serialNumber,
         ReturnItemDecision decision, string? checkingDescription, long? refundAmount,
         ReturnStockDisposition? stockDisposition, DateTimeOffset? inventoryProcessedAt,
-        DateTimeOffset? returnedToCustomerAt)
+        DateTimeOffset? returnedToCustomerAt, Guid? inventoryProcessedBy = null,
+        Guid? returnedToCustomerBy = null)
     {
         Id = id;
         ReturnTicketId = returnTicketId;
@@ -34,6 +37,8 @@ internal sealed class ReturnTicketItem
         StockDisposition = stockDisposition;
         InventoryProcessedAt = inventoryProcessedAt;
         ReturnedToCustomerAt = returnedToCustomerAt;
+        InventoryProcessedBy = inventoryProcessedBy;
+        ReturnedToCustomerBy = returnedToCustomerBy;
     }
 
     public static ReturnTicketItem Create(Guid ticketId, Guid productId, string serialNumber)
@@ -47,10 +52,12 @@ internal sealed class ReturnTicketItem
 
     internal static ReturnTicketItem Restore(Guid id, Guid ticketId, Guid productId, string serialNumber,
         ReturnItemDecision decision, string? checkingDescription, long? refundAmount,
-        ReturnStockDisposition? stockDisposition, DateTimeOffset? inventoryProcessedAt, DateTimeOffset? returnedToCustomerAt)
+        ReturnStockDisposition? stockDisposition, DateTimeOffset? inventoryProcessedAt, DateTimeOffset? returnedToCustomerAt,
+        Guid? inventoryProcessedBy = null, Guid? returnedToCustomerBy = null)
     {
         return new ReturnTicketItem(id, ticketId, productId, serialNumber, decision, checkingDescription,
-            refundAmount, stockDisposition, inventoryProcessedAt, returnedToCustomerAt);
+            refundAmount, stockDisposition, inventoryProcessedAt, returnedToCustomerAt,
+            inventoryProcessedBy, returnedToCustomerBy);
     }
 
     internal ReturnTicketItem WithReview(ReturnItemReview review)
@@ -58,10 +65,11 @@ internal sealed class ReturnTicketItem
         ReturnTicketRules.EnsureReviewTarget(Id, review);
         return new ReturnTicketItem(Id, ReturnTicketId, ProductId, SerialNumber, review.Decision,
             ReturnTicketRules.NormalizeOptionalText(review.CheckingDescription), review.RefundAmount,
-            review.StockDisposition, InventoryProcessedAt, ReturnedToCustomerAt);
+            review.StockDisposition, InventoryProcessedAt, ReturnedToCustomerAt,
+            InventoryProcessedBy, ReturnedToCustomerBy);
     }
 
-    internal ReturnTicketItem WithInventoryProcessed(DateTimeOffset now)
+    internal ReturnTicketItem WithInventoryProcessed(DateTimeOffset now, Guid? actorId = null)
     {
         ReturnTicketLifecycleRules.EnsureInventoryItem(this);
         if (InventoryProcessedAt.HasValue)
@@ -70,10 +78,12 @@ internal sealed class ReturnTicketItem
         }
 
         return new ReturnTicketItem(Id, ReturnTicketId, ProductId, SerialNumber, Decision,
-            CheckingDescription, RefundAmount, StockDisposition, now.ToUniversalTime(), ReturnedToCustomerAt);
+            CheckingDescription, RefundAmount, StockDisposition, now.ToUniversalTime(), ReturnedToCustomerAt,
+            actorId, ReturnedToCustomerBy);
     }
 
-    internal ReturnTicketItem WithCustomerHandover(DateTimeOffset now, bool cancelling = false)
+    internal ReturnTicketItem WithCustomerHandover(DateTimeOffset now, bool cancelling = false,
+        Guid? actorId = null)
     {
         ReturnTicketLifecycleRules.EnsureCustomerHandover(this, cancelling);
         if (ReturnedToCustomerAt.HasValue)
@@ -82,6 +92,7 @@ internal sealed class ReturnTicketItem
         }
 
         return new ReturnTicketItem(Id, ReturnTicketId, ProductId, SerialNumber, Decision,
-            CheckingDescription, RefundAmount, StockDisposition, InventoryProcessedAt, now.ToUniversalTime());
+            CheckingDescription, RefundAmount, StockDisposition, InventoryProcessedAt, now.ToUniversalTime(),
+            InventoryProcessedBy, actorId);
     }
 }

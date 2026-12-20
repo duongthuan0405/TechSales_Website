@@ -40,6 +40,7 @@ import {
 import { useNavigate, useSearchParams } from "react-router";
 import { Product, ProductStatus } from "../../../models/ui_types/product";
 import { ProductForm } from "../../components/business/ProductForm";
+import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 import { ProductStockDialog } from '../../components/business/ProductStockDialog';
 import { StockImportDialog } from '../../components/business/StockImportDialog';
 
@@ -97,6 +98,8 @@ export function ProductManagementPage({ readOnly = false }: ProductManagementPag
   // Dialog states
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | undefined>(undefined);
+  const [pendingProductData, setPendingProductData] = useState<any | null>(null);
+  const [statusProductId, setStatusProductId] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const adjustingProduct = products.find(product => product.id === stockProductId) ?? stockProduct.data;
 
@@ -133,38 +136,34 @@ export function ProductManagementPage({ readOnly = false }: ProductManagementPag
     setIsFormOpen(true);
   };
 
-  const onFormSubmit = (data: any) => {
-    if (editingProduct) {
-      updateMutation.mutate(
-        { id: editingProduct.id, data },
-        {
-          onSuccess: () => {
-            toast.success("Cập nhật sản phẩm thành công.");
-            setIsFormOpen(false);
-          },
-          onError: (error) => toast.error(error.message || "Không cập nhật được sản phẩm."),
-        }
-      );
-    } else {
-      createMutation.mutate(data, {
-        onSuccess: () => {
-          toast.success("Thêm sản phẩm thành công.");
-          setPageNumber(1);
-          setIsFormOpen(false);
-        },
-        onError: (error) => toast.error(error.message || "Không thêm được sản phẩm."),
-      });
+  const onFormSubmit = (data: any) => setPendingProductData(data);
+  const confirmProductSave = async () => {
+    if (!pendingProductData) return;
+    try {
+      if (editingProduct) await updateMutation.mutateAsync({ id: editingProduct.id, data: pendingProductData });
+      else await createMutation.mutateAsync(pendingProductData);
+      toast.success(editingProduct ? 'Cập nhật sản phẩm thành công.' : 'Thêm sản phẩm thành công.');
+      if (!editingProduct) setPageNumber(1);
+      setIsFormOpen(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không lưu được sản phẩm.');
+      throw error;
     }
   };
 
   const handleToggleStatus = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    toggleStatusMutation.mutate(id, {
-      onSuccess: () => {
-        toast.success("Đã cập nhật trạng thái sản phẩm.");
-      },
-      onError: (error) => toast.error(error.message || "Không cập nhật được trạng thái sản phẩm."),
-    });
+    setStatusProductId(id);
+  };
+  const confirmToggleStatus = async () => {
+    if (!statusProductId) return;
+    try {
+      await toggleStatusMutation.mutateAsync(statusProductId);
+      toast.success('Đã cập nhật trạng thái sản phẩm.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không cập nhật được trạng thái sản phẩm.');
+      throw error;
+    }
   };
 
   return (
@@ -398,7 +397,7 @@ export function ProductManagementPage({ readOnly = false }: ProductManagementPag
       <ListPagination pageNumber={pageNumber} pageSize={pageSize} totalCount={adminData?.totalCount ?? 0}
         disabled={isFetching || !filtersReady || !!productsError} onPageChange={setPageNumber}
         onPageSizeChange={setPageSize} />
-      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+      <Dialog open={isFormOpen} onOpenChange={open => { if (!pendingProductData && !createMutation.isPending && !updateMutation.isPending) setIsFormOpen(open); }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editingProduct ? "Sửa sản phẩm" : "Thêm sản phẩm mới"}</DialogTitle>
@@ -414,6 +413,17 @@ export function ProductManagementPage({ readOnly = false }: ProductManagementPag
           />
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog open={pendingProductData !== null} onOpenChange={open => { if (!open) setPendingProductData(null); }}
+        title={editingProduct ? 'Xác nhận cập nhật sản phẩm' : 'Xác nhận tạo sản phẩm'}
+        description={`${editingProduct ? 'Lưu thay đổi cho' : 'Tạo'} sản phẩm ${pendingProductData?.name ?? editingProduct?.name ?? ''}?`}
+        confirmText={editingProduct ? 'Lưu sản phẩm' : 'Tạo sản phẩm'} variant="info"
+        busy={createMutation.isPending || updateMutation.isPending} onConfirm={confirmProductSave} />
+      <ConfirmDialog open={statusProductId !== null} onOpenChange={open => { if (!open) setStatusProductId(null); }}
+        title="Xác nhận đổi trạng thái sản phẩm"
+        description={`Đổi trạng thái kinh doanh của ${products.find(item => item.id === statusProductId)?.name ?? 'sản phẩm này'}?`}
+        confirmText="Đổi trạng thái" variant="warning" busy={toggleStatusMutation.isPending}
+        onConfirm={confirmToggleStatus} />
 
       {adjustingProduct && <ProductStockDialog key={adjustingProduct.id} product={adjustingProduct} onClose={() => setAdjustingProduct(undefined)} />}
       {stockProductId && stockProduct.error && <div role="alert" className="flex items-center gap-3 text-destructive"><span>{stockProduct.error.message}</span><Button variant="outline" onClick={() => setAdjustingProduct(undefined)}>Đóng kho</Button></div>}

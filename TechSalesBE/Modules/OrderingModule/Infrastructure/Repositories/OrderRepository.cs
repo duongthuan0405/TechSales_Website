@@ -152,7 +152,15 @@ internal sealed class OrderRepository : IOrderRepository
             ShippingAddressSnapshot = order.ShippingAddressSnapshot,
             CreatedAt = order.CreatedAt,
             UpdatedAt = order.UpdatedAt,
-            DeliveredAt = order.DeliveredAt
+            DeliveredAt = order.DeliveredAt,
+            ApprovedBy = order.ApprovedBy,
+            ApprovedAt = order.ApprovedAt,
+            ShippedBy = order.ShippedBy,
+            ShippedAt = order.ShippedAt,
+            ShippingNote = order.ShippingNote,
+            DeliveredBy = order.DeliveredBy,
+            CancelledBy = order.CancelledBy,
+            CancelledAt = order.CancelledAt
         };
 
         foreach (OrderItem item in order.Items)
@@ -205,6 +213,14 @@ internal sealed class OrderRepository : IOrderRepository
         model.Status = order.Status;
         model.UpdatedAt = order.UpdatedAt;
         model.DeliveredAt = order.DeliveredAt;
+        model.ApprovedBy = order.ApprovedBy;
+        model.ApprovedAt = order.ApprovedAt;
+        model.ShippedBy = order.ShippedBy;
+        model.ShippedAt = order.ShippedAt;
+        model.ShippingNote = order.ShippingNote;
+        model.DeliveredBy = order.DeliveredBy;
+        model.CancelledBy = order.CancelledBy;
+        model.CancelledAt = order.CancelledAt;
     }
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
@@ -238,6 +254,8 @@ internal sealed class OrderRepository : IOrderRepository
             model.UpdatedAt,
             items,
             model.ProductDiscountAmount,
-            model.DeliveredAt);
+            model.DeliveredAt,
+            model.ApprovedBy, model.ApprovedAt, model.ShippedBy, model.ShippedAt,
+            model.DeliveredBy, model.CancelledBy, model.CancelledAt, model.ShippingNote);
     }
 }

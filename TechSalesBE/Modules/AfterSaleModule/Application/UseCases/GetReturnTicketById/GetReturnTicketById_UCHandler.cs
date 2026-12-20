@@ -26,11 +26,12 @@ internal sealed class GetReturnTicketById_UCHandler : IRequestHandler<GetReturnT
         }
         List<ReturnTicketDetailItem> items = ticket.Items.Select(item => new ReturnTicketDetailItem(item.Id,
             item.ProductId, item.SerialNumber, item.Decision.ToString(), item.CheckingDescription,
-            item.RefundAmount, item.StockDisposition?.ToString(), item.InventoryProcessedAt, item.ReturnedToCustomerAt)).ToList();
+            item.RefundAmount, item.StockDisposition?.ToString(), item.InventoryProcessedAt,
+            item.ReturnedToCustomerAt, item.InventoryProcessedBy, item.ReturnedToCustomerBy)).ToList();
         return new GetReturnTicketById_UCOutput(ticket.Id, ticket.OrderId, ticket.CustomerId,
             ticket.ContactName, ticket.ContactPhone, ticket.ContactNote, ticket.CreatedBy, ticket.ReasonDescription,
             ticket.Status.ToString(), ticket.CreatedAt, ticket.UpdatedAt, ticket.ReviewedBy, ticket.ReviewedAt,
             ticket.CompletedAt, ticket.ApprovedRefundAmount, ticket.ReadyForRefund, items,
-            ticket.CancellationReason, ticket.CancelledBy, ticket.CancelledAt);
+            ticket.CancellationReason, ticket.CancelledBy, ticket.CancelledAt, ticket.CompletedBy);
     }
 }

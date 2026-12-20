@@ -17,7 +17,9 @@ internal sealed class ReturnTicketItemConfiguration : IEntityTypeConfiguration<R
         builder.Property(e => e.ProductId).HasColumnType("uuid").IsRequired();
         builder.Property(e => e.CheckingDescription).HasColumnType("text");
         builder.Property(e => e.InventoryProcessedAt).HasColumnType("timestamp with time zone");
+        builder.Property(e => e.InventoryProcessedBy).HasColumnType("uuid");
         builder.Property(e => e.ReturnedToCustomerAt).HasColumnType("timestamp with time zone");
+        builder.Property(e => e.ReturnedToCustomerBy).HasColumnType("uuid");
         builder.Property(e => e.SerialNumber).HasMaxLength(AfterSaleFieldLimits.SerialNumberLength).IsRequired();
         builder.Property(e => e.Decision).HasConversion<string>().HasMaxLength(AfterSaleFieldLimits.EnumLength).HasDefaultValue(ReturnItemDecision.PENDING).IsRequired();
         builder.Property(e => e.StockDisposition).HasConversion<string>().HasMaxLength(AfterSaleFieldLimits.EnumLength);

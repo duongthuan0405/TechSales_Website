@@ -28,12 +28,23 @@ export function ReviewModal({
   productId, 
   productName
 }: ReviewModalProps) {
-  const [rating, setRating] = useState(5);
+  const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [comment, setComment] = useState('');
   const { mutate: submitReview, isPending } = useSubmitReview();
 
+  const closeModal = () => {
+    setRating(0);
+    setHoverRating(0);
+    setComment('');
+    onClose();
+  };
+
   const handleSubmit = () => {
+    if (rating === 0) {
+      toast.error('Vui lòng chọn số sao đánh giá');
+      return;
+    }
     if (!comment.trim()) {
       toast.error('Vui lòng nhập nhận xét');
       return;
@@ -47,9 +58,7 @@ export function ReviewModal({
     }, {
       onSuccess: () => {
         toast.success('Gửi đánh giá thành công!');
-        onClose();
-        setComment('');
-        setRating(5);
+        closeModal();
       },
       onError: () => {
         toast.error('Gửi đánh giá thất bại');
@@ -59,6 +68,7 @@ export function ReviewModal({
 
   const getRatingLabel = (score: number) => {
     switch (score) {
+      case 0: return 'Chưa chọn số sao';
       case 5: return 'Tuyệt vời';
       case 4: return 'Rất tốt';
       case 3: return 'Bình thường';
@@ -68,7 +78,7 @@ export function ReviewModal({
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={open => { if (!open) closeModal(); }}>
       <DialogContent className="sm:max-w-[450px] rounded-2xl p-6 border-none shadow-xl">
         <DialogHeader className="space-y-1.5">
           <DialogTitle className="text-xl font-bold uppercase tracking-tight">Đánh giá sản phẩm</DialogTitle>
@@ -86,6 +96,8 @@ export function ReviewModal({
                   key={star}
                   type="button"
                   onClick={() => setRating(star)}
+                  aria-label={`Chọn ${star} sao`}
+                  aria-pressed={rating === star}
                   onMouseEnter={() => setHoverRating(star)}
                   onMouseLeave={() => setHoverRating(0)}
                   className="transition-transform active:scale-90"
@@ -117,12 +129,12 @@ export function ReviewModal({
         </div>
 
         <DialogFooter className="gap-2 sm:gap-2">
-          <Button variant="ghost" onClick={onClose} className="rounded-xl h-11 flex-1 font-bold text-xs uppercase tracking-widest">
+          <Button variant="ghost" onClick={closeModal} className="rounded-xl h-11 flex-1 font-bold text-xs uppercase tracking-widest">
             Hủy
           </Button>
           <Button 
             onClick={handleSubmit} 
-            disabled={isPending}
+            disabled={isPending || rating === 0}
             className="rounded-xl h-11 flex-1 bg-slate-950 hover:bg-black text-white font-bold text-xs uppercase tracking-widest"
           >
             {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}

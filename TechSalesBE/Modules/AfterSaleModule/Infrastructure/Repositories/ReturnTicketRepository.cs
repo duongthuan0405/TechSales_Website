@@ -48,7 +48,9 @@ internal sealed class ReturnTicketRepository : IReturnTicketRepository
         {
             ReturnTicketItemDbModel stored = row.Items.Single(stored => stored.Id == item.Id);
             stored.InventoryProcessedAt = item.InventoryProcessedAt;
+            stored.InventoryProcessedBy = item.InventoryProcessedBy;
             stored.ReturnedToCustomerAt = item.ReturnedToCustomerAt;
+            stored.ReturnedToCustomerBy = item.ReturnedToCustomerBy;
         }
     }
 
@@ -65,7 +67,8 @@ internal sealed class ReturnTicketRepository : IReturnTicketRepository
                 Id = item.Id, ReturnTicketId = ticket.Id, ProductId = item.ProductId,
                 SerialNumber = item.SerialNumber, Decision = item.Decision, CheckingDescription = item.CheckingDescription,
                 RefundAmount = item.RefundAmount, StockDisposition = item.StockDisposition,
-                InventoryProcessedAt = item.InventoryProcessedAt, ReturnedToCustomerAt = item.ReturnedToCustomerAt
+                InventoryProcessedAt = item.InventoryProcessedAt, ReturnedToCustomerAt = item.ReturnedToCustomerAt,
+                InventoryProcessedBy = item.InventoryProcessedBy, ReturnedToCustomerBy = item.ReturnedToCustomerBy
             }).ToList()
         };
         await _db.ReturnTickets.AddAsync(row, cancellationToken);
@@ -81,9 +84,12 @@ internal sealed class ReturnTicketRepository : IReturnTicketRepository
         row.CancelledBy = ticket.CancelledBy;
         row.CancelledAt = ticket.CancelledAt;
         row.CompletedAt = ticket.CompletedAt;
+        row.CompletedBy = ticket.CompletedBy;
         foreach (ReturnTicketItem item in ticket.Items)
         {
-            row.Items.Single(stored => stored.Id == item.Id).ReturnedToCustomerAt = item.ReturnedToCustomerAt;
+            ReturnTicketItemDbModel stored = row.Items.Single(stored => stored.Id == item.Id);
+            stored.ReturnedToCustomerAt = item.ReturnedToCustomerAt;
+            stored.ReturnedToCustomerBy = item.ReturnedToCustomerBy;
         }
     }
 
@@ -147,9 +153,11 @@ internal sealed class ReturnTicketRepository : IReturnTicketRepository
             .ThenBy(item => item.SerialNumber, StringComparer.Ordinal)
             .Select(item => ReturnTicketItem.Restore(item.Id, row.Id, item.ProductId, item.SerialNumber,
                 item.Decision, item.CheckingDescription, item.RefundAmount, item.StockDisposition,
-                item.InventoryProcessedAt, item.ReturnedToCustomerAt)).ToList();
+                item.InventoryProcessedAt, item.ReturnedToCustomerAt, item.InventoryProcessedBy,
+                item.ReturnedToCustomerBy)).ToList();
         return ReturnTicket.Restore(row.Id, row.OrderId, row.CustomerId, row.CreatedBy, row.ReasonDescription,
             row.ContactName, row.ContactPhone, row.ContactNote, row.CreatedAt, row.UpdatedAt, row.Status,
-            row.ReviewedBy, row.ReviewedAt, row.CompletedAt, items, row.CancellationReason, row.CancelledBy, row.CancelledAt);
+            row.ReviewedBy, row.ReviewedAt, row.CompletedAt, items, row.CancellationReason, row.CancelledBy,
+            row.CancelledAt, row.CompletedBy);
     }
 }

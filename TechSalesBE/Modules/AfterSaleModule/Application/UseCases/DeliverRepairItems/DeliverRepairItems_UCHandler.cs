@@ -87,7 +87,7 @@ internal sealed class DeliverRepairItems_UCHandler
             List<RepairTicketItem> deliveredItems;
             try
             {
-                deliveredItems = ticket.DeliverItems(itemIds, timestamp);
+                deliveredItems = ticket.DeliverItems(itemIds, timestamp, input.ActorId);
             }
             catch (DomainException error) when (error.Code == DomainExceptionCode.InvalidRepairDelivery)
             {

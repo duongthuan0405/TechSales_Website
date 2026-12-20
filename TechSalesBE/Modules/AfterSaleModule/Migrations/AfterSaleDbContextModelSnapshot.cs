@@ -71,12 +71,6 @@ namespace AfterSaleModule.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("CheckingResult")
-                        .HasColumnType("text");
-
-                    b.Property<Guid?>("CustomerApprovalRecordedBy")
-                        .HasColumnType("uuid");
-
                     b.Property<string>("CancellationReason")
                         .HasColumnType("text");
 
@@ -86,11 +80,23 @@ namespace AfterSaleModule.Migrations
                     b.Property<Guid?>("CancelledBy")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CheckingResult")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("CustomerApprovalRecordedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset?>("CustomerApprovedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("DeliveredBy")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset?>("DeliveredToCustomerAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("FinishedBy")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("OrderId")
                         .HasColumnType("uuid");
@@ -116,6 +122,12 @@ namespace AfterSaleModule.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("SerialNumber")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -123,6 +135,12 @@ namespace AfterSaleModule.Migrations
 
                     b.Property<string>("SolutionDescription")
                         .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("StartedBy")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -171,6 +189,9 @@ namespace AfterSaleModule.Migrations
 
                     b.Property<DateTimeOffset?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CompletedBy")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("ContactName")
                         .IsRequired()
@@ -244,6 +265,9 @@ namespace AfterSaleModule.Migrations
                     b.Property<DateTimeOffset?>("InventoryProcessedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("InventoryProcessedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uuid");
 
@@ -255,6 +279,9 @@ namespace AfterSaleModule.Migrations
 
                     b.Property<DateTimeOffset?>("ReturnedToCustomerAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReturnedToCustomerBy")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("SerialNumber")
                         .IsRequired()

@@ -43,6 +43,15 @@ internal sealed class RefundManagementService : IRefundManagementService
         return new RefundPage(rows.Select(Map).ToList(), total, page, size);
     }
 
+    public async Task<List<RefundDetails>> GetForOrderAsync(Guid orderId, CancellationToken cancellationToken)
+    {
+        List<RefundDbModel> rows = await _db.Refunds.AsNoTracking()
+            .Where(row => row.OrderId == orderId)
+            .OrderByDescending(row => row.CreatedAt)
+            .ToListAsync(cancellationToken);
+        return rows.Select(Map).ToList();
+    }
+
     public Task<RefundDetails> ConfirmAsync(Guid id, Guid actorId, string reference, CancellationToken cancellationToken)
     {
         return _transaction.ExecuteAtomicallyAsync(async () =>

@@ -30,6 +30,18 @@ namespace OrderingModule.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("Id");
 
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CancelledBy")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -39,6 +51,9 @@ namespace OrderingModule.Migrations
                     b.Property<DateTimeOffset?>("DeliveredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("DeliveredAt");
+
+                    b.Property<Guid?>("DeliveredBy")
+                        .HasColumnType("uuid");
 
                     b.Property<long>("DiscountAmount")
                         .ValueGeneratedOnAdd()
@@ -50,6 +65,12 @@ namespace OrderingModule.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("ProductDiscountAmount");
 
+                    b.Property<DateTimeOffset?>("ShippedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ShippedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ShippingAddressSnapshot")
                         .IsRequired()
                         .HasColumnType("text")
@@ -60,6 +81,10 @@ namespace OrderingModule.Migrations
                         .HasColumnType("bigint")
                         .HasDefaultValue(0L)
                         .HasColumnName("ShippingFee");
+
+                    b.Property<string>("ShippingNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("Status")
                         .IsRequired()

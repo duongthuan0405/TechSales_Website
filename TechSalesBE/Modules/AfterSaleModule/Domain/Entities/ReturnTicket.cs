@@ -25,6 +25,7 @@ internal sealed class ReturnTicket
     public Guid? CancelledBy { get; private set; }
     public DateTimeOffset? CancelledAt { get; private set; }
     public DateTimeOffset? CompletedAt { get; private set; }
+    public Guid? CompletedBy { get; private set; }
     public List<ReturnTicketItem> Items => _items.ToList();
     public long? ApprovedRefundAmount => ReturnTicketBillingRules.GetApprovedRefundAmount(_items);
     public bool ReadyForRefund => ReturnTicketBillingRules.ReadyForRefund(Status, _items);
@@ -70,7 +71,8 @@ internal sealed class ReturnTicket
         string reasonDescription, string contactName, string contactPhone, string? contactNote,
         DateTimeOffset createdAt, DateTimeOffset updatedAt, ReturnTicketStatus status,
         Guid? reviewedBy, DateTimeOffset? reviewedAt, DateTimeOffset? completedAt, List<ReturnTicketItem> items,
-        string? cancellationReason = null, Guid? cancelledBy = null, DateTimeOffset? cancelledAt = null)
+        string? cancellationReason = null, Guid? cancelledBy = null, DateTimeOffset? cancelledAt = null,
+        Guid? completedBy = null)
     {
         ReturnTicket ticket = new ReturnTicket(id, orderId, customerId, createdBy,
             reasonDescription, contactName, contactPhone, contactNote, createdAt);
@@ -82,6 +84,7 @@ internal sealed class ReturnTicket
         ticket.CancellationReason = cancellationReason;
         ticket.CancelledBy = cancelledBy;
         ticket.CancelledAt = cancelledAt;
+        ticket.CompletedBy = completedBy;
         ticket._items.AddRange(items);
         return ticket;
     }
@@ -108,7 +111,7 @@ internal sealed class ReturnTicket
     }
 
     // Called only after the Inventory provider acknowledges the operation for this item ID.
-    public void MarkInventoryProcessed(Guid itemId, DateTimeOffset now)
+    public void MarkInventoryProcessed(Guid itemId, DateTimeOffset now, Guid? actorId = null)
     {
         ReturnTicketLifecycleRules.EnsureProcessingOrCompleted(Status);
         ReturnTicketRules.EnsureSelection(_items, new List<Guid> { itemId }, requireAll: false);
@@ -120,11 +123,11 @@ internal sealed class ReturnTicket
             return;
         }
 
-        _items[index] = item.WithInventoryProcessed(now);
+        _items[index] = item.WithInventoryProcessed(now, actorId);
         UpdatedAt = now.ToUniversalTime();
     }
 
-    public void DeliverRejectedItems(List<Guid> itemIds, DateTimeOffset now)
+    public void DeliverRejectedItems(List<Guid> itemIds, DateTimeOffset now, Guid? actorId = null)
     {
         ReturnTicketLifecycleRules.EnsureProcessingOrCompleted(Status);
         ReturnTicketRules.EnsureSelection(_items, itemIds, requireAll: false);
@@ -136,7 +139,7 @@ internal sealed class ReturnTicket
         }
 
         List<ReturnTicketItem> updated = _items.Select(item =>
-            itemIds.Contains(item.Id) ? item.WithCustomerHandover(now) : item).ToList();
+            itemIds.Contains(item.Id) ? item.WithCustomerHandover(now, actorId: actorId) : item).ToList();
         _items.Clear();
         _items.AddRange(updated);
         UpdatedAt = now.ToUniversalTime();
@@ -151,7 +154,8 @@ internal sealed class ReturnTicket
             return;
         }
 
-        List<ReturnTicketItem> returned = _items.Select(item => item.WithCustomerHandover(now, cancelling: true)).ToList();
+        List<ReturnTicketItem> returned = _items.Select(item => item.WithCustomerHandover(now, cancelling: true,
+            actorId: cancelledBy)).ToList();
         _items.Clear();
         _items.AddRange(returned);
         CancellationReason = reason.Trim();
@@ -166,7 +170,7 @@ internal sealed class ReturnTicket
         return TryComplete(now, 0);
     }
 
-    public bool TryComplete(DateTimeOffset now, long successfulRefundAmount)
+    public bool TryComplete(DateTimeOffset now, long successfulRefundAmount, Guid? actorId = null)
     {
         ReturnTicketLifecycleRules.EnsureProcessingOrCompleted(Status);
         if (Status == ReturnTicketStatus.COMPLETED)
@@ -180,6 +184,7 @@ internal sealed class ReturnTicket
 
         Status = ReturnTicketStatus.COMPLETED;
         CompletedAt = now.ToUniversalTime();
+        CompletedBy = actorId;
         UpdatedAt = CompletedAt.Value;
         return true;
     }

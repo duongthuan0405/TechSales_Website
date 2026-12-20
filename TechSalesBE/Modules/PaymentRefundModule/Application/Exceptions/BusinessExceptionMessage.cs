@@ -5,6 +5,7 @@ internal static class BusinessExceptionMessage
     public const string PaymentMethodUnchanged = "Phương thức được chọn trùng với phương thức thanh toán hiện tại. Vui lòng chọn phương thức khác.";
     public const string ManagementCheckoutOnlineRequired = "Chọn phương thức thanh toán online được hỗ trợ để mở trang thanh toán tại quầy.";
     public const string RefundNotFound = "Không tìm thấy khoản hoàn tiền.";
+    public const string RefundOrderNotFound = "Đơn hàng không tồn tại.";
     public const string RefundInputInvalid = "Thông tin hoàn tiền không hợp lệ. Kiểm tra mã, phân trang, trạng thái và mã chứng từ.";
     public const string RefundConfirmationNotAllowed = "Khoản hoàn không ở trạng thái chờ hoặc thiếu liên kết nguồn hợp lệ; không thể xác nhận.";
     public const string ReturnRefundSourceNotFound = "Không tìm thấy phiếu trả hàng để lập khoản hoàn tiền.";

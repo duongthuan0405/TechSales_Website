@@ -49,7 +49,7 @@ internal sealed class StartRepairItem_UCHandler : IRequestHandler<StartRepairIte
             RepairTicketItem startedItem;
             try
             {
-                startedItem = ticket.StartRepairItem(input.RepairTicketItemId, timestamp);
+                startedItem = ticket.StartRepairItem(input.RepairTicketItemId, timestamp, input.ActorId);
             }
             catch (DomainException error) when (error.Code == DomainExceptionCode.RepairQuoteNotReady
                 || error.Code == DomainExceptionCode.RepairStartConflict)

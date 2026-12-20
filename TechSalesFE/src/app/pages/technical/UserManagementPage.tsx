@@ -30,6 +30,7 @@ import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
 import { User, UserStatus } from '../../../models/ui_types/user';
 import { Avatar, AvatarImage, AvatarFallback } from '../../components/ui/avatar';
+import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 
 const roleLabels: Record<string, string> = {
   Customer: 'Khách hàng', Staff: 'Nhân viên bán hàng',
@@ -53,12 +54,15 @@ export function UserManagementPage() {
     pageNumber, pageSize, role: roleFilter, keyword: debouncedSearch,
   });
   const users = data?.items ?? [];
-  const { mutate: toggleStatus, isPending: isToggling } = useToggleUserStatus();
+  const toggleStatus = useToggleUserStatus();
+  const isToggling = toggleStatus.isPending;
   const createMutation = useCreateUser();
   const updateMutation = useUpdateUser();
   const [editingUser, setEditingUser] = useState<User>();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [pendingUser, setPendingUser] = useState<any | null>(null);
+  const [statusChange, setStatusChange] = useState<{ id: string; status: UserStatus } | null>(null);
 
   useEffect(() => {
     if (isError) {
@@ -70,13 +74,7 @@ export function UserManagementPage() {
     if (currentStatus !== UserStatus.ACTIVE && currentStatus !== UserStatus.BLOCKED) {
       return;
     }
-    const action = currentStatus === 'BLOCKED' ? 'mở khóa' : 'khóa';
-    if (window.confirm(`Bạn có chắc muốn ${action} tài khoản này?`)) {
-      toggleStatus({ id, status: currentStatus }, {
-        onSuccess: () => toast.success(`Đã ${action} tài khoản thành công.`),
-        onError: (error) => toast.error(error.message)
-      });
-    }
+    setStatusChange({ id, status: currentStatus });
   };
 
   const filteredUsers = users;
@@ -197,7 +195,7 @@ export function UserManagementPage() {
         onPageSizeChange={setPageSize} />
 
       {/* Form Dialog */}
-      <Dialog open={isFormOpen} onOpenChange={open => { if (!createMutation.isPending && !updateMutation.isPending) setIsFormOpen(open); }}>
+      <Dialog open={isFormOpen} onOpenChange={open => { if (!createMutation.isPending && !updateMutation.isPending && !pendingUser) setIsFormOpen(open); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>{editingUser ? 'Sửa tài khoản' : 'Thêm tài khoản'}</DialogTitle>
@@ -208,29 +206,44 @@ export function UserManagementPage() {
           <UserForm
             key={editingUser?.id ?? 'create'}
             initialData={editingUser}
-            onSubmit={(data) => {
-              if (editingUser) {
-                updateMutation.mutate({ id: editingUser.id, data }, {
-                  onSuccess: () => { toast.success('Đã cập nhật tài khoản.'); setIsFormOpen(false); },
-                  onError: (error: Error) => toast.error(error.message),
-                });
-                return;
-              }
-              createMutation.mutate(data, {
-                onSuccess: () => {
-                  toast.success("Đã tạo tài khoản người dùng thành công.");
-                  setIsFormOpen(false);
-                },
-                onError: (err: any) => {
-                  toast.error(err?.message || "Không tạo được tài khoản người dùng.");
-                }
-              });
-            }}
+            onSubmit={setPendingUser}
             isLoading={createMutation.isPending || updateMutation.isPending}
             currentUserRole={currentUser?.role}
           />
         </DialogContent>
       </Dialog>
+      <ConfirmDialog open={pendingUser !== null} onOpenChange={open => { if (!open) setPendingUser(null); }}
+        title={editingUser ? 'Xác nhận cập nhật tài khoản' : 'Xác nhận tạo tài khoản'}
+        description={`${editingUser ? 'Lưu thay đổi cho' : 'Tạo'} tài khoản ${pendingUser?.email ?? editingUser?.email ?? ''}?`}
+        confirmText={editingUser ? 'Lưu tài khoản' : 'Tạo tài khoản'} variant="info"
+        busy={createMutation.isPending || updateMutation.isPending}
+        onConfirm={async () => {
+          if (!pendingUser) return;
+          try {
+            if (editingUser) await updateMutation.mutateAsync({ id: editingUser.id, data: pendingUser });
+            else await createMutation.mutateAsync(pendingUser);
+            toast.success(editingUser ? 'Đã cập nhật tài khoản.' : 'Đã tạo tài khoản người dùng.');
+            setIsFormOpen(false);
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Không lưu được tài khoản.');
+            throw error;
+          }
+        }} />
+      <ConfirmDialog open={statusChange !== null} onOpenChange={open => { if (!open) setStatusChange(null); }}
+        title={statusChange?.status === UserStatus.BLOCKED ? 'Xác nhận mở khóa tài khoản' : 'Xác nhận khóa tài khoản'}
+        description={`Thay đổi trạng thái tài khoản ${users.find(item => item.id === statusChange?.id)?.email ?? ''}?`}
+        confirmText={statusChange?.status === UserStatus.BLOCKED ? 'Mở khóa' : 'Khóa tài khoản'}
+        variant={statusChange?.status === UserStatus.BLOCKED ? 'info' : 'destructive'} busy={isToggling}
+        onConfirm={async () => {
+          if (!statusChange) return;
+          try {
+            await toggleStatus.mutateAsync(statusChange);
+            toast.success(statusChange.status === UserStatus.BLOCKED ? 'Đã mở khóa tài khoản.' : 'Đã khóa tài khoản.');
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Không đổi được trạng thái tài khoản.');
+            throw error;
+          }
+        }} />
     </div>
   );
 }

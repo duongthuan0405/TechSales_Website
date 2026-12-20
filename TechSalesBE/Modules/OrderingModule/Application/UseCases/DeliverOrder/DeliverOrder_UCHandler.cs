@@ -45,7 +45,7 @@ internal sealed class DeliverOrder_UCHandler : IRequestHandler<DeliverOrder_UCIn
             }
 
             OrderLifecycleRules.EnsureCanTransition(order.Status, OrderStatus.DELIVERED);
-            order.TransitionTo(OrderStatus.DELIVERED, _timeProvider.GetUtcNow());
+            order.TransitionTo(OrderStatus.DELIVERED, _timeProvider.GetUtcNow(), request.ActorId);
             await _orders.UpdateAsync(order, cancellationToken);
 
             return CreateOutput(order, true);

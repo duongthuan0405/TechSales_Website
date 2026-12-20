@@ -6,6 +6,17 @@ namespace OrderingModule.Domain.Rules;
 
 internal static class OrderRules
 {
+    public const int ShippingNoteMaxLength = 500;
+
+    public static string? NormalizeShippingNote(string? note)
+    {
+        string? normalized = note?.Trim();
+        if (string.IsNullOrEmpty(normalized)) return null;
+        if (normalized.Length > ShippingNoteMaxLength)
+            throw new DomainException(DomainExceptionCode.InvalidShippingNote, DomainExceptionMessage.InvalidShippingNote);
+        return normalized;
+    }
+
     public static bool ValidId(Guid id)
     {
         return id != Guid.Empty;

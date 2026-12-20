@@ -31,7 +31,9 @@ internal sealed class GetRepairTicketById_UCHandler : IRequestHandler<GetRepairT
             item.ProblemDescription, item.ReceivedCondition, item.RepairType?.ToString(),
             item.CheckingResult, item.SolutionDescription, item.TotalAmount, item.CustomerApprovedAt,
             item.CustomerApprovalRecordedBy, item.RepairFinishedAt, item.DeliveredToCustomerAt,
-            item.CancellationReason, item.CancelledBy, item.CancelledAt, item.UpdatedAt)).ToList();
+            item.CancellationReason, item.CancelledBy, item.CancelledAt, item.UpdatedAt,
+            item.ReviewedBy, item.StartedBy, item.FinishedBy, item.DeliveredBy,
+            item.ReviewedAt, item.StartedAt)).ToList();
         return new GetRepairTicketById_UCOutput(ticket.Id, ticket.CustomerId, ticket.ContactName,
             ticket.ContactPhone, ticket.ContactNote, ticket.CreatedBy, ticket.Note,
             ticket.Status.ToString(), ticket.CreatedAt, ticket.UpdatedAt, ticket.CompletedAt, items);

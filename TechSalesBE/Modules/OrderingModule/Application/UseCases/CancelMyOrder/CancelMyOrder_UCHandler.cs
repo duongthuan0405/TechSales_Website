@@ -70,7 +70,7 @@ internal sealed class CancelMyOrder_UCHandler :
             await _inventory.ReleaseAsync(order.Id, cancellationToken);
             await _promotions.RestoreUsageAsync(order.Id, cancellationToken);
 
-            order.TransitionTo(OrderStatus.CANCELLED, _timeProvider.GetUtcNow());
+            order.TransitionTo(OrderStatus.CANCELLED, _timeProvider.GetUtcNow(), request.CustomerId);
             await _orders.UpdateAsync(order, cancellationToken);
 
             return CreateOutput(order, true);

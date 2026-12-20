@@ -17,16 +17,18 @@ internal sealed class ProcessPaymentNotification_UCHandler : IRequestHandler<Pro
     private readonly ILogger<ProcessPaymentNotification_UCHandler> _logger;
     private readonly ICancelledOrderQuery _orders;
     private readonly IPaymentActivityLog? _activityLog;
+    private readonly IPaymentNotifications? _notifications;
 
     public ProcessPaymentNotification_UCHandler(IPaymentRepository payments,
         IExecuteAtomically transaction, ILogger<ProcessPaymentNotification_UCHandler> logger, ICancelledOrderQuery orders,
-        IPaymentActivityLog? activityLog = null)
+        IPaymentActivityLog? activityLog = null, IPaymentNotifications? notifications = null)
     {
         _payments = payments;
         _transaction = transaction;
         _logger = logger;
         _orders = orders;
         _activityLog = activityLog;
+        _notifications = notifications;
     }
 
     public async Task<ProcessPaymentNotification_UCOutput> Handle(ProcessPaymentNotification_UCInput request, CancellationToken cancellationToken)
@@ -80,6 +82,13 @@ internal sealed class ProcessPaymentNotification_UCHandler : IRequestHandler<Pro
             }
             return new ProcessPaymentNotification_UCOutput(changed);
         }, cancellationToken);
+        if (output.Updated)
+        {
+            string action = request.Status == PaymentNotificationStatus.Success
+                ? "PAYMENT_GATEWAY_SUCCEEDED" : "PAYMENT_GATEWAY_FAILED";
+            await PaymentNotificationDelivery.TryPublishAsync(_notifications, action, request.PaymentId,
+                null, _logger, cancellationToken);
+        }
         if (output.Updated && _activityLog is not null)
         {
             try

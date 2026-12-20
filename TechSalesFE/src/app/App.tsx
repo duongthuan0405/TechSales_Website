@@ -1,7 +1,9 @@
 import { OrdersPage, OrderDetailPage } from './pages/operations/OrdersPage';
 import { AfterSalePage } from './pages/operations/AfterSalePage';
 import { FinancePage } from './pages/operations/FinancePage';
+import { PaymentResultPage } from './pages/operations/PaymentResultPage';
 import { ReviewsPage } from './pages/operations/ReviewsPage';
+import { NotificationsPage } from './pages/operations/NotificationsPage';
 import { ReportsPage } from './pages/operations/ReportsPage';
 import { ActivityLogsPage } from './pages/operations/ActivityLogsPage';
 import { StaffWorkPage } from './pages/sales/StaffWorkPage';
@@ -68,6 +70,7 @@ function AppContent() {
               <Route path="/customer" element={<HomePage />} />
               <Route path="/customer/products" element={<ProductCatalogPage />} />
               <Route path="/customer/products/:id" element={<ProductDetailPage />} />
+              <Route path="/payment-result" element={<PaymentResultPage />} />
               <Route path="*" element={<Navigate to="/auth/login" replace />} />
             </Routes>
           </DashboardLayout>
@@ -104,6 +107,7 @@ function AppContent() {
       <Routes>
         {/* Default Redirect */}
         <Route path="/" element={<Navigate to={roleBasedDefaultPath[user.role]} replace />} />
+        <Route path="/payment-result" element={<PaymentResultPage />} />
 
         {/* Redirect auth pages to home if already logged in */}
         <Route path="/auth/*" element={<Navigate to="/" replace />} />
@@ -118,6 +122,7 @@ function AppContent() {
             <Route path="/customer/checkout" element={<CheckoutPage />} />
             <Route path="/customer/order-success" element={<Navigate to="/customer/orders" replace />} />
             <Route path="/customer/orders" element={<OrdersPage />} />
+            <Route path="/customer/notifications" element={<NotificationsPage />} />
             <Route path="/customer/orders/:id" element={<OrderDetailPage />} />
             <Route path="/customer/returns" element={<AfterSalePage kind="returns" />} />
             <Route path="/customer/repairs" element={<AfterSalePage kind="repairs" />} />
@@ -133,6 +138,7 @@ function AppContent() {
         {user.role === 'Staff' && (
           <>
             <Route path="/sales" element={<StaffWorkPage />} />
+            <Route path="/sales/notifications" element={<NotificationsPage />} />
             <Route path="/sales/returns/:id" element={<AfterSalePage kind="returns" management base="/sales" />} />
             <Route path="/sales/repairs/:id" element={<AfterSalePage kind="repairs" management base="/sales" />} />
             <Route path="/sales/payments" element={<FinancePage base="/sales" />} />
@@ -155,6 +161,7 @@ function AppContent() {
         {user.role === 'Business Admin' && (
           <>
             <Route path="/business" element={<Navigate to="/business/reports" replace />} />
+            <Route path="/business/notifications" element={<NotificationsPage />} />
             <Route path="/business/products" element={<CatalogManagementPage />} />
             <Route path="/business/shipping-fees" element={<ShippingFeeManagementPage />} />
             <Route path="/business/inventory" element={<Navigate to="/business/products" replace />} />
@@ -182,6 +189,7 @@ function AppContent() {
         {user.role === 'Technical Admin' && (
           <>
             <Route path="/technical" element={<ReportsPage />} />
+            <Route path="/technical/notifications" element={<NotificationsPage />} />
             <Route path="/technical/orders" element={<OrdersPage management base="/technical" />} />
             <Route path="/technical/returns" element={<AfterSalePage kind="returns" management base="/technical" />} />
             <Route path="/technical/repairs" element={<AfterSalePage kind="repairs" management base="/technical" />} />

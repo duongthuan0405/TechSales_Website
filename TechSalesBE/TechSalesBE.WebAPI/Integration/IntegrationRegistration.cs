@@ -1,4 +1,5 @@
 using AuthModule.Application.Ports;
+using AfterSaleModule.Application.Ports;
 using OrderingModule.Application.Ports;
 using OrderingModule.Presentation.ModuleRegistration;
 using PaymentRefundModule.Application.Ports;
@@ -14,6 +15,7 @@ internal static class IntegrationRegistration
 {
     internal static IServiceCollection RegisterModule(IServiceCollection services, IHostEnvironment? environment = null)
     {
+        services.AddHttpContextAccessor();
         services.AddScoped<AfterSaleModule.Application.Ports.IAfterSaleOrders, AfterSaleOrdersAdapter>();
         services.AddScoped<AfterSaleModule.Application.Ports.IReturnOrderPricing, ReturnOrderPricingAdapter>();
         services.AddScoped<AfterSaleModule.Application.Ports.IReturnInventory, ReturnInventoryAdapter>();
@@ -39,6 +41,11 @@ internal static class IntegrationRegistration
         services.AddScoped<IManagedPaymentReferenceSource, ManagedPaymentReferenceSourceAdapter>();
         services.AddScoped<IReturnRefundSource, ReturnRefundSourceAdapter>();
         services.AddScoped<IPaymentActivityLog, PaymentActivityLogAdapter>();
+        services.AddScoped<NotificationEventRouter>();
+        services.AddScoped<IOrderNotifications, OrderNotificationsAdapter>();
+        services.AddScoped<IAfterSaleNotifications, AfterSaleNotificationsAdapter>();
+        services.AddScoped<IPaymentNotifications, PaymentNotificationsAdapter>();
+        services.AddScoped<IReviewNotifications, ReviewNotificationsAdapter>();
         services.AddScoped<IOrderingPaymentCreation, OrderingPaymentCreationAdapter>();
         services.AddScoped<IOrderingProducts, OrderingProductsAdapter>();
         services.AddScoped<IOrderingShipping, OrderingShippingAdapter>();

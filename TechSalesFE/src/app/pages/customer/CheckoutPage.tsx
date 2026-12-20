@@ -11,11 +11,13 @@ import { formatCurrency } from '../../../utils/format';
 import { Button, Choice, Field, Input, OperationHeading, Panel, QueryState } from '../../components/operations/OperationsUI';
 import { OrderProductRow } from '../../components/operations/OrderVisuals';
 import { VoucherModal } from '../../components/customer/VoucherModal';
+import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 
 export function CheckoutPage() {
   const location = useLocation(); const navigate = useNavigate(); const cache = useQueryClient();
   const [addressId, setAddress] = useState(''); const [method, setMethod] = useState('');
   const [code, setCode] = useState(''); const [appliedCode, setAppliedCode] = useState(''); const [voucherOpen, setVoucherOpen] = useState(false);
+  const [orderConfirmOpen, setOrderConfirmOpen] = useState(false);
   const cart = useQuery({ queryKey: ['cart'], queryFn: cartService.getCart });
   const addresses = useQuery({ queryKey: ['addresses'], queryFn: addressService.getAddresses });
   const methods = useQuery({ queryKey: ['payment-methods'], queryFn: paymentService.getPaymentMethods });
@@ -52,9 +54,14 @@ export function CheckoutPage() {
     <Panel title="Thanh toán" icon={CreditCard}>
     {preview.data && <dl className="space-y-3 text-sm"><div className="flex justify-between gap-3"><dt className="text-muted-foreground">Tiền hàng</dt><dd>{formatCurrency(preview.data.totalProductAmount)}</dd></div><div className="flex justify-between gap-3"><dt className="text-muted-foreground">Phí giao hàng</dt><dd>{formatCurrency(preview.data.shippingFee)}</dd></div><div className="flex justify-between gap-3"><dt className="text-muted-foreground">Giảm giá</dt><dd className="text-emerald-700 dark:text-emerald-400">−{formatCurrency(preview.data.discountAmount)}</dd></div><div className="flex items-baseline justify-between gap-3 border-t pt-4"><dt className="font-semibold">Tổng thanh toán</dt><dd className="text-2xl font-bold tracking-tight text-primary">{formatCurrency(preview.data.totalAmount)}</dd></div></dl>}
     <Choice label="Phương thức thanh toán" value={method} onChange={setMethod} all="Chọn phương thức" options={methods.data?.map(item => ({ value: item.id, label: item.name })) ?? []} />
-    <Button variant="success" className="h-11 w-full rounded-xl font-semibold" disabled={create.isPending || !preview.data || preview.isFetching || !!preview.error || !method || !items.length} onClick={() => create.mutate()}>{create.isPending ? 'Đang tạo đơn…' : 'Xác nhận đặt hàng'}</Button>
+    <Button variant="success" className="h-11 w-full rounded-xl font-semibold" disabled={create.isPending || !preview.data || preview.isFetching || !!preview.error || !method || !items.length} onClick={() => setOrderConfirmOpen(true)}>{create.isPending ? 'Đang tạo đơn…' : 'Xác nhận đặt hàng'}</Button>
     <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden="true" />Kiểm tra giá, tồn kho và ưu đãi trước khi xác nhận. Nếu chọn online, bạn có thể thanh toán tại chi tiết đơn sau khi đặt hàng.</p>
     </Panel></aside></div>
     <VoucherModal isOpen={voucherOpen} onClose={() => setVoucherOpen(false)} currentTotal={preview.data?.totalProductAmount ?? 0} onSelect={voucher => { setCode(voucher.code); setAppliedCode(voucher.code); setVoucherOpen(false); }} />
+    <ConfirmDialog open={orderConfirmOpen} onOpenChange={setOrderConfirmOpen}
+      title="Xác nhận đặt hàng"
+      description={`Đặt ${items.reduce((total, item) => total + item.quantity, 0)} sản phẩm với tổng tiền ${formatCurrency(preview.data?.totalAmount ?? 0)} bằng ${methods.data?.find(item => item.id === method)?.name ?? 'phương thức đã chọn'}?`}
+      confirmText="Đặt hàng" variant="success" busy={create.isPending}
+      onConfirm={() => create.mutateAsync()} />
   </div>;
 }

@@ -7,6 +7,7 @@ import { Button, Choice, Field, Input, Panel, Pager, QueryState, StatusBadge, da
 import { ReviewEditor } from '../../components/operations/ReviewEditor';
 import { useAuth } from '../../context/AuthContext';
 import { ProductName } from './OrdersPage';
+import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 
 export function ReviewsPage() {
   const [keyword, setKeyword] = useState(''); const [productId, setProductId] = useState('');
@@ -56,6 +57,7 @@ export function ProductReviews({ productId, management = false }: { productId: s
 }
 function ReviewCard({ review, productId, management, showProduct = false }: { review: ReviewRecord; productId: string; management: boolean; showProduct?: boolean }) {
   const [editing, setEditing] = useState(false); const [reply, setReply] = useState(''); const task = useOperation();
+  const [confirmAction, setConfirmAction] = useState<{ title: string; description: string; confirmText: string; variant: 'info' | 'destructive'; run: () => Promise<unknown> } | null>(null);
   return <Panel title={`${review.profile?.fullName ?? review.userName ?? 'Khách hàng'} · ${review.rating}/5 sao`}
     action={review.status && <StatusBadge status={review.status} className={review.status === 'HIDDEN' ? 'ring-2 ring-amber-400/60' : undefined} />}>
     {showProduct && review.productId && <p className="text-sm font-medium text-primary">Sản phẩm: <ProductName id={review.productId} /></p>}
@@ -64,10 +66,14 @@ function ReviewCard({ review, productId, management, showProduct = false }: { re
     {review.isMine && <Button variant="outline" onClick={() => setEditing(value => !value)}>Sửa đánh giá</Button>}
     {editing && <ReviewEditor productId={productId} reviewId={review.id} initialRating={review.rating} initialComment={review.comment} saved={() => setEditing(false)} />}
     {management && review.status !== 'DELETED' && <><div className="flex gap-2">
-      <Button variant="outline" disabled={task.busy} onClick={() => task.run(() => reviewApi.moderate(review.id, review.status === 'HIDDEN' ? 'show' : 'hide'))}>{review.status === 'HIDDEN' ? 'Hiện đánh giá' : 'Ẩn đánh giá'}</Button>
-      <Button variant="destructive" disabled={task.busy} onClick={() => { if (window.confirm('Xóa đánh giá này?')) task.run(() => reviewApi.moderate(review.id, 'delete')); }}>Xóa</Button>
-    </div><form className="flex gap-2" onSubmit={event => { event.preventDefault(); task.run(async () => { await reviewApi.reply(review.id, reply.trim()); setReply(''); }); }}>
+      <Button variant="outline" disabled={task.busy} onClick={() => setConfirmAction({ title: review.status === 'HIDDEN' ? 'Xác nhận hiện đánh giá' : 'Xác nhận ẩn đánh giá', description: review.status === 'HIDDEN' ? 'Đánh giá này sẽ xuất hiện lại với khách hàng.' : 'Đánh giá này sẽ không còn hiển thị cho khách hàng.', confirmText: review.status === 'HIDDEN' ? 'Hiện đánh giá' : 'Ẩn đánh giá', variant: 'info', run: () => reviewApi.moderate(review.id, review.status === 'HIDDEN' ? 'show' : 'hide') })}>{review.status === 'HIDDEN' ? 'Hiện đánh giá' : 'Ẩn đánh giá'}</Button>
+      <Button variant="destructive" disabled={task.busy} onClick={() => setConfirmAction({ title: 'Xác nhận xóa đánh giá', description: 'Xóa đánh giá này khỏi danh sách quản lý?', confirmText: 'Xóa đánh giá', variant: 'destructive', run: () => reviewApi.moderate(review.id, 'delete') })}>Xóa</Button>
+    </div><form className="flex gap-2" onSubmit={event => { event.preventDefault(); setConfirmAction({ title: 'Xác nhận gửi phản hồi', description: 'Phản hồi này sẽ được gửi tới khách hàng và hiển thị cùng đánh giá.', confirmText: 'Gửi phản hồi', variant: 'info', run: async () => { await reviewApi.reply(review.id, reply.trim()); setReply(''); } }); }}>
       <Input aria-label="Phản hồi của cửa hàng" required maxLength={2000} value={reply} onChange={e => setReply(e.target.value)} placeholder="Phản hồi của cửa hàng" /><Button disabled={task.busy || !reply.trim()}>Gửi phản hồi</Button>
     </form></>}
+    <ConfirmDialog open={confirmAction !== null} onOpenChange={open => { if (!open) setConfirmAction(null); }}
+      title={confirmAction?.title ?? ''} description={confirmAction?.description ?? ''}
+      confirmText={confirmAction?.confirmText} variant={confirmAction?.variant} busy={task.busy}
+      onConfirm={() => confirmAction ? task.runAsync(confirmAction.run) : Promise.resolve()} />
   </Panel>;
 }

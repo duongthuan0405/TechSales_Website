@@ -65,7 +65,8 @@ internal sealed class RepairTicket
         return ticket;
     }
 
-    internal RepairTicketItem ReviewItem(Guid itemId, RepairItemReview review, DateTimeOffset now)
+    internal RepairTicketItem ReviewItem(Guid itemId, RepairItemReview review, DateTimeOffset now,
+        Guid? actorId = null)
     {
         if (itemId == Guid.Empty)
         {
@@ -80,7 +81,7 @@ internal sealed class RepairTicket
                 DomainExceptionMessage.InvalidRepairReview);
         }
 
-        RepairTicketItem reviewedItem = _items[itemIndex].WithReview(review, now);
+        RepairTicketItem reviewedItem = _items[itemIndex].WithReview(review, now, actorId);
         _items[itemIndex] = reviewedItem;
         UpdatedAt = now.ToUniversalTime();
         return reviewedItem;
@@ -111,7 +112,7 @@ internal sealed class RepairTicket
         return approvedItem;
     }
 
-    internal RepairTicketItem StartRepairItem(Guid itemId, DateTimeOffset now)
+    internal RepairTicketItem StartRepairItem(Guid itemId, DateTimeOffset now, Guid? actorId = null)
     {
         if (itemId == Guid.Empty)
         {
@@ -127,7 +128,7 @@ internal sealed class RepairTicket
         }
 
         RepairTicketItem existingItem = _items[itemIndex];
-        RepairTicketItem startedItem = existingItem.StartRepair(now);
+        RepairTicketItem startedItem = existingItem.StartRepair(now, actorId);
         if (!ReferenceEquals(existingItem, startedItem))
         {
             _items[itemIndex] = startedItem;
@@ -137,7 +138,7 @@ internal sealed class RepairTicket
     }
 
     internal RepairTicketItem FinishRepairItem(Guid itemId, string? solutionDescription,
-        DateTimeOffset now)
+        DateTimeOffset now, Guid? actorId = null)
     {
         if (itemId == Guid.Empty)
         {
@@ -153,7 +154,7 @@ internal sealed class RepairTicket
         }
 
         RepairTicketItem existingItem = _items[itemIndex];
-        RepairTicketItem finishedItem = existingItem.FinishRepair(solutionDescription, now);
+        RepairTicketItem finishedItem = existingItem.FinishRepair(solutionDescription, now, actorId);
         if (!ReferenceEquals(existingItem, finishedItem))
         {
             _items[itemIndex] = finishedItem;
@@ -194,7 +195,8 @@ internal sealed class RepairTicket
         return cancelledItem;
     }
 
-    internal List<RepairTicketItem> DeliverItems(List<Guid>? itemIds, DateTimeOffset now)
+    internal List<RepairTicketItem> DeliverItems(List<Guid>? itemIds, DateTimeOffset now,
+        Guid? actorId = null)
     {
         RepairTicketDeliveryRules.EnsureValidSelection(itemIds, _items);
 
@@ -211,7 +213,7 @@ internal sealed class RepairTicket
         bool changed = false;
         foreach (RepairTicketItem existingItem in selectedItems)
         {
-            RepairTicketItem deliveredItem = existingItem.Deliver(timestamp);
+            RepairTicketItem deliveredItem = existingItem.Deliver(timestamp, actorId);
             if (!ReferenceEquals(existingItem, deliveredItem))
             {
                 int itemIndex = _items.FindIndex(item => item.Id == deliveredItem.Id);
@@ -236,7 +238,8 @@ internal sealed class RepairTicket
         return deliveredItems;
     }
 
-    internal List<RepairTicketItem> DeliverCancelledItems(List<Guid>? itemIds, DateTimeOffset now)
+    internal List<RepairTicketItem> DeliverCancelledItems(List<Guid>? itemIds, DateTimeOffset now,
+        Guid? actorId = null)
     {
         RepairTicketDeliveryRules.EnsureValidSelection(itemIds, _items);
 
@@ -253,7 +256,7 @@ internal sealed class RepairTicket
         bool changed = false;
         foreach (RepairTicketItem existingItem in selectedItems)
         {
-            RepairTicketItem deliveredItem = existingItem.DeliverCancelled(timestamp);
+            RepairTicketItem deliveredItem = existingItem.DeliverCancelled(timestamp, actorId);
             if (!ReferenceEquals(existingItem, deliveredItem))
             {
                 int itemIndex = _items.FindIndex(item => item.Id == deliveredItem.Id);

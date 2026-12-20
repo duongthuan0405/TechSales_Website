@@ -25,6 +25,7 @@ internal sealed class ReturnTicketConfiguration : IEntityTypeConfiguration<Retur
         builder.Property(e => e.UpdatedAt).HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(e => e.ReviewedAt).HasColumnType("timestamp with time zone");
         builder.Property(e => e.CompletedAt).HasColumnType("timestamp with time zone");
+        builder.Property(e => e.CompletedBy).HasColumnType("uuid");
         builder.Property(e => e.CancellationReason).HasColumnType("text");
         builder.Property(e => e.CancelledBy).HasColumnType("uuid");
         builder.Property(e => e.CancelledAt).HasColumnType("timestamp with time zone");

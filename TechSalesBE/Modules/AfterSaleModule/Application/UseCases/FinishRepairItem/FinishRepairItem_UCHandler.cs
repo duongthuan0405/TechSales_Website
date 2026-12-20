@@ -50,7 +50,7 @@ internal sealed class FinishRepairItem_UCHandler : IRequestHandler<FinishRepairI
             try
             {
                 finishedItem = ticket.FinishRepairItem(input.RepairTicketItemId,
-                    input.SolutionDescription, timestamp);
+                    input.SolutionDescription, timestamp, input.ActorId);
             }
             catch (DomainException error) when (error.Code == DomainExceptionCode.RepairFinishConflict)
             {

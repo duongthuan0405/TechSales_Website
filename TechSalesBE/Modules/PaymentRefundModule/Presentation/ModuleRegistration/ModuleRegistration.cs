@@ -1,4 +1,6 @@
 using PaymentRefundModule.Application.Repositories;
+using PaymentRefundModule.Application.Behaviors;
+using MediatR;
 using PaymentRefundModule.Application.Ports;
 using PaymentRefundModule.Application.Services;
 using PaymentRefundModule.Application.Services.Payments;
@@ -37,6 +39,7 @@ public static class ModuleRegistration
         services.AddHostedService<CancelledOrderPaymentWorker>();
         services.AddScoped<PaymentOwnershipService>();
         services.AddScoped<PaymentCreationService>();
+        services.AddScoped<PaymentRefundModule.Contracts.IPaymentNotificationQuery, PaymentRefundModule.Infrastructure.Services.PaymentNotificationQuery>();
         services.AddScoped<PaymentCheckoutService>();
         services.AddScoped<IVnpayNotificationVerifier, VnpayNotificationVerifier>();
         services.AddScoped<IPaymentLockService, PaymentLockService>();
@@ -50,6 +53,7 @@ public static class ModuleRegistration
         {
             options.RegisterServicesFromAssembly(typeof(ModuleRegistration).Assembly);
         });
+        services.TryAddEnumerable(ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), typeof(PaymentNotificationBehavior<,>)));
         services.AddValidatorsFromAssembly(typeof(ModuleRegistration).Assembly, includeInternalTypes: true);
         services.AddControllers().AddApplicationPart(typeof(ModuleRegistration).Assembly);
         services.AddScoped<PaymentRefundModule.Contracts.IOrderPaymentStatus, PaymentRefundModule.Infrastructure.Services.OrderPaymentStatus>();

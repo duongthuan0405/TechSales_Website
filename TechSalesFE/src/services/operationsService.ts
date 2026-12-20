@@ -13,6 +13,9 @@ export interface OrderRecord {
   id: string; userId?: string; status: string; totalProductAmount: number; shippingFee: number;
   discountAmount: number; totalAmount: number; shippingAddressSnapshot?: string; createdAt: string;
   items: OrderLine[];
+  approvedBy?: string; approvedAt?: string; shippedBy?: string; shippedAt?: string;
+  shippingNote?: string | null;
+  deliveredBy?: string; deliveredAt?: string; cancelledBy?: string; cancelledAt?: string;
 }
 export interface CheckoutInput { items: { productId: string; quantity: number }[]; addressId: string; voucherCode?: string; transactionMethodId?: string }
 export interface CheckoutQuote { items: OrderLine[]; shippingAddressSnapshot: string; totalProductAmount: number; shippingFee: number; discountAmount: number; totalAmount: number }
@@ -29,7 +32,7 @@ export const orderApi = {
   cancelMine: (orderId: string) => api.post(`/api/orders/my/${id(orderId)}/cancel`),
   suggestions: (orderId: string) => api.get<{ orderId: string; units: { productId: string; serialNumber: string }[] }>(`/api/orders/management/${id(orderId)}/serial-suggestions`),
   approve: (orderId: string, units: { productId: string; serialNumber: string }[]) => api.post(`/api/orders/management/${id(orderId)}/approve`, { units }),
-  advance: (orderId: string, action: 'ship' | 'deliver' | 'cancel') => api.post(`/api/orders/management/${id(orderId)}/${action}`),
+  advance: (orderId: string, action: 'ship' | 'deliver' | 'cancel', body?: { shippingNote?: string | null }) => api.post(`/api/orders/management/${id(orderId)}/${action}`, body),
 };
 export const financeApi = {
   payments: (management: boolean, filters: Filters = {}) => api.get<PaymentPage>(`/api/${management ? 'admin/' : ''}payments${queryString(filters)}`),
@@ -39,6 +42,7 @@ export const financeApi = {
   checkout: (management: boolean, type: PaymentReference, refId: string, transactionMethodId?: string) => api.post<{ paymentId: string; paymentUrl: string }>(`/api/${management ? 'admin/' : ''}payments/checkout/by-ref`, { type, refId, ...(management && transactionMethodId ? { transactionMethodId } : {}) }),
   confirmCash: (paymentId: string) => api.post(`/api/admin/payments/${id(paymentId)}/confirm-cash`),
   refunds: async (filters: Filters = {}) => (await api.get<{ page: Page<RefundRecord> }>(`/api/admin/refunds${queryString(filters)}`)).page,
+  myRefunds: (orderId: string) => api.get<RefundRecord[]>(`/api/refunds/my${queryString({ orderId })}`),
   createReturnRefund: (ticketId: string) => api.post(`/api/admin/refunds/returns/${id(ticketId)}`),
   confirmRefund: (refundId: string, reference: string) => api.post(`/api/admin/refunds/${id(refundId)}/confirm-manual`, { reference }),
 };
@@ -49,12 +53,18 @@ export interface TicketItem {
   inventoryProcessedAt?: string; returnedToCustomerAt?: string; problemDescription?: string; receivedCondition?: string;
   repairType?: string; checkingResult?: string; solutionDescription?: string; totalAmount?: number;
   customerApprovedAt?: string; repairFinishedAt?: string; deliveredToCustomerAt?: string; cancellationReason?: string;
+  inventoryProcessedBy?: string; returnedToCustomerBy?: string; customerApprovalRecordedBy?: string;
+  reviewedBy?: string; startedBy?: string; finishedBy?: string; deliveredBy?: string;
+  reviewedAt?: string; startedAt?: string;
+  cancelledBy?: string; cancelledAt?: string;
 }
 export interface Ticket {
   id: string; orderId?: string; customerId: string; contactName: string; contactPhone: string;
   contactNote?: string; reasonDescription?: string; note?: string; status: string; createdAt: string;
   completedAt?: string; itemCount?: number; approvedRefundAmount?: number; readyForRefund?: boolean;
   items?: TicketItem[]; cancellationReason?: string;
+  createdBy?: string; reviewedBy?: string; reviewedAt?: string; completedBy?: string;
+  cancelledBy?: string; cancelledAt?: string;
 }
 export interface IntakeDevice { productId: string; serialNumber: string; problemDescription?: string; receivedCondition?: string }
 export interface ReturnActionResult { status?: string; remainingSteps?: { code: string; itemId?: string; description: string }[]; items?: { itemId: string; inventoryProcessedAt?: string; errorCode?: string; errorMessage?: string }[] }

@@ -52,33 +52,4 @@ public sealed class NotificationController : ControllerBase
         return Ok(new ApiSuccessResponse<int>(count));
     }
 
-    [HttpGet("stream")]
-    public async Task Stream(CancellationToken cancellationToken)
-    {
-        Guid userId = this.GetActorId();
-        Response.ContentType = "text/event-stream";
-        Response.Headers.CacheControl = "no-cache, no-transform";
-        Response.Headers["X-Accel-Buffering"] = "no";
-        Guid latestId = await _notifications.LatestIdAsync(userId, cancellationToken);
-        await Response.WriteAsync("data: refresh\n\n", cancellationToken);
-        await Response.Body.FlushAsync(cancellationToken);
-
-        using PeriodicTimer timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
-        int checks = 0;
-        while (await timer.WaitForNextTickAsync(cancellationToken))
-        {
-            Guid currentId = await _notifications.LatestIdAsync(userId, cancellationToken);
-            if (currentId != latestId)
-            {
-                latestId = currentId;
-                await Response.WriteAsync("data: refresh\n\n", cancellationToken);
-                await Response.Body.FlushAsync(cancellationToken);
-            }
-            else if (++checks % 8 == 0)
-            {
-                await Response.WriteAsync(": heartbeat\n\n", cancellationToken);
-                await Response.Body.FlushAsync(cancellationToken);
-            }
-        }
-    }
 }

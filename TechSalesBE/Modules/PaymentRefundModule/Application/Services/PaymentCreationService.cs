@@ -22,12 +22,14 @@ internal sealed class PaymentCreationService
     private readonly IPaymentLockService _paymentLock;
     private readonly IPaymentGatewayFactory _gateways;
     private readonly IPaymentActivityLog? _activityLog;
+    private readonly IPaymentNotifications? _notifications;
     private readonly ILogger<PaymentCreationService> _logger;
 
     public PaymentCreationService(IPaymentRepository payments, ITransactionMethodRepository methods,
         PaymentOwnershipService ownership, IPaymentAmountPort amounts, IExecuteAtomically transaction,
         IPaymentLockService paymentLock, IPaymentGatewayFactory gateways,
-        IPaymentActivityLog? activityLog = null, ILogger<PaymentCreationService>? logger = null)
+        IPaymentActivityLog? activityLog = null, ILogger<PaymentCreationService>? logger = null,
+        IPaymentNotifications? notifications = null)
     {
         _payments = payments;
         _methods = methods;
@@ -37,6 +39,7 @@ internal sealed class PaymentCreationService
         _paymentLock = paymentLock;
         _gateways = gateways;
         _activityLog = activityLog;
+        _notifications = notifications;
         _logger = logger ?? NullLogger<PaymentCreationService>.Instance;
     }
 
@@ -176,29 +179,31 @@ internal sealed class PaymentCreationService
         }, cancellationToken);
 
         if (outcome.GatewayAction is not null && outcome.GatewayPaymentId.HasValue)
-            await TryAuditAsync(outcome.GatewayAction, outcome.GatewayPaymentId.Value, "GATEWAY", null, cancellationToken);
+            await RecordEventAsync(outcome.GatewayAction, outcome.GatewayPaymentId.Value, "GATEWAY", null, cancellationToken);
         if (outcome.Error != null)
         {
             throw new BusinessException(BusinessExceptionCode.CONFLICT, outcome.Error);
         }
         Guid createdId = outcome.PaymentId!.Value;
-        await TryAuditAsync("PAYMENT_CREATED", createdId, "USER",
+        await RecordEventAsync("PAYMENT_CREATED", createdId, "USER",
             JsonSerializer.Serialize(new { type = type.ToString(), refId, transactionMethodId }), cancellationToken);
         if (outcome.ReplacedPaymentId.HasValue)
         {
-            await TryAuditAsync("PAYMENT_METHOD_CHANGED", createdId, "USER",
+            await RecordEventAsync("PAYMENT_METHOD_CHANGED", createdId, "USER",
                 JsonSerializer.Serialize(new { type = type.ToString(), refId, transactionMethodId,
                     replacedPaymentId = outcome.ReplacedPaymentId.Value }), cancellationToken);
             if (outcome.ReplacedWasCancelled)
-                await TryAuditAsync("PAYMENT_CANCELLED", outcome.ReplacedPaymentId.Value, "USER",
+                await RecordEventAsync("PAYMENT_CANCELLED", outcome.ReplacedPaymentId.Value, "USER",
                     JsonSerializer.Serialize(new { replacementPaymentId = createdId }), cancellationToken);
         }
         return (createdId, outcome.ReplacedPaymentId);
     }
 
-    private async Task TryAuditAsync(string action, Guid paymentId, string source, string? changes,
+    private async Task RecordEventAsync(string action, Guid paymentId, string source, string? changes,
         CancellationToken cancellationToken)
     {
+        await PaymentNotificationDelivery.TryPublishAsync(_notifications, action, paymentId, null,
+            _logger, cancellationToken);
         if (_activityLog is null) return;
         try
         {

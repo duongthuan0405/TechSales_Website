@@ -2,6 +2,7 @@ using CommonModule.Application.Behaviors;
 using FluentValidation;
 using MediatR;
 using OrderingModule.Application.Repositories;
+using OrderingModule.Application.Behaviors;
 using OrderingModule.Application.Services;
 using OrderingModule.Contracts;
 using OrderingModule.Infrastructure.Persistence;
@@ -42,6 +43,7 @@ public static class ModuleRegistration
         services.AddValidatorsFromAssembly(typeof(ModuleRegistration).Assembly, includeInternalTypes: true);
         services.TryAddEnumerable(
             ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>)));
+        services.TryAddEnumerable(ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), typeof(OrderNotificationBehavior<,>)));
         return services;
     }
 }

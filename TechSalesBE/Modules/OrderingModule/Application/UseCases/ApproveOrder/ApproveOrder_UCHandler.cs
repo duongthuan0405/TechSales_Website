@@ -77,7 +77,7 @@ internal sealed class ApproveOrder_UCHandler : IRequestHandler<ApproveOrder_UCIn
             await _inventory.AssignUnitsAsync(order.Id, selectedUnits, cancellationToken);
 
             await _orders.AddOrderItemUnitsAsync(orderItemUnits, cancellationToken);
-            order.TransitionTo(OrderStatus.APPROVED, _timeProvider.GetUtcNow());
+            order.TransitionTo(OrderStatus.APPROVED, _timeProvider.GetUtcNow(), request.ActorId);
             await _orders.UpdateAsync(order, cancellationToken);
 
             return CreateOutput(order, true);

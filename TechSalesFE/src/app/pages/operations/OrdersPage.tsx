@@ -11,6 +11,9 @@ import { cn } from '../../components/ui/utils';
 import { OwnerCard } from '../../components/operations/OwnerCard';
 import { PaymentPanel } from '../../components/operations/PaymentPanel';
 import { ReviewEditor } from '../../components/operations/ReviewEditor';
+import { ConfirmDialog } from '../../components/ui/confirm-dialog';
+import { ProcessingHistory, useActorNames } from '../../components/operations/ProcessingHistory';
+import { RefundHistory } from '../../components/operations/RefundHistory';
 
 export function ProductName({ id }: { id: string }) {
   const query = useQuery({ queryKey: ['product', id], queryFn: () => productService.getProductById(id), staleTime: 300000 });
@@ -51,11 +54,27 @@ export function OrderDetailPage({ management = false }: { management?: boolean }
 }
 function OrderDetail({ order, management }: { order: OrderRecord; management: boolean }) {
   const task = useOperation();
+  const actorNames = useActorNames([order.approvedBy, order.shippedBy, order.deliveredBy, order.cancelledBy]);
   const [serials, setSerials] = useState<Record<string, string[]>>({});
+  const [shippingNote, setShippingNote] = useState('');
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    description: string;
+    confirmText: string;
+    variant: 'default' | 'destructive' | 'success' | 'warning' | 'info';
+    run: () => Promise<unknown>;
+  } | null>(null);
   const units = order.items.flatMap(item => Array.from({ length: item.quantity }, (_, index) => ({ productId: item.productId, serialNumber: (serials[item.productId]?.[index] ?? '').trim() })));
   return <>
     <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><p className="break-all">Mã đơn hàng: <span className="font-mono">{order.id}</span></p><p>{dateText(order.createdAt)}</p></div>
     <OrderProgress status={order.status} />
+    <ProcessingHistory names={actorNames} steps={[
+      { label: 'Duyệt đơn và gán serial', actorId: order.approvedBy, at: order.approvedAt },
+      { label: 'Bắt đầu giao hàng', actorId: order.shippedBy, at: order.shippedAt },
+      { label: 'Xác nhận đã giao', actorId: order.deliveredBy, at: order.deliveredAt },
+      { label: 'Hủy đơn', actorId: order.cancelledBy, at: order.cancelledAt },
+    ]} />
+    {order.shippingNote && <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4 text-sm"><p className="font-medium">Ghi chú khi bắt đầu giao hàng</p><p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{order.shippingNote}</p></div>}
     <WorkflowStep number={1} title="Kiểm tra thông tin đơn" description="Đối chiếu người nhận, địa chỉ và số tiền trước khi xử lý.">
     <div className="grid items-start gap-5 lg:grid-cols-2"><Panel title="Địa chỉ nhận hàng" icon={MapPin}>
       <p className="whitespace-pre-line break-words text-sm leading-7">{order.shippingAddressSnapshot || 'Chưa có thông tin địa chỉ.'}</p>
@@ -78,24 +97,35 @@ function OrderDetail({ order, management }: { order: OrderRecord; management: bo
           const result = await orderApi.suggestions(order.id); const values: Record<string, string[]> = {};
           result.units.forEach(unit => { (values[unit.productId] ??= []).push(unit.serialNumber); }); setSerials(values);
         })}>Chọn serial từ kho để điền</Button>
-        <Button variant="success" disabled={task.busy || units.some(unit => !unit.serialNumber) || new Set(units.map(unit => `${unit.productId}:${unit.serialNumber}`)).size !== units.length} onClick={() => task.run(() => orderApi.approve(order.id, units))}>Duyệt với serial đã nhập</Button>
+        <Button variant="success" disabled={task.busy || units.some(unit => !unit.serialNumber) || new Set(units.map(unit => `${unit.productId}:${unit.serialNumber}`)).size !== units.length} onClick={() => setConfirmAction({ title: 'Xác nhận duyệt đơn hàng', description: 'Xác nhận gán các serial đã nhập và chuyển đơn sang trạng thái đã duyệt?', confirmText: 'Duyệt đơn', variant: 'success', run: () => orderApi.approve(order.id, units) })}>Duyệt với serial đã nhập</Button>
       </>}
     </div></Panel>}
     </WorkflowStep>
     <WorkflowStep number={3} title="Theo dõi và thực hiện thanh toán" description="Xem trạng thái thanh toán tổng, mở thanh toán online hoặc xác nhận khoản tiền mặt đã thu.">
       <PaymentPanel type="ORDER" refId={order.id} management={management} canCreate={order.status !== 'CANCELLED'} />
+      <RefundHistory orderId={order.id} management={management} />
     </WorkflowStep>
     {management && <WorkflowStep number={4} title="Giao hàng và xác nhận hoàn tất" description="Sau khi duyệt đơn, bắt đầu giao hàng; khi khách đã nhận hàng thì xác nhận đã giao. Đơn tiền mặt có thể thu tiền khi giao."><Panel title="Xử lý giao hàng" icon={Truck}>
       <div className="flex flex-wrap items-center gap-3"><StatusBadge status={order.status} context="order" />
-      {order.status === 'APPROVED' && <Button variant="info" disabled={task.busy} onClick={() => task.run(() => orderApi.advance(order.id, 'ship'))}>Bắt đầu giao hàng</Button>}
-      {order.status === 'SHIPPING' && <Button variant="success" disabled={task.busy} onClick={() => { if (window.confirm('Xác nhận đơn đã giao đến khách?')) task.run(() => orderApi.advance(order.id, 'deliver')); }}>Xác nhận đã giao</Button>}</div>
+      {order.status === 'APPROVED' && <div className="w-full space-y-3"><Field label="Ghi chú giao hàng (không bắt buộc)"><textarea maxLength={500} value={shippingNote} onChange={event => setShippingNote(event.target.value)} placeholder="Ví dụ: Anh Nam giao hàng, số điện thoại liên hệ..." className="min-h-20 w-full rounded-lg border bg-background p-3 text-sm" /></Field><Button variant="info" disabled={task.busy} onClick={() => setConfirmAction({ title: 'Xác nhận bắt đầu giao hàng', description: shippingNote.trim() ? `Chuyển đơn hàng sang đang giao. Ghi chú: ${shippingNote.trim()}` : 'Chuyển đơn hàng sang trạng thái đang giao hàng?', confirmText: 'Bắt đầu giao', variant: 'info', run: () => orderApi.advance(order.id, 'ship', { shippingNote: shippingNote.trim() || null }) })}>Bắt đầu giao hàng</Button></div>}
+      {order.status === 'SHIPPING' && <Button variant="success" disabled={task.busy} onClick={() => setConfirmAction({ title: 'Xác nhận đã giao hàng', description: 'Xác nhận đơn đã giao đến khách?', confirmText: 'Đã giao', variant: 'success', run: () => orderApi.advance(order.id, 'deliver') })}>Xác nhận đã giao</Button>}</div>
       {order.status === 'PENDING' && <p className="text-sm text-muted-foreground">Gán serial và duyệt đơn ở bước 2 trước khi giao hàng.</p>}
     </Panel></WorkflowStep>}
     {!management && order.status === 'PENDING' && <details className="rounded-xl border border-rose-500/20 p-4"><summary className="cursor-pointer text-sm font-semibold text-destructive">Thao tác khác: hủy đơn hàng</summary><div className="mt-4"><Panel title="Hủy đơn hàng">
       <p className="text-sm text-muted-foreground">Bạn được hủy khi đơn còn chờ duyệt. Nếu đã thanh toán, cửa hàng sẽ xử lý hoàn tiền sau khi đối soát.</p>
-      <Button variant="destructive" disabled={task.busy} onClick={() => { if (window.confirm('Bạn chắc chắn muốn hủy đơn hàng này?')) task.run(() => orderApi.cancelMine(order.id)); }}>Hủy đơn hàng của tôi</Button>
+      <Button variant="destructive" disabled={task.busy} onClick={() => setConfirmAction({ title: 'Xác nhận hủy đơn hàng', description: 'Bạn chắc chắn muốn hủy đơn hàng này?', confirmText: 'Hủy đơn hàng', variant: 'destructive', run: () => orderApi.cancelMine(order.id) })}>Hủy đơn hàng của tôi</Button>
     </Panel></div></details>}
-    {management && ['PENDING', 'APPROVED'].includes(order.status) && <details className="rounded-xl border border-rose-500/20 p-4"><summary className="cursor-pointer text-sm font-semibold text-destructive">Thao tác khác: hủy đơn</summary><div className="mt-4 space-y-3"><p className="text-sm text-muted-foreground">Hủy đơn sẽ giải phóng hàng và đối soát khoản đã thanh toán để hoàn tiền khi cần.</p><Button variant="destructive" disabled={task.busy} onClick={() => { if (window.confirm('Hủy đơn này? Hệ thống sẽ đối soát thanh toán và tạo hoàn tiền khi cần.')) task.run(() => orderApi.advance(order.id, 'cancel')); }}>Hủy đơn</Button></div></details>}
+    {management && ['PENDING', 'APPROVED'].includes(order.status) && <details className="rounded-xl border border-rose-500/20 p-4"><summary className="cursor-pointer text-sm font-semibold text-destructive">Thao tác khác: hủy đơn</summary><div className="mt-4 space-y-3"><p className="text-sm text-muted-foreground">Hủy đơn sẽ giải phóng hàng và đối soát khoản đã thanh toán để hoàn tiền khi cần.</p><Button variant="destructive" disabled={task.busy} onClick={() => setConfirmAction({ title: 'Xác nhận hủy đơn hàng', description: 'Hủy đơn này? Hệ thống sẽ đối soát thanh toán và tạo hoàn tiền khi cần.', confirmText: 'Hủy đơn', variant: 'destructive', run: () => orderApi.advance(order.id, 'cancel') })}>Hủy đơn</Button></div></details>}
+    <ConfirmDialog
+      open={confirmAction !== null}
+      onOpenChange={(open) => { if (!open) setConfirmAction(null); }}
+      title={confirmAction?.title ?? ''}
+      description={confirmAction?.description ?? ''}
+      confirmText={confirmAction?.confirmText}
+      variant={confirmAction?.variant}
+      busy={task.busy}
+      onConfirm={() => confirmAction ? task.runAsync(confirmAction.run) : Promise.resolve()}
+    />
   </>;
 }
 

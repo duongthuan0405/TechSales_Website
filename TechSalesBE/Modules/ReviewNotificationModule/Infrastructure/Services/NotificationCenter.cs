@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using ReviewNotificationModule.Application.Ports;
 using ReviewNotificationModule.Contracts;
 using ReviewNotificationModule.Infrastructure.Persistence;
 using ReviewNotificationModule.Infrastructure.Persistence.Models;
@@ -8,10 +10,15 @@ namespace ReviewNotificationModule.Infrastructure.Services;
 internal sealed class NotificationCenter : INotificationPublisher, INotificationCenter
 {
     private readonly ReviewNotificationDbContext _db;
+    private readonly INotificationRealtime _realtime;
+    private readonly ILogger<NotificationCenter> _logger;
 
-    public NotificationCenter(ReviewNotificationDbContext db)
+    public NotificationCenter(ReviewNotificationDbContext db, INotificationRealtime realtime,
+        ILogger<NotificationCenter> logger)
     {
         _db = db;
+        _realtime = realtime;
+        _logger = logger;
     }
 
     public async Task PublishAsync(Guid userId, string kind, Guid? referenceId, string title, string content,
@@ -36,6 +43,7 @@ internal sealed class NotificationCenter : INotificationPublisher, INotification
         };
         _db.Notifications.Add(notification);
         await _db.SaveChangesAsync(cancellationToken);
+        await NotifyChangedAsync(userId, cancellationToken);
     }
 
     public async Task<NotificationPage> GetPageAsync(Guid userId, int pageNumber, int pageSize,
@@ -63,21 +71,38 @@ internal sealed class NotificationCenter : INotificationPublisher, INotification
         int updated = await _db.Notifications.Where(item => item.UserId == userId && item.Id == notificationId
             && item.IsRead != true).ExecuteUpdateAsync(setters => setters.SetProperty(item => item.IsRead, true),
                 cancellationToken);
-        return updated > 0 || await _db.Notifications.AnyAsync(item => item.UserId == userId
+        if (updated > 0)
+        {
+            await NotifyChangedAsync(userId, cancellationToken);
+            return true;
+        }
+
+        return await _db.Notifications.AnyAsync(item => item.UserId == userId
             && item.Id == notificationId, cancellationToken);
     }
 
-    public Task<int> MarkAllReadAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<int> MarkAllReadAsync(Guid userId, CancellationToken cancellationToken)
     {
-        return _db.Notifications.Where(item => item.UserId == userId && item.IsRead != true)
+        int updated = await _db.Notifications.Where(item => item.UserId == userId && item.IsRead != true)
             .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.IsRead, true), cancellationToken);
+        if (updated > 0)
+        {
+            await NotifyChangedAsync(userId, cancellationToken);
+        }
+
+        return updated;
     }
 
-    public Task<Guid> LatestIdAsync(Guid userId, CancellationToken cancellationToken)
+    private async Task NotifyChangedAsync(Guid userId, CancellationToken cancellationToken)
     {
-        return _db.Notifications.AsNoTracking().Where(item => item.UserId == userId)
-            .OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id)
-            .Select(item => item.Id).FirstOrDefaultAsync(cancellationToken);
+        try
+        {
+            await _realtime.NotifyChangedAsync(userId, cancellationToken);
+        }
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogError(error, "Notification realtime delivery failed for {UserId}", userId);
+        }
     }
 }
 
@@ -92,5 +117,4 @@ public interface INotificationCenter
     Task<NotificationPage> GetPageAsync(Guid userId, int pageNumber, int pageSize, CancellationToken cancellationToken);
     Task<bool> MarkReadAsync(Guid userId, Guid notificationId, CancellationToken cancellationToken);
     Task<int> MarkAllReadAsync(Guid userId, CancellationToken cancellationToken);
-    Task<Guid> LatestIdAsync(Guid userId, CancellationToken cancellationToken);
 }

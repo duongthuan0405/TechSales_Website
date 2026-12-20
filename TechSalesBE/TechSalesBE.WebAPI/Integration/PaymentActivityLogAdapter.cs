@@ -6,12 +6,11 @@ namespace TechSalesBE.WebAPI.Integration;
 
 internal sealed class PaymentActivityLogAdapter : IPaymentActivityLog
 {
-    private readonly IActivityLogWriter _writer;
+    private readonly IServiceProvider _services;
     private readonly IHttpContextAccessor _http;
-
-    public PaymentActivityLogAdapter(IActivityLogWriter writer, IHttpContextAccessor http)
+    public PaymentActivityLogAdapter(IServiceProvider services, IHttpContextAccessor http)
     {
-        _writer = writer;
+        _services = services;
         _http = http;
     }
 
@@ -22,7 +21,12 @@ internal sealed class PaymentActivityLogAdapter : IPaymentActivityLog
         string? actorText = user?.FindFirstValue(ClaimTypes.NameIdentifier) ?? user?.FindFirstValue("sub");
         Guid? actorId = Guid.TryParse(actorText, out Guid id) && id != Guid.Empty ? id : null;
         string actualSource = source == "USER" && !actorId.HasValue ? "SYSTEM" : source;
-        await _writer.WriteAsync(new ActivityLogEntry(
+        IActivityLogWriter? writer = _services.GetService<IActivityLogWriter>();
+        if (writer is null)
+        {
+            return;
+        }
+        await writer.WriteAsync(new ActivityLogEntry(
             actualSource == "USER" ? actorId : null,
             actualSource == "USER" ? user?.FindFirstValue("name") ?? user?.FindFirstValue(ClaimTypes.Name) : null,
             actualSource == "USER" ? user?.FindFirstValue("role") ?? user?.FindFirstValue(ClaimTypes.Role) : null,

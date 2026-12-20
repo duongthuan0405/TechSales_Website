@@ -4,6 +4,7 @@ namespace PaymentRefundModule.Application.Services;
 internal interface IRefundManagementService
 {
     Task<RefundPage> GetPageAsync(int page, int size, Guid? orderId, string? status, CancellationToken cancellationToken);
+    Task<List<RefundDetails>> GetForOrderAsync(Guid orderId, CancellationToken cancellationToken);
     Task<RefundDetails> ConfirmAsync(Guid id, Guid actorId, string reference, CancellationToken cancellationToken);
 }
 

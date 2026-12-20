@@ -24,11 +24,12 @@ internal sealed class OrderCancellationPayments : IOrderCancellationPayments
     private readonly IExecuteAtomically _transaction;
     private readonly ILogger<OrderCancellationPayments> _logger;
     private readonly IPaymentActivityLog? _activityLog;
+    private readonly IPaymentNotifications? _notifications;
 
     public OrderCancellationPayments(PaymentRefundDbContext db, ICancelledOrderQuery orders,
         IPaymentRepository payments, IPaymentGatewayFactory gateways, IPaymentLockService locks,
         IExecuteAtomically transaction, ILogger<OrderCancellationPayments> logger,
-        IPaymentActivityLog? activityLog = null)
+        IPaymentActivityLog? activityLog = null, IPaymentNotifications? notifications = null)
     {
         _db = db;
         _orders = orders;
@@ -38,6 +39,7 @@ internal sealed class OrderCancellationPayments : IOrderCancellationPayments
         _transaction = transaction;
         _logger = logger;
         _activityLog = activityLog;
+        _notifications = notifications;
     }
 
     public async Task ReconcileAsync(Guid orderId, CancellationToken cancellationToken = default)
@@ -71,7 +73,7 @@ internal sealed class OrderCancellationPayments : IOrderCancellationPayments
         }, cancellationToken);
         foreach (Guid id in cancelledPayments)
         {
-            await TryAuditAsync("PAYMENT_CANCELLED", "Payment", id, "SYSTEM",
+            await RecordEventAsync("PAYMENT_CANCELLED", "Payment", id, "SYSTEM",
                 JsonSerializer.Serialize(new { orderId }), cancellationToken);
         }
 
@@ -152,14 +154,16 @@ internal sealed class OrderCancellationPayments : IOrderCancellationPayments
         }, cancellationToken);
         foreach (var entry in events)
         {
-            await TryAuditAsync(entry.Action, entry.EntityType, entry.EntityId, "SYSTEM",
+            await RecordEventAsync(entry.Action, entry.EntityType, entry.EntityId, "SYSTEM",
                 entry.Changes, cancellationToken);
         }
     }
 
-    private async Task TryAuditAsync(string action, string entityType, Guid entityId, string source,
+    private async Task RecordEventAsync(string action, string entityType, Guid entityId, string source,
         string? changes, CancellationToken cancellationToken)
     {
+        await PaymentNotificationDelivery.TryPublishAsync(_notifications, action, entityId, null,
+            _logger, cancellationToken);
         if (_activityLog is null) return;
         try
         {

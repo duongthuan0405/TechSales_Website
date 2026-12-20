@@ -44,6 +44,11 @@ namespace ReviewNotificationModule.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("IsRead");
 
+                    b.Property<string>("Kind")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("Kind");
+
                     b.Property<Guid?>("RefTo")
                         .HasColumnType("uuid")
                         .HasColumnName("RefTo");
@@ -58,6 +63,8 @@ namespace ReviewNotificationModule.Migrations
                         .HasColumnName("UserId");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CreatedAt");
 
                     b.ToTable("Notification", "review_notification");
                 });

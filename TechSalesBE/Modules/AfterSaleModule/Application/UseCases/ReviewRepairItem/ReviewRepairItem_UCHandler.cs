@@ -54,7 +54,7 @@ internal sealed class ReviewRepairItem_UCHandler : IRequestHandler<ReviewRepairI
             RepairTicketItem item;
             try
             {
-                item = ticket.ReviewItem(input.RepairTicketItemId, review, timestamp);
+                item = ticket.ReviewItem(input.RepairTicketItemId, review, timestamp, input.ActorId);
             }
             catch (DomainException error) when (error.Code == DomainExceptionCode.RepairReviewConflict)
             {

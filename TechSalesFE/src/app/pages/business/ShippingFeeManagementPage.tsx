@@ -10,6 +10,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 
 
 function ProvinceFeeRow({ province, hidden }: { province: Location; hidden: boolean }) {
@@ -17,6 +18,7 @@ function ProvinceFeeRow({ province, hidden }: { province: Location; hidden: bool
   const client = useQueryClient();
   const [draft, setDraft] = useState<string | null>(null);
   const [validation, setValidation] = useState('');
+  const [pendingFee, setPendingFee] = useState<number | null>(null);
   const current = useQuery({ queryKey: ['province-shipping-fee', code], queryFn: () => shippingService.getFee(code) });
   const save = useMutation({ mutationFn: (fee: number) => shippingService.setFee(code, fee),
     onSuccess: async result => {
@@ -33,7 +35,7 @@ function ProvinceFeeRow({ province, hidden }: { province: Location; hidden: bool
     if (value.trim() === '' || !Number.isSafeInteger(fee) || fee < 0) {
       setValidation('Nhập số tiền nguyên đồng không âm, trong giới hạn cho phép.'); return;
     }
-    setValidation(''); save.mutate(fee);
+    setValidation(''); setPendingFee(fee);
   };
   const formId = `province-fee-${code}`;
   return <TableRow className={hidden ? 'hidden' : undefined}>
@@ -61,6 +63,11 @@ function ProvinceFeeRow({ province, hidden }: { province: Location; hidden: bool
         </Button>
       </div>
     </TableCell>
+    <ConfirmDialog open={pendingFee !== null} onOpenChange={open => { if (!open) setPendingFee(null); }}
+      title="Xác nhận thay đổi phí vận chuyển"
+      description={`Áp dụng phí ${formatCurrency(pendingFee ?? 0)} cho ${province.name ?? code} và các phường/xã thuộc tỉnh này?`}
+      confirmText="Lưu phí vận chuyển" variant="warning" busy={save.isPending}
+      onConfirm={() => pendingFee === null ? Promise.resolve() : save.mutateAsync(pendingFee)} />
   </TableRow>;
 }
 

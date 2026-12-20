@@ -16,4 +16,5 @@ internal static partial class DomainExceptionCode
     public const string InvalidAmount = "ORDERING.INVALID_AMOUNT";
     public const string AmountOverflow = "ORDERING.AMOUNT_OVERFLOW";
     public const string InvalidSnapshot = "ORDERING.INVALID_SNAPSHOT";
+    public const string InvalidShippingNote = "ORDERING.INVALID_SHIPPING_NOTE";
 }

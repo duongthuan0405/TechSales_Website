@@ -18,4 +18,5 @@ internal static partial class DomainExceptionMessage
     public const string InvalidAmount = "Giá, số lượng hoặc các khoản tiền của đơn hàng không hợp lệ.";
     public const string AmountOverflow = "Số tiền đơn hàng vượt giới hạn cho phép.";
     public const string InvalidSnapshot = "Thông tin địa chỉ giao hàng không hợp lệ.";
+    public const string InvalidShippingNote = "Ghi chú giao hàng không được vượt quá 500 ký tự.";
 }

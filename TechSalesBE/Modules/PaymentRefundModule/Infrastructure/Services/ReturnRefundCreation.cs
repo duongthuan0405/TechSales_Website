@@ -20,16 +20,18 @@ internal sealed class ReturnRefundCreation : IReturnRefundCreation
     private readonly IPaymentLockService _locks;
     private readonly IExecuteAtomically _transaction;
     private readonly IPaymentActivityLog? _activityLog;
+    private readonly IPaymentNotifications? _notifications;
     private readonly ILogger<ReturnRefundCreation> _logger;
     public ReturnRefundCreation(PaymentRefundDbContext db, IReturnRefundSource returns,
         IPaymentLockService locks, IExecuteAtomically transaction, IPaymentActivityLog? activityLog = null,
-        ILogger<ReturnRefundCreation>? logger = null)
+        ILogger<ReturnRefundCreation>? logger = null, IPaymentNotifications? notifications = null)
     {
         _db = db;
         _returns = returns;
         _locks = locks;
         _transaction = transaction;
         _activityLog = activityLog;
+        _notifications = notifications;
         _logger = logger ?? NullLogger<ReturnRefundCreation>.Instance;
     }
 
@@ -91,6 +93,11 @@ internal sealed class ReturnRefundCreation : IReturnRefundCreation
             _db.Refunds.Add(created);
             return new ReturnRefundCreationResult(ticketId, current.OrderId, created.Id, amount, "PENDING", true);
         }, cancellationToken);
+        if (result.Created && result.RefundId.HasValue)
+        {
+            await PaymentNotificationDelivery.TryPublishAsync(_notifications, "REFUND_CREATED",
+                result.RefundId.Value, null, _logger, cancellationToken);
+        }
         if (result.Created && result.RefundId.HasValue && _activityLog is not null)
         {
             try

@@ -1,4 +1,5 @@
 using AfterSaleModule.Infrastructure.Persistence;
+using AfterSaleModule.Application.Behaviors;
 using AfterSaleModule.Application.Repositories;
 using AfterSaleModule.Application.Services;
 using AfterSaleModule.Infrastructure.Repositories;
@@ -37,6 +38,7 @@ public static class ModuleRegistration
         });
         services.AddValidatorsFromAssembly(typeof(ModuleRegistration).Assembly, includeInternalTypes: true);
         services.TryAddEnumerable(ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>)));
+        services.TryAddEnumerable(ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), typeof(AfterSaleNotificationBehavior<,>)));
         services.AddAuthorization();
         services.AddControllers().AddApplicationPart(typeof(ModuleRegistration).Assembly);
         services.AddScoped<AfterSaleModule.Contracts.IRepairPaymentQuery, AfterSaleModule.Infrastructure.RepairPaymentQuery>();
