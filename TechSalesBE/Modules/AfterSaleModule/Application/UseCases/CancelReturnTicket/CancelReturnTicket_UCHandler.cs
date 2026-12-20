@@ -3,6 +3,7 @@ using AfterSaleModule.Application.Services;
 using AfterSaleModule.Application.Exceptions;
 using AfterSaleModule.Domain.Entities;
 using AfterSaleModule.Domain.Exceptions;
+using AfterSaleModule.Domain.Enums;
 using AfterSaleModule.Domain.Rules;
 using CommonModule.BusinessExceptions;
 using CommonModule.Domain.Exceptions;
@@ -30,6 +31,7 @@ internal sealed class CancelReturnTicket_UCHandler : IRequestHandler<CancelRetur
             }
             DateTimeOffset now = _clock.GetUtcNow();
             DateTimeOffset timestamp = new DateTimeOffset(now.UtcTicks - now.UtcTicks % TimeSpan.TicksPerMicrosecond, TimeSpan.Zero);
+            bool changed = ticket.Status != ReturnTicketStatus.CANCELLED;
             try
             {
                 ticket.Cancel(input.CancellationReason, input.ActorId, input.AllItemsReturned, timestamp);
@@ -40,7 +42,7 @@ internal sealed class CancelReturnTicket_UCHandler : IRequestHandler<CancelRetur
             }
             await _tickets.SaveClosureAsync(ticket, cancellationToken);
             return new CancelReturnTicket_UCOutput(ticket.Id, ticket.Status.ToString(), ticket.CancellationReason, ticket.CancelledBy,
-                ticket.CancelledAt, ticket.Items.Select(item => new CancelledReturnItem(item.Id, item.ReturnedToCustomerAt)).ToList());
+                ticket.CancelledAt, ticket.Items.Select(item => new CancelledReturnItem(item.Id, item.ReturnedToCustomerAt)).ToList(), changed);
         }, cancellationToken);
     }
 }

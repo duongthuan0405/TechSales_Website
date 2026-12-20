@@ -11,6 +11,7 @@ internal sealed class ConfirmManualRefund_UCHandler : IRequestHandler<ConfirmMan
     }
     public async Task<ConfirmManualRefund_UCOutput> Handle(ConfirmManualRefund_UCInput request, CancellationToken cancellationToken)
     {
-        return new ConfirmManualRefund_UCOutput(await _refunds.ConfirmAsync(request.Id, request.ActorId, request.Reference, cancellationToken));
+        RefundDetails refund = await _refunds.ConfirmAsync(request.Id, request.ActorId, request.Reference, cancellationToken);
+        return new ConfirmManualRefund_UCOutput(refund, refund.ConfirmedNow);
     }
 }

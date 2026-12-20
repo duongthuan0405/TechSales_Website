@@ -63,7 +63,8 @@ internal sealed class StartRepairItem_UCHandler : IRequestHandler<StartRepairIte
             }
 
             return new StartRepairItem_UCOutput(ticket.Id, startedItem.Id,
-                startedItem.Status.ToString(), ticket.Status.ToString(), startedItem.UpdatedAt);
+                startedItem.Status.ToString(), ticket.Status.ToString(), startedItem.UpdatedAt,
+                !ReferenceEquals(existingItem, startedItem));
         }, cancellationToken);
     }
 }

@@ -175,6 +175,8 @@ public sealed class CancellationRefundTests
         var first = await service.ConfirmAsync(id, actor, " BANK-001 ", default);
         var second = await service.ConfirmAsync(id, Guid.NewGuid(), "BANK-001", default);
         Assert.Equal("SUCCESS", first.Status);
+        Assert.True(first.ConfirmedNow);
+        Assert.False(second.ConfirmedNow);
         Assert.Equal(actor, second.ConfirmedBy);
         Assert.Equal(first.CompletedAt, second.CompletedAt);
         await Assert.ThrowsAsync<BusinessException>(() => service.ConfirmAsync(id, actor, "BANK-002", default));

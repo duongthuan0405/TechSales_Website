@@ -25,6 +25,9 @@ public static class ModuleRegistration
         services.AddValidatorsFromAssembly(typeof(ModuleRegistration).Assembly, includeInternalTypes: true);
         services.TryAddEnumerable(ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>)));
         services.AddScoped<IProductRatings, ProductRatings>();
+        services.AddScoped<NotificationCenter>();
+        services.AddScoped<ReviewNotificationModule.Contracts.INotificationPublisher>(provider => provider.GetRequiredService<NotificationCenter>());
+        services.AddScoped<INotificationCenter>(provider => provider.GetRequiredService<NotificationCenter>());
         services.AddControllers().AddApplicationPart(typeof(ModuleRegistration).Assembly);
         return services;
     }

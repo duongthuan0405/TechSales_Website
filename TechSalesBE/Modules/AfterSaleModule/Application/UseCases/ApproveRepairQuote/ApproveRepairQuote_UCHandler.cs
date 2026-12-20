@@ -78,7 +78,7 @@ internal sealed class ApproveRepairQuote_UCHandler : IRequestHandler<ApproveRepa
 
             return new ApproveRepairQuote_UCOutput(ticket.Id, approvedItem.Id, repairType,
                 checkingResult, solutionDescription, totalAmount, approvedAt, recordedBy,
-                approvedItem.Status.ToString(), ticket.Status.ToString());
+                approvedItem.Status.ToString(), ticket.Status.ToString(), !ReferenceEquals(existingItem, approvedItem));
         }, cancellationToken);
     }
 }

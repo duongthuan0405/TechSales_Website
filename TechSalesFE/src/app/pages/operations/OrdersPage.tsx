@@ -19,12 +19,13 @@ export function ProductName({ id }: { id: string }) {
 export function OrdersPage({ management = false, base = '/customer' }: { management?: boolean; base?: string }) {
   const [params, setParams] = useSearchParams();
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [filters, setFilters] = useState({ orderId: '', customerId: '', from: '', to: '' });
   const status = params.get('status') ?? '';
   const change = (key: string, value: string) => { setFilters(current => ({ ...current, [key]: value })); setPage(1); };
-  const list = useQuery({ queryKey: ['orders-live', management, filters, status, page], queryFn: () => orderApi.list(management,
+  const list = useQuery({ queryKey: ['orders-live', management, filters, status, page, pageSize], queryFn: () => orderApi.list(management,
     { ...(management ? filters : {}), status, from: management && filters.from ? new Date(filters.from).toISOString() : undefined,
-      to: management && filters.to ? new Date(`${filters.to}T23:59:59`).toISOString() : undefined, pageNumber: page, pageSize: 20 }) });
+      to: management && filters.to ? new Date(`${filters.to}T23:59:59`).toISOString() : undefined, pageNumber: page, pageSize }) });
   return <div className="mx-auto max-w-6xl space-y-5"><OperationHeading icon={ShoppingBag} title={management ? 'Quản lý đơn hàng' : 'Đơn hàng của tôi'} description="Mọi đơn hàng, theo dõi ngay tại đây." actions={<Button variant="outline" disabled={list.isFetching} onClick={() => list.refetch()}><RefreshCw className={cn('size-4', list.isFetching && 'animate-spin')} aria-hidden="true" />Tải lại đơn hàng</Button>} />
     <div className={cn("grid gap-4 rounded-xl border bg-card p-5 shadow-sm", management ? "sm:grid-cols-2 xl:grid-cols-5" : "sm:grid-cols-[minmax(0,20rem)]")}><Choice label="Trạng thái đơn hàng" value={status} all="Tất cả đơn hàng" options={orderTabs.filter(tab => tab.value).map(tab => ({ value: tab.value, label: tab.label }))} onChange={value => { setPage(1); setParams(current => { const next = new URLSearchParams(current); if (value) next.set('status', value); else next.delete('status'); return next; }); }} />
     {management && <><Field label="Mã đơn"><div className="relative"><Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" aria-hidden="true" /><Input className="pl-9" placeholder="Nhập mã đơn hàng" value={filters.orderId} onChange={e => change('orderId', e.target.value.trim())} /></div></Field><Field label="Mã khách hàng"><Input placeholder="Nhập mã khách hàng" value={filters.customerId} onChange={e => change('customerId', e.target.value.trim())} /></Field>
@@ -38,7 +39,8 @@ export function OrdersPage({ management = false, base = '/customer' }: { managem
       <footer className="space-y-4 border-t bg-muted/20 px-5 py-4"><div className="flex flex-wrap items-center justify-between gap-3"><p className="flex items-center gap-2 text-xs text-muted-foreground"><CalendarDays className="size-4" aria-hidden="true" />{dateText(order.createdAt)}</p><p className="flex items-baseline gap-2 text-sm">Thành tiền:<span className="text-2xl font-bold tracking-tight text-primary">{formatCurrency(order.totalAmount)}</span></p></div>
         <div className="flex flex-wrap items-center justify-between gap-4"><p className="flex max-w-xl items-start gap-2 text-xs leading-relaxed text-muted-foreground"><Truck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{orderMessages[order.status]}</p><Button asChild className="ml-auto min-w-36"><Link to={`${base}/orders/${order.id}`}>Xem chi tiết<ArrowRight className="size-4" aria-hidden="true" /></Link></Button></div></footer>
     </article>)}</div>
-    {list.data && <Pager page={page} total={list.data.totalCount} change={setPage} busy={list.isFetching} />}
+    {list.data && <Pager page={page} size={pageSize} total={list.data.totalCount} change={setPage}
+      changeSize={size => { setPageSize(size); setPage(1); }} busy={list.isFetching} />}
   </div>;
 }
 export function OrderDetailPage({ management = false }: { management?: boolean }) {

@@ -42,6 +42,7 @@ public sealed class CancelMyOrder_UCHandlerTests
 
         Assert.Equal(context.OrderId, output.OrderId);
         Assert.Equal(nameof(OrderStatus.CANCELLED), output.Status);
+        Assert.True(output.Changed);
         Assert.Equal(OrderStatus.CANCELLED, context.Repository.PersistedOrderStatus);
         Assert.Equal(FixedUpdatedAt, context.Repository.PersistedUpdatedAt);
         Assert.Equal(1, context.Inventory.ReleaseCallCount);
@@ -59,7 +60,7 @@ public sealed class CancelMyOrder_UCHandlerTests
             () => context.Handler.Handle(context.Input, CancellationToken.None));
 
         Assert.Equal(BusinessExceptionCode.FORBIDDEN, exception.Code);
-        Assert.Equal(BusinessExceptionMessage.OrderNotOwned, exception.Message);
+        Assert.Equal(BusinessExceptionMessage.OrderCancellationNotOwned, exception.Message);
         AssertNoSideEffects(context);
     }
 
@@ -71,6 +72,7 @@ public sealed class CancelMyOrder_UCHandlerTests
         CancelMyOrder_UCOutput output = await context.Handler.Handle(context.Input, CancellationToken.None);
 
         Assert.Equal(nameof(OrderStatus.CANCELLED), output.Status);
+        Assert.False(output.Changed);
         AssertNoSideEffects(context);
         Assert.Equal(0, context.Repository.UpdateCallCount);
     }
@@ -101,7 +103,7 @@ public sealed class CancelMyOrder_UCHandlerTests
             () => context.Handler.Handle(context.Input, CancellationToken.None));
 
         Assert.Equal(DomainExceptionCode.INVALID_ORDER_STATUS_TRANSITION, exception.Code);
-        Assert.Equal(DomainExceptionMessage.InvalidOrderStatusTransition, exception.Message);
+        Assert.Equal(DomainExceptionMessage.CustomerCancellationNotAllowed, exception.Message);
         AssertNoSideEffects(context);
     }
 

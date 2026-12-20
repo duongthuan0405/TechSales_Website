@@ -3,6 +3,7 @@ import { AfterSalePage } from './pages/operations/AfterSalePage';
 import { FinancePage } from './pages/operations/FinancePage';
 import { ReviewsPage } from './pages/operations/ReviewsPage';
 import { ReportsPage } from './pages/operations/ReportsPage';
+import { ActivityLogsPage } from './pages/operations/ActivityLogsPage';
 import { StaffWorkPage } from './pages/sales/StaffWorkPage';
 import { UnavailableFeature } from './components/UnavailableFeature';
 import { ShippingFeeManagementPage } from './pages/business/ShippingFeeManagementPage';
@@ -200,7 +201,7 @@ function AppContent() {
             <Route path="/business/inventory" element={<Navigate to="/business/products" replace />} />
             <Route path="/business/products/:id" element={<StaffProductDetailPage />} />
             <Route path="/technical/users" element={<UserManagementPage />} />
-            <Route path="/technical/logs" element={<UnavailableFeature title="Nhật ký hệ thống" />} />
+            <Route path="/technical/logs" element={<ActivityLogsPage />} />
             <Route path="/technical/permissions" element={<Navigate to="/technical/users" replace />} />
           </>
         )}

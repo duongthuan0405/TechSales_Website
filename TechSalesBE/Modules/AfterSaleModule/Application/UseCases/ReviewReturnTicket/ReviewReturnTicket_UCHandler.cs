@@ -4,6 +4,7 @@ using AfterSaleModule.Application.Repositories;
 using AfterSaleModule.Application.Services;
 using AfterSaleModule.Domain.Entities;
 using AfterSaleModule.Domain.Exceptions;
+using AfterSaleModule.Domain.Enums;
 using AfterSaleModule.Domain.Rules;
 using AfterSaleModule.Domain.ValueObjects;
 using CommonModule.BusinessExceptions;
@@ -44,6 +45,7 @@ internal sealed class ReviewReturnTicket_UCHandler : IRequestHandler<ReviewRetur
                 pricing = await _pricing.GetAsync(ticket.OrderId, cancellationToken);
             }
             List<ReturnItemReview> reviews = ReturnReviewRules.BuildReviews(ticket, input.Items, pricing);
+            bool changed = ticket.Status == ReturnTicketStatus.CHECKING;
             try
             {
                 // PostgreSQL persists microseconds; keep the first response identical to a later retry's audit.
@@ -60,7 +62,7 @@ internal sealed class ReviewReturnTicket_UCHandler : IRequestHandler<ReviewRetur
                 item.ProductId, item.SerialNumber, item.Decision.ToString(), item.CheckingDescription,
                 item.StockDisposition?.ToString(), item.RefundAmount)).ToList();
             return new ReviewReturnTicket_UCOutput(ticket.Id, ticket.Status.ToString(), ticket.ReviewedBy,
-                ticket.ReviewedAt, ticket.UpdatedAt, ticket.ApprovedRefundAmount, items);
+                ticket.ReviewedAt, ticket.UpdatedAt, ticket.ApprovedRefundAmount, items, changed);
         }, cancellationToken);
     }
 }

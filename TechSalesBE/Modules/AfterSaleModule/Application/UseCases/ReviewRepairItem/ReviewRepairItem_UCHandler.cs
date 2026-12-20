@@ -37,8 +37,8 @@ internal sealed class ReviewRepairItem_UCHandler : IRequestHandler<ReviewRepairI
                     BusinessExceptionMessage.RepairTicketNotFound);
             }
 
-            bool itemExists = ticket.Items.Any(item => item.Id == input.RepairTicketItemId);
-            if (!itemExists)
+            RepairTicketItem? existingItem = ticket.Items.SingleOrDefault(item => item.Id == input.RepairTicketItemId);
+            if (existingItem == null)
             {
                 throw new BusinessException(BusinessExceptionCode.NOT_FOUND,
                     BusinessExceptionMessage.RepairTicketItemNotFound);
@@ -65,7 +65,7 @@ internal sealed class ReviewRepairItem_UCHandler : IRequestHandler<ReviewRepairI
             return new ReviewRepairItem_UCOutput(ticket.Id, item.Id, item.OrderId, item.ProductId,
                 item.SerialNumber, item.RepairType!.Value.ToString(), item.CheckingResult!,
                 item.SolutionDescription!, item.TotalAmount!.Value, item.Status.ToString(),
-                ticket.Status.ToString(), item.UpdatedAt);
+                ticket.Status.ToString(), item.UpdatedAt, !ReferenceEquals(existingItem, item));
         }, cancellationToken);
     }
 }

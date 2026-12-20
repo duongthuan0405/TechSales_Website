@@ -9,6 +9,13 @@
     <ProjectReference Include="..\CommonModule\CommonModule.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
     <Folder Include="Contracts\" />
     <Folder Include="Domain\Rules\" />
     <Folder Include="Domain\Enums\" />

@@ -11,7 +11,9 @@ Module BE dành cho các use case báo cáo và thống kê, theo cấu trúc Mo
 
 Adapter đọc dữ liệu liên module đặt tại TechSalesBE.WebAPI/Integration, gọi contract của provider; Reporting không tham chiếu module nghiệp vụ khác hoặc đọc DbContext của module khác.
 
-API `GET /api/admin/reports/cash-flow` đọc Payment/Refund qua adapter `ICashFlowTransactions` và contract PaymentRefund. Reporting hiện không có DbContext, bảng hoặc migration.
+API `GET /api/admin/reports/cash-flow` đọc Payment/Refund qua adapter `ICashFlowTransactions` và contract PaymentRefund. Các báo cáo hiện vẫn đọc dữ liệu qua adapter; DbContext của Reporting chỉ sở hữu bảng `reporting.ActivityLog` cho nhật ký hoạt động.
+
+Nhật ký dùng `REPORTING__DbConnectionString` và migration `ADD_tb_ActivityLog`. Từ thư mục `TechSalesBE.WebAPI`, chạy `dotnet ef database update --project ../Modules/ReportingModule -- --environment Development` khi cần áp dụng migration. Contract `IActivityLogWriter` ghi nhật ký; API `GET /api/admin/activity-logs` chỉ dành cho Technical Admin, có lọc và phân trang. WebAPI ghi các thao tác có thay đổi thành công qua `ActivityAuditFilter`. PaymentRefund gọi port `IPaymentActivityLog` cho callback cổng, hủy payment và tạo refund tự động; adapter tại WebAPI nối port vào contract Reporting. Ghi nhật ký thất bại được báo bằng log lỗi kỹ thuật sau khi nghiệp vụ đã commit, không đổi kết quả nghiệp vụ.
 
 API `GET /api/admin/reports/orders` đọc đơn từ Ordering và tra Payment ORDER SUCCESS kèm số tiền theo lô ID qua PaymentRefund.
 

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 namespace PaymentRefundModule.Application.Services;
 
 internal interface IRefundManagementService
@@ -8,5 +9,9 @@ internal interface IRefundManagementService
 
 public sealed record RefundDetails(Guid Id, Guid? OrderId, Guid? ReturnTicketId, string? Type,
     string Status, long Amount, string? RefundTransactionRef, Guid? ConfirmedBy, DateTimeOffset? CompletedAt,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt)
+{
+    [JsonIgnore]
+    public bool ConfirmedNow { get; init; }
+}
 public sealed record RefundPage(List<RefundDetails> Items, int TotalCount, int PageNumber, int PageSize);

@@ -25,10 +25,11 @@ internal sealed class DeliverRejectedReturnItems_UCHandler : IRequestHandler<Del
                 throw new BusinessException(BusinessExceptionCode.NOT_FOUND, BusinessExceptionMessage.ReturnTicketNotFound);
             }
             DateTimeOffset now = _clock.GetUtcNow();
+            bool changed = ticket.Items.Any(item => input.ItemIds.Contains(item.Id) && !item.ReturnedToCustomerAt.HasValue);
             ticket.DeliverRejectedItems(input.ItemIds, new DateTimeOffset(now.UtcTicks - now.UtcTicks % TimeSpan.TicksPerMicrosecond, TimeSpan.Zero));
             await _tickets.SaveProgressAsync(ticket, cancellationToken);
             return new DeliverRejectedReturnItems_UCOutput(ticket.Id, ReturnTicketLifecycleRules.RejectedItems(ticket.Items)
-                .Select(item => new ReturnHandoverItem(item.Id, item.ReturnedToCustomerAt)).ToList());
+                .Select(item => new ReturnHandoverItem(item.Id, item.ReturnedToCustomerAt)).ToList(), changed);
         }, cancellationToken);
     }
 }

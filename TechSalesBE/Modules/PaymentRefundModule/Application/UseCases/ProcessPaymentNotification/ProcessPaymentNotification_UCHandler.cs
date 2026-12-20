@@ -16,19 +16,22 @@ internal sealed class ProcessPaymentNotification_UCHandler : IRequestHandler<Pro
     private readonly IExecuteAtomically _transaction;
     private readonly ILogger<ProcessPaymentNotification_UCHandler> _logger;
     private readonly ICancelledOrderQuery _orders;
+    private readonly IPaymentActivityLog? _activityLog;
 
     public ProcessPaymentNotification_UCHandler(IPaymentRepository payments,
-        IExecuteAtomically transaction, ILogger<ProcessPaymentNotification_UCHandler> logger, ICancelledOrderQuery orders)
+        IExecuteAtomically transaction, ILogger<ProcessPaymentNotification_UCHandler> logger, ICancelledOrderQuery orders,
+        IPaymentActivityLog? activityLog = null)
     {
         _payments = payments;
         _transaction = transaction;
         _logger = logger;
         _orders = orders;
+        _activityLog = activityLog;
     }
 
-    public Task<ProcessPaymentNotification_UCOutput> Handle(ProcessPaymentNotification_UCInput request, CancellationToken cancellationToken)
+    public async Task<ProcessPaymentNotification_UCOutput> Handle(ProcessPaymentNotification_UCInput request, CancellationToken cancellationToken)
     {
-        return _transaction.ExecuteAtomicallyAsync(async () =>
+        ProcessPaymentNotification_UCOutput output = await _transaction.ExecuteAtomicallyAsync(async () =>
         {
             Payment? payment = await _payments.GetByIdForUpdateAsync(request.PaymentId, cancellationToken);
             if (payment == null)
@@ -77,5 +80,19 @@ internal sealed class ProcessPaymentNotification_UCHandler : IRequestHandler<Pro
             }
             return new ProcessPaymentNotification_UCOutput(changed);
         }, cancellationToken);
+        if (output.Updated && _activityLog is not null)
+        {
+            try
+            {
+                await _activityLog.WriteAsync(
+                    request.Status == PaymentNotificationStatus.Success ? "PAYMENT_GATEWAY_SUCCEEDED" : "PAYMENT_GATEWAY_FAILED",
+                    "Payment", request.PaymentId, "GATEWAY", null, cancellationToken);
+            }
+            catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+            {
+                _logger.LogError(error, "Payment audit failed after gateway notification for {PaymentId}", request.PaymentId);
+            }
+        }
+        return output;
     }
 }

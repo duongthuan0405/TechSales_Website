@@ -73,7 +73,7 @@ internal sealed class FinishRepairItem_UCHandler : IRequestHandler<FinishRepairI
 
             return new FinishRepairItem_UCOutput(ticket.Id, finishedItem.Id, solutionDescription,
                 finishedItem.Status.ToString(), ticket.Status.ToString(), repairFinishedAt,
-                finishedItem.UpdatedAt);
+                finishedItem.UpdatedAt, !ReferenceEquals(existingItem, finishedItem));
         }, cancellationToken);
     }
 }

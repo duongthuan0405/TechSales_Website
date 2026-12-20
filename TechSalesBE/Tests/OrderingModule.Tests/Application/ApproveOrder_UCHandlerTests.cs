@@ -44,6 +44,7 @@ public sealed class ApproveOrder_UCHandlerTests
 
         Assert.Equal(context.OrderId, output.OrderId);
         Assert.Equal(nameof(OrderStatus.APPROVED), output.Status);
+        Assert.False(output.Changed);
         Assert.Equal(0, context.Payments.GetLatestOrderPaymentCallCount);
         Assert.Equal(0, context.Inventory.GetReservedUnitsCallCount);
         Assert.Equal(0, context.Repository.AddOrderItemUnitsCallCount);

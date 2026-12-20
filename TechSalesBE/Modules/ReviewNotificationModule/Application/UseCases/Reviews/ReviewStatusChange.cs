@@ -10,7 +10,7 @@ namespace ReviewNotificationModule.Application.UseCases.Reviews;
 
 internal static class ReviewStatusChange
 {
-    public static async Task<Review> ApplyAsync(IReviewRepository reviews, Guid reviewId,
+    public static async Task<(Review Review, bool Changed)> ApplyAsync(IReviewRepository reviews, Guid reviewId,
         Func<Review, DateTimeOffset, bool> changeStatus, string invalidStatusMessage, string changedMessage,
         CancellationToken cancellationToken)
     {
@@ -40,8 +40,9 @@ internal static class ReviewStatusChange
             }
 
             review = current;
+            changed = false;
         }
 
-        return review;
+        return (review, changed);
     }
 }

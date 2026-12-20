@@ -42,6 +42,7 @@ public sealed class ShipOrder_UCHandlerTests
 
         Assert.Equal(context.OrderId, output.OrderId);
         Assert.Equal(nameof(OrderStatus.SHIPPING), output.Status);
+        Assert.True(output.Changed);
         Assert.Equal(OrderStatus.SHIPPING, context.Repository.PersistedOrderStatus);
         Assert.Equal(FixedUpdatedAt, context.Repository.PersistedUpdatedAt);
         Assert.Equal(1, context.Inventory.MarkUnitsSoldCallCount);
@@ -64,6 +65,7 @@ public sealed class ShipOrder_UCHandlerTests
             CancellationToken.None);
 
         Assert.Equal(nameof(OrderStatus.SHIPPING), output.Status);
+        Assert.False(output.Changed);
         Assert.Equal(0, context.Inventory.MarkUnitsSoldCallCount);
         Assert.Equal(0, context.Repository.UpdateCallCount);
     }

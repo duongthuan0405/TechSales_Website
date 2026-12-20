@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 namespace AfterSaleModule.Application.UseCases.DeliverCancelledRepairItems;
 
 public sealed record DeliverCancelledRepairItems_UCOutput(
@@ -5,7 +6,8 @@ public sealed record DeliverCancelledRepairItems_UCOutput(
     string TicketStatus,
     List<DeliverCancelledRepairItemOutput> DeliveredItems,
     List<DeliverCancelledRepairItemOutput> CancelledItemsStillAtShop,
-    DateTimeOffset? CompletedAt);
+    DateTimeOffset? CompletedAt,
+    [property: JsonIgnore] bool Changed = false);
 
 public sealed record DeliverCancelledRepairItemOutput(
     Guid RepairTicketItemId,

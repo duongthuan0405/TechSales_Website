@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 namespace AfterSaleModule.Application.UseCases.CancelRepairItem;
 
 public sealed record CancelRepairItem_UCOutput(
@@ -10,4 +11,5 @@ public sealed record CancelRepairItem_UCOutput(
     long? TotalAmount,
     string ItemStatus,
     string TicketStatus,
-    DateTimeOffset? CompletedAt);
+    DateTimeOffset? CompletedAt,
+    [property: JsonIgnore] bool Changed = false);

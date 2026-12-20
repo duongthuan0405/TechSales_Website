@@ -38,6 +38,7 @@ internal static class IntegrationRegistration
         services.AddScoped<ICancelledOrderQuery, CancelledOrderQueryAdapter>();
         services.AddScoped<IManagedPaymentReferenceSource, ManagedPaymentReferenceSourceAdapter>();
         services.AddScoped<IReturnRefundSource, ReturnRefundSourceAdapter>();
+        services.AddScoped<IPaymentActivityLog, PaymentActivityLogAdapter>();
         services.AddScoped<IOrderingPaymentCreation, OrderingPaymentCreationAdapter>();
         services.AddScoped<IOrderingProducts, OrderingProductsAdapter>();
         services.AddScoped<IOrderingShipping, OrderingShippingAdapter>();

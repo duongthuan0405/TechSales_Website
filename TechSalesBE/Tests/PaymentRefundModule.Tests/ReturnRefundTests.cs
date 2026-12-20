@@ -94,6 +94,8 @@ public sealed class ReturnRefundTests
         var first = await fixture.Management().ConfirmAsync(created.RefundId!.Value, actor, "RETURN-RECEIPT-1", default);
         var second = await fixture.Management().ConfirmAsync(created.RefundId.Value, Guid.NewGuid(), "RETURN-RECEIPT-1", default);
         Assert.Equal("SUCCESS", first.Status);
+        Assert.True(first.ConfirmedNow);
+        Assert.False(second.ConfirmedNow);
         Assert.Equal(actor, second.ConfirmedBy);
         Assert.Equal(first.CompletedAt, second.CompletedAt);
         Assert.Equal("ORDER_RETURN", first.Type);

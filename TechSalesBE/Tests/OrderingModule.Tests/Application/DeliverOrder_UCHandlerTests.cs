@@ -41,6 +41,7 @@ public sealed class DeliverOrder_UCHandlerTests
 
         Assert.Equal(context.OrderId, output.OrderId);
         Assert.Equal(nameof(OrderStatus.DELIVERED), output.Status);
+        Assert.True(output.Changed);
         Assert.Equal(OrderStatus.DELIVERED, context.Repository.PersistedOrderStatus);
         Assert.Equal(FixedUpdatedAt, context.Repository.PersistedUpdatedAt);
         Assert.Equal(FixedUpdatedAt, context.Repository.Order!.UpdatedAt);
@@ -58,6 +59,7 @@ public sealed class DeliverOrder_UCHandlerTests
             CancellationToken.None);
 
         Assert.Equal(nameof(OrderStatus.DELIVERED), output.Status);
+        Assert.False(output.Changed);
         Assert.Equal(0, context.Repository.UpdateCallCount);
         Assert.Equal(deliveredAt, context.Repository.PersistedUpdatedAt);
     }

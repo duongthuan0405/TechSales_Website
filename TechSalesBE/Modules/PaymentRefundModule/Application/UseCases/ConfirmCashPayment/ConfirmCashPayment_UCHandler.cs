@@ -42,7 +42,7 @@ internal sealed class ConfirmCashPayment_UCHandler : IRequestHandler<ConfirmCash
                 await _payments.UpdateAsync(payment, cancellationToken);
             }
 
-            return new ConfirmCashPayment_UCOutput(payment.Id, payment.Status.ToString(), payment.CompletedAt, payment.UpdatedAt);
+            return new ConfirmCashPayment_UCOutput(payment.Id, payment.Status.ToString(), payment.CompletedAt, payment.UpdatedAt, changed);
         }, cancellationToken);
     }
 }

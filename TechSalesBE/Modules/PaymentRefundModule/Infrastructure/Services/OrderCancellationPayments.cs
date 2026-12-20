@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using System.Text.Json;
 using PaymentRefundModule.Application.Ports;
 using PaymentRefundModule.Application.Repositories;
 using PaymentRefundModule.Application.Services;
@@ -22,10 +23,12 @@ internal sealed class OrderCancellationPayments : IOrderCancellationPayments
     private readonly IPaymentLockService _locks;
     private readonly IExecuteAtomically _transaction;
     private readonly ILogger<OrderCancellationPayments> _logger;
+    private readonly IPaymentActivityLog? _activityLog;
 
     public OrderCancellationPayments(PaymentRefundDbContext db, ICancelledOrderQuery orders,
         IPaymentRepository payments, IPaymentGatewayFactory gateways, IPaymentLockService locks,
-        IExecuteAtomically transaction, ILogger<OrderCancellationPayments> logger)
+        IExecuteAtomically transaction, ILogger<OrderCancellationPayments> logger,
+        IPaymentActivityLog? activityLog = null)
     {
         _db = db;
         _orders = orders;
@@ -34,6 +37,7 @@ internal sealed class OrderCancellationPayments : IOrderCancellationPayments
         _locks = locks;
         _transaction = transaction;
         _logger = logger;
+        _activityLog = activityLog;
     }
 
     public async Task ReconcileAsync(Guid orderId, CancellationToken cancellationToken = default)
@@ -45,13 +49,14 @@ internal sealed class OrderCancellationPayments : IOrderCancellationPayments
         }
         // Commit local cancellation before network reconciliation. Gateway failures must not
         // leave an unpaid order payment pending or roll back its local cancellation.
-        await _transaction.ExecuteAtomicallyAsync(async () =>
+        List<Guid> cancelledPayments = await _transaction.ExecuteAtomicallyAsync(async () =>
         {
             await _locks.LockReferenceAsync(PaymentType.ORDER, orderId, cancellationToken);
             List<Guid> ids = await _db.Payments.AsNoTracking()
                 .Where(row => row.Type == PaymentType.ORDER && row.OrderId == orderId
                     && row.Status == TransactionStatus.PENDING)
                 .OrderBy(row => row.Id).Select(row => row.Id).ToListAsync(cancellationToken);
+            List<Guid> changedIds = new();
             foreach (Guid id in ids)
             {
                 PaymentDbModel row = await LockPaymentAsync(id, cancellationToken);
@@ -59,13 +64,21 @@ internal sealed class OrderCancellationPayments : IOrderCancellationPayments
                 {
                     row.Status = TransactionStatus.CANCELLED;
                     row.UpdatedAt = DateTimeOffset.UtcNow;
+                    changedIds.Add(id);
                 }
             }
-            return true;
+            return changedIds;
         }, cancellationToken);
-
-        await _transaction.ExecuteAtomicallyAsync(async () =>
+        foreach (Guid id in cancelledPayments)
         {
+            await TryAuditAsync("PAYMENT_CANCELLED", "Payment", id, "SYSTEM",
+                JsonSerializer.Serialize(new { orderId }), cancellationToken);
+        }
+
+        List<(string Action, string EntityType, Guid EntityId, string? Changes)> events =
+            await _transaction.ExecuteAtomicallyAsync(async () =>
+        {
+            List<(string Action, string EntityType, Guid EntityId, string? Changes)> committed = new();
             await _locks.LockReferenceAsync(PaymentType.ORDER, orderId, cancellationToken);
             List<Payment> history = await _payments.GetByRefIdAsync(orderId, PaymentType.ORDER, cancellationToken);
             foreach (Payment payment in history)
@@ -98,13 +111,19 @@ internal sealed class OrderCancellationPayments : IOrderCancellationPayments
                 }
                 if (result.Status == GatewayPaymentStatus.Success)
                 {
-                    current.ConfirmVerifiedOnline(result.TransactionRef);
-                    await _payments.UpdateAsync(current, cancellationToken);
+                    if (current.ConfirmVerifiedOnline(result.TransactionRef))
+                    {
+                        await _payments.UpdateAsync(current, cancellationToken);
+                        committed.Add(("PAYMENT_GATEWAY_SUCCEEDED", "Payment", current.Id, null));
+                    }
                 }
                 else if (result.Status == GatewayPaymentStatus.Failed)
                 {
-                    current.FailOnline(result.TransactionRef);
-                    await _payments.UpdateAsync(current, cancellationToken);
+                    if (current.FailOnline(result.TransactionRef))
+                    {
+                        await _payments.UpdateAsync(current, cancellationToken);
+                        committed.Add(("PAYMENT_GATEWAY_FAILED", "Payment", current.Id, null));
+                    }
                 }
                 // Pending/Unknown keep local CANCELLED. The issued URL may still collect money,
                 // so callbacks and subsequent reconciliation continue to recognize real receipts.
@@ -120,14 +139,36 @@ internal sealed class OrderCancellationPayments : IOrderCancellationPayments
             if (amount > 0)
             {
                 DateTimeOffset now = DateTimeOffset.UtcNow;
-                _db.Refunds.Add(new RefundDbModel
+                RefundDbModel refund = new RefundDbModel
                 {
                     Id = Guid.NewGuid(), OrderId = orderId, Type = RefundType.ORDER_CANCELATION,
                     Status = TransactionStatus.PENDING, Amount = amount, CreatedAt = now, UpdatedAt = now
-                });
+                };
+                _db.Refunds.Add(refund);
+                committed.Add(("REFUND_CREATED", "Refund", refund.Id,
+                    JsonSerializer.Serialize(new { type = "ORDER_CANCELATION", orderId, amount })));
             }
-            return true;
+            return committed;
         }, cancellationToken);
+        foreach (var entry in events)
+        {
+            await TryAuditAsync(entry.Action, entry.EntityType, entry.EntityId, "SYSTEM",
+                entry.Changes, cancellationToken);
+        }
+    }
+
+    private async Task TryAuditAsync(string action, string entityType, Guid entityId, string source,
+        string? changes, CancellationToken cancellationToken)
+    {
+        if (_activityLog is null) return;
+        try
+        {
+            await _activityLog.WriteAsync(action, entityType, entityId, source, changes, cancellationToken);
+        }
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogError(error, "Cancellation audit failed for {Action} {EntityId}", action, entityId);
+        }
     }
 
     private async Task<PaymentDbModel> LockPaymentAsync(Guid id, CancellationToken cancellationToken)

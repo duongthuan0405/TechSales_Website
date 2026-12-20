@@ -80,7 +80,7 @@ internal sealed class ApproveOrder_UCHandler : IRequestHandler<ApproveOrder_UCIn
             order.TransitionTo(OrderStatus.APPROVED, _timeProvider.GetUtcNow());
             await _orders.UpdateAsync(order, cancellationToken);
 
-            return CreateOutput(order);
+            return CreateOutput(order, true);
         }, cancellationToken);
     }
 
@@ -184,8 +184,8 @@ internal sealed class ApproveOrder_UCHandler : IRequestHandler<ApproveOrder_UCIn
         return orderItemUnits;
     }
 
-    private static ApproveOrder_UCOutput CreateOutput(Order order)
+    private static ApproveOrder_UCOutput CreateOutput(Order order, bool changed = false)
     {
-        return new ApproveOrder_UCOutput(order.Id, order.Status.ToString());
+        return new ApproveOrder_UCOutput(order.Id, order.Status.ToString(), changed);
     }
 }

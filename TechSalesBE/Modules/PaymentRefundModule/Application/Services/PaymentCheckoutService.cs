@@ -6,6 +6,8 @@ using PaymentRefundModule.Application.Services.Payments;
 using PaymentRefundModule.Domain.Entities;
 using PaymentRefundModule.Domain.Enums;
 using PaymentRefundModule.Domain.Rules;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace PaymentRefundModule.Application.Services;
 
@@ -17,10 +19,13 @@ internal sealed class PaymentCheckoutService
     private readonly IExecuteAtomically _transaction;
     private readonly IPaymentLockService _paymentLock;
     private readonly IPaymentAmountPort _amounts;
+    private readonly IPaymentActivityLog? _activityLog;
+    private readonly ILogger<PaymentCheckoutService> _logger;
 
     public PaymentCheckoutService(IPaymentRepository payments,
         PaymentOwnershipService ownership, IPaymentGatewayFactory gatewayFactory, IExecuteAtomically transaction,
-        IPaymentLockService paymentLock, IPaymentAmountPort amounts)
+        IPaymentLockService paymentLock, IPaymentAmountPort amounts,
+        IPaymentActivityLog? activityLog = null, ILogger<PaymentCheckoutService>? logger = null)
     {
         _payments = payments;
         _ownership = ownership;
@@ -28,6 +33,8 @@ internal sealed class PaymentCheckoutService
         _transaction = transaction;
         _paymentLock = paymentLock;
         _amounts = amounts;
+        _activityLog = activityLog;
+        _logger = logger ?? NullLogger<PaymentCheckoutService>.Instance;
     }
 
     public async Task<PaymentCheckoutSession> CheckoutAsync(
@@ -58,7 +65,13 @@ internal sealed class PaymentCheckoutService
         {
             // Commit the verified outcome and replacement BEFORE calling create at the gateway.
             // A failed network call must not restore the old expired payment to PENDING.
-            (Guid? preparedId, string? verifiedUrl) = await PrepareCheckoutAsync(payment, referenceId, cancellationToken);
+            PreparationOutcome prepared = await PrepareCheckoutAsync(payment, referenceId, cancellationToken);
+            if (prepared.GatewayAction is not null && prepared.GatewayPaymentId.HasValue)
+                await TryAuditAsync(prepared.GatewayAction, prepared.GatewayPaymentId.Value, "GATEWAY", cancellationToken);
+            if (prepared.CreatedPaymentId.HasValue)
+                await TryAuditAsync("PAYMENT_CREATED", prepared.CreatedPaymentId.Value, "USER", cancellationToken);
+            Guid? preparedId = prepared.PaymentId;
+            string? verifiedUrl = prepared.VerifiedUrl;
             if (!preparedId.HasValue)
             {
                 throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.PaymentAlreadyPaid);
@@ -106,10 +119,10 @@ internal sealed class PaymentCheckoutService
         }, cancellationToken);
     }
 
-    private Task<(Guid? PaymentId, string? VerifiedUrl)> PrepareCheckoutAsync(
+    private Task<PreparationOutcome> PrepareCheckoutAsync(
         Payment original, Guid referenceId, CancellationToken cancellationToken)
     {
-        return _transaction.ExecuteAtomicallyAsync<(Guid?, string?)>(async () =>
+        return _transaction.ExecuteAtomicallyAsync(async () =>
         {
             if (!await _paymentLock.TryLockReferenceAsync(original.Type, referenceId, cancellationToken))
             {
@@ -119,7 +132,7 @@ internal sealed class PaymentCheckoutService
             List<Payment> history = await _payments.GetByRefIdAsync(referenceId, original.Type, cancellationToken);
             if (history.Any(item => PaymentRules.IsPaid(item.Status)))
             {
-                return (null, null);
+                return new PreparationOutcome(null, null);
             }
             List<Payment> pending = history.Where(item => PaymentRules.IsPending(item.Status)).ToList();
             if (pending.Count > 1)
@@ -139,6 +152,7 @@ internal sealed class PaymentCheckoutService
                 current = pending[0];
             }
 
+            bool gatewayFailureChanged = false;
             if (PaymentRules.NeedsCheckoutReconciliation(current))
             {
                 IPaymentGatewayStrategy checkoutStrategy = await _gatewayFactory.GetStrategyAsync(
@@ -150,12 +164,12 @@ internal sealed class PaymentCheckoutService
                         ?? throw new BusinessException(BusinessExceptionCode.NOT_FOUND, BusinessExceptionMessage.PaymentNotFound);
                     if (PaymentRules.IsPaid(current.Status))
                     {
-                        return (null, null);
+                        return new PreparationOutcome(null, null);
                     }
                     PaymentRules.EnsureCheckoutAllowed(current.TransactionMethod!.Type, current.Status);
                     if (checkoutStrategy.CanReuseCheckoutUrl(current, DateTimeOffset.UtcNow))
                     {
-                        return (current.Id, current.PaymentUrl);
+                        return new PreparationOutcome(current.Id, current.PaymentUrl);
                     }
                     throw new BusinessException(BusinessExceptionCode.CONFLICT, BusinessExceptionMessage.CheckoutInProgress);
                 }
@@ -163,9 +177,7 @@ internal sealed class PaymentCheckoutService
                 GatewayPaymentResult result;
                 try
                 {
-                    IPaymentGatewayStrategy strategy = await _gatewayFactory.GetStrategyAsync(
-                        current.TransactionMethodId, cancellationToken);
-                    result = await strategy.QueryAsync(current, cancellationToken);
+                    result = await checkoutStrategy.QueryAsync(current, cancellationToken);
                 }
                 catch (Exception exception) when (exception is HttpRequestException
                     || exception is System.Text.Json.JsonException || exception is InvalidOperationException
@@ -179,23 +191,24 @@ internal sealed class PaymentCheckoutService
                     ?? throw new BusinessException(BusinessExceptionCode.NOT_FOUND, BusinessExceptionMessage.PaymentNotFound);
                 if (PaymentRules.IsPaid(current.Status))
                 {
-                    return (null, null);
+                    return new PreparationOutcome(null, null);
                 }
                 if (result.Status == GatewayPaymentStatus.Success)
                 {
-                    current.ConfirmOnline(result.TransactionRef);
-                    await _payments.UpdateAsync(current, cancellationToken);
-                    return (null, null);
+                    bool changed = current.ConfirmOnline(result.TransactionRef);
+                    if (changed) await _payments.UpdateAsync(current, cancellationToken);
+                    return new PreparationOutcome(null, null,
+                        changed ? "PAYMENT_GATEWAY_SUCCEEDED" : null, changed ? current.Id : null);
                 }
                 if (result.Status == GatewayPaymentStatus.Pending)
                 {
                     PaymentRules.EnsureCheckoutAllowed(current.TransactionMethod!.Type, current.Status);
-                    return (current.Id, current.PaymentUrl);
+                    return new PreparationOutcome(current.Id, current.PaymentUrl);
                 }
                 if (result.Status == GatewayPaymentStatus.Failed)
                 {
-                    current.RecordExpiredCheckout(result.TransactionRef);
-                    await _payments.UpdateAsync(current, cancellationToken);
+                    gatewayFailureChanged = current.RecordExpiredCheckout(result.TransactionRef);
+                    if (gatewayFailureChanged) await _payments.UpdateAsync(current, cancellationToken);
                 }
                 else
                 {
@@ -206,7 +219,7 @@ internal sealed class PaymentCheckoutService
             if (!PaymentRules.CanRenewCheckout(current))
             {
                 PaymentRules.EnsureCheckoutAllowed(current.TransactionMethod!.Type, current.Status);
-                return (current.Id, null);
+                return new PreparationOutcome(current.Id, null);
             }
 
             long amount = await _amounts.GetAmountAsync(current.Type, referenceId, cancellationToken);
@@ -217,7 +230,25 @@ internal sealed class PaymentCheckoutService
             Payment replacement = new Payment(current.Type, referenceId, current.TransactionMethodId,
                 amount, current.TransactionMethod);
             await _payments.AddAsync(replacement, cancellationToken);
-            return (replacement.Id, null);
+            return new PreparationOutcome(replacement.Id, null,
+                gatewayFailureChanged ? "PAYMENT_GATEWAY_FAILED" : null,
+                gatewayFailureChanged ? current.Id : null, replacement.Id);
         }, cancellationToken);
     }
+
+    private async Task TryAuditAsync(string action, Guid paymentId, string source, CancellationToken cancellationToken)
+    {
+        if (_activityLog is null) return;
+        try
+        {
+            await _activityLog.WriteAsync(action, "Payment", paymentId, source, null, cancellationToken);
+        }
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogError(error, "Checkout audit failed for {Action} {PaymentId}", action, paymentId);
+        }
+    }
+
+    private sealed record PreparationOutcome(Guid? PaymentId, string? VerifiedUrl,
+        string? GatewayAction = null, Guid? GatewayPaymentId = null, Guid? CreatedPaymentId = null);
 }

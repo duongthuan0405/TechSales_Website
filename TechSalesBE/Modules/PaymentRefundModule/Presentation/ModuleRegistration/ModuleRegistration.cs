@@ -1,4 +1,5 @@
 using PaymentRefundModule.Application.Repositories;
+using PaymentRefundModule.Application.Ports;
 using PaymentRefundModule.Application.Services;
 using PaymentRefundModule.Application.Services.Payments;
 using PaymentRefundModule.Infrastructure.Payments;
@@ -8,6 +9,7 @@ using PaymentRefundModule.Infrastructure.Repositories;
 using PaymentRefundModule.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using FluentValidation;
 using PaymentRefundModule.Presentation.Contracts.CreatePayment;
 using PaymentRefundModule.Presentation.Contracts.ReplacePayment;
@@ -21,6 +23,7 @@ public static class ModuleRegistration
         this IServiceCollection services, IConfiguration configuration)
     {
         services.AddPaymentRefundPersistence(configuration);
+        services.TryAddScoped<IPaymentActivityLog, UnavailablePaymentActivityLog>();
         services.AddScoped<PaymentRefundModule.Contracts.IPaymentRefundWorkCounts, PaymentRefundWorkCountsQuery>();
         services.AddOptions<VnpayOptions>()
             .Bind(configuration.GetSection(VnpayOptions.SectionName));

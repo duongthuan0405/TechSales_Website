@@ -68,7 +68,7 @@ internal sealed class CancelOrderForManagement_UCHandler :
             order.TransitionTo(OrderStatus.CANCELLED, _timeProvider.GetUtcNow());
             await _orders.UpdateAsync(order, cancellationToken);
 
-            return CreateOutput(order);
+            return CreateOutput(order, true);
         }, cancellationToken);
         try
         {
@@ -82,8 +82,8 @@ internal sealed class CancelOrderForManagement_UCHandler :
         return output;
     }
 
-    private static CancelOrderForManagement_UCOutput CreateOutput(Order order)
+    private static CancelOrderForManagement_UCOutput CreateOutput(Order order, bool changed = false)
     {
-        return new CancelOrderForManagement_UCOutput(order.Id, order.Status.ToString());
+        return new CancelOrderForManagement_UCOutput(order.Id, order.Status.ToString(), changed);
     }
 }

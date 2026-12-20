@@ -41,10 +41,11 @@ internal sealed class CompleteReturnTicket_UCHandler : IRequestHandler<CompleteR
             {
                 refunded = await _finances.GetSuccessfulReturnRefundAmountAsync(ticket.Id, ticket.OrderId, cancellationToken);
             }
+            bool wasCompleted = ticket.Status == ReturnTicketStatus.COMPLETED;
             ticket.TryComplete(timestamp, refunded);
             await _tickets.SaveClosureAsync(ticket, cancellationToken);
             return new CompleteReturnTicket_UCOutput(ticket.Id, ticket.Status.ToString(), ticket.CompletedAt, ticket.ApprovedRefundAmount,
-                ReturnCompletionRules.RemainingSteps(ticket, refunded));
+                ReturnCompletionRules.RemainingSteps(ticket, refunded), !wasCompleted && ticket.Status == ReturnTicketStatus.COMPLETED);
         }, cancellationToken);
     }
 }

@@ -49,7 +49,8 @@ internal sealed class ProcessReturnInventory_UCHandler : IRequestHandler<Process
                     ReturnTicket current = await LoadAsync(input.TicketId, cancellationToken);
                     ReturnTicketItem item = current.Items.Single(item => item.Id == id);
                     ReturnTicketLifecycleRules.EnsureInventoryItem(item);
-                    if (!item.InventoryProcessedAt.HasValue)
+                    bool changed = !item.InventoryProcessedAt.HasValue;
+                    if (changed)
                     {
                         await _inventory.ReceiveAsync(item.Id, item.ProductId, item.SerialNumber, item.StockDisposition!.Value.ToString(), cancellationToken);
                         // Record when AfterSale acknowledges success, including recovery of an older provider receipt.
@@ -58,7 +59,7 @@ internal sealed class ProcessReturnInventory_UCHandler : IRequestHandler<Process
                         current.MarkInventoryProcessed(id, acknowledgedAt);
                         await _tickets.SaveProgressAsync(current, cancellationToken);
                     }
-                    return new ReturnInventoryItemResult(id, current.Items.Single(item => item.Id == id).InventoryProcessedAt, null, null);
+                    return new ReturnInventoryItemResult(id, current.Items.Single(item => item.Id == id).InventoryProcessedAt, null, null, changed);
                 }, cancellationToken);
                 results.Add(result);
             }
@@ -71,6 +72,6 @@ internal sealed class ProcessReturnInventory_UCHandler : IRequestHandler<Process
                 results.Add(new ReturnInventoryItemResult(id, null, BusinessExceptionMessage.ReturnInventoryRetryCode, BusinessExceptionMessage.ReturnInventoryRetry));
             }
         }
-        return new ProcessReturnInventory_UCOutput(input.TicketId, results);
+        return new ProcessReturnInventory_UCOutput(input.TicketId, results, results.Any(item => item.Changed));
     }
 }

@@ -7,9 +7,10 @@ import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { DatePicker } from '../ui/date-picker';
 import { Badge } from '../ui/badge';
-import { BadgeCheck, Ban, CheckCheck, CircleCheck, CircleDashed, CircleHelp, CircleX, ClipboardCheck, Clock3, LoaderCircle, PackageCheck, SearchCheck, Truck, Wrench } from 'lucide-react';
+import { BadgeCheck, Ban, CheckCheck, CircleCheck, CircleDashed, CircleHelp, CircleX, ClipboardCheck, Clock3, Eye, EyeOff, LoaderCircle, PackageCheck, SearchCheck, Trash2, Truck, Wrench } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '../ui/utils';
+import { ListPagination } from '../ui/list-pagination';
 
 export const statusLabels: Record<string, string> = {
   PENDING: 'Chờ xử lý', APPROVED: 'Đã duyệt', SHIPPING: 'Đang giao', DELIVERED: 'Đã giao', CANCELLED: 'Đã hủy',
@@ -36,6 +37,9 @@ const statusStyles: Record<string, { icon: LucideIcon; color: string }> = {
   COMPLETED: { icon: CheckCheck, color: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' },
   ACCEPTED: { icon: CircleCheck, color: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' },
   REJECTED: { icon: CircleX, color: 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300' },
+  VISIBLE: { icon: Eye, color: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' },
+  HIDDEN: { icon: EyeOff, color: 'border-amber-500 bg-amber-100 text-amber-900 dark:border-amber-500/70 dark:bg-amber-900/40 dark:text-amber-200' },
+  DELETED: { icon: Trash2, color: 'border-slate-500/30 bg-slate-500/10 text-slate-600 dark:text-slate-300' },
 };
 const contextualLabels: Partial<Record<StatusContext, Record<string, string>>> = {
   order: { PENDING: 'Chờ duyệt' },
@@ -104,9 +108,12 @@ export function QueryState({ query }: { query: { isPending?: boolean; isLoading?
   if (query.error) return <div role="alert" className="rounded border border-destructive p-4"><p>{query.error.message}</p><Button className="mt-2" variant="outline" onClick={() => query.refetch()}>Thử lại</Button></div>;
   return query.isPending || query.isLoading ? <p role="status">Đang tải…</p> : null;
 }
-export function Pager({ page, total, size = 20, change, busy }: { page: number; total: number; size?: number; change: (value: number) => void; busy?: boolean }) {
-  return <div className="flex items-center justify-between gap-3 text-sm"><span>{total} kết quả · Trang {page}/{Math.max(1, Math.ceil(total / size))}</span>
-    <div className="flex gap-2"><Button variant="outline" disabled={busy || page <= 1} onClick={() => change(page - 1)}>Trước</Button><Button variant="outline" disabled={busy || page * size >= total} onClick={() => change(page + 1)}>Sau</Button></div></div>;
+export function Pager({ page, total, size, change, changeSize, busy }: {
+  page: number; total: number; size: number; change: (value: number) => void;
+  changeSize: (value: number) => void; busy?: boolean;
+}) {
+  return <ListPagination pageNumber={page} pageSize={size} totalCount={total}
+    onPageChange={change} onPageSizeChange={changeSize} disabled={busy} />;
 }
 export function useOperation() {
   const cache = useQueryClient();

@@ -62,6 +62,8 @@ namespace TechSalesBE.WebAPI
             MailRegistration.RegisterModule(builder.Services, builder.Configuration);
             ReportingRegistration.RegisterModule(builder.Services, builder.Configuration);
             IntegrationRegistration.RegisterModule(builder.Services, builder.Environment);
+            builder.Services.AddScoped<ActivityAuditFilter>();
+            builder.Services.AddControllers(options => options.Filters.AddService<ActivityAuditFilter>());
 
             var app = builder.Build();
             app.UseMiddleware<GlobalExceptionMiddleware>();

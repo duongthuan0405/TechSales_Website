@@ -1,5 +1,8 @@
 using CommonModule.BusinessExceptions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using System.Text.Json;
 using PaymentRefundModule.Application.Exceptions;
 using PaymentRefundModule.Application.Ports;
 using PaymentRefundModule.Application.Services;
@@ -16,19 +19,24 @@ internal sealed class ReturnRefundCreation : IReturnRefundCreation
     private readonly IReturnRefundSource _returns;
     private readonly IPaymentLockService _locks;
     private readonly IExecuteAtomically _transaction;
+    private readonly IPaymentActivityLog? _activityLog;
+    private readonly ILogger<ReturnRefundCreation> _logger;
     public ReturnRefundCreation(PaymentRefundDbContext db, IReturnRefundSource returns,
-        IPaymentLockService locks, IExecuteAtomically transaction)
+        IPaymentLockService locks, IExecuteAtomically transaction, IPaymentActivityLog? activityLog = null,
+        ILogger<ReturnRefundCreation>? logger = null)
     {
         _db = db;
         _returns = returns;
         _locks = locks;
         _transaction = transaction;
+        _activityLog = activityLog;
+        _logger = logger ?? NullLogger<ReturnRefundCreation>.Instance;
     }
 
     public async Task<ReturnRefundCreationResult> EnsureAsync(Guid ticketId, CancellationToken cancellationToken = default)
     {
         ReturnRefundSource source = await LoadAsync(ticketId, cancellationToken);
-        return await _transaction.ExecuteAtomicallyAsync(async () =>
+        ReturnRefundCreationResult result = await _transaction.ExecuteAtomicallyAsync(async () =>
         {
             // Shared with cancellation refunds and manual confirmation, including across API instances.
             await _locks.LockReferenceAsync(PaymentType.ORDER, source.OrderId, cancellationToken);
@@ -83,6 +91,20 @@ internal sealed class ReturnRefundCreation : IReturnRefundCreation
             _db.Refunds.Add(created);
             return new ReturnRefundCreationResult(ticketId, current.OrderId, created.Id, amount, "PENDING", true);
         }, cancellationToken);
+        if (result.Created && result.RefundId.HasValue && _activityLog is not null)
+        {
+            try
+            {
+                await _activityLog.WriteAsync("REFUND_CREATED", "Refund", result.RefundId.Value, "SYSTEM",
+                    JsonSerializer.Serialize(new { type = "ORDER_RETURN", orderId = result.OrderId,
+                        returnTicketId = ticketId, amount = result.Amount }), cancellationToken);
+            }
+            catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+            {
+                _logger.LogError(error, "Return refund audit failed for {RefundId}", result.RefundId.Value);
+            }
+        }
+        return result;
     }
 
     private async Task<ReturnRefundSource> LoadAsync(Guid ticketId, CancellationToken cancellationToken)

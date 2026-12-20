@@ -59,6 +59,7 @@ public sealed class CancelOrderForManagement_UCHandlerTests
 
         Assert.Equal(context.OrderId, output.OrderId);
         Assert.Equal(nameof(OrderStatus.CANCELLED), output.Status);
+        Assert.True(output.Changed);
         Assert.Equal(OrderStatus.CANCELLED, context.Repository.PersistedOrderStatus);
         Assert.Equal(FixedUpdatedAt, context.Repository.PersistedUpdatedAt);
         Assert.Equal(1, context.Inventory.ReleaseCallCount);
@@ -78,6 +79,7 @@ public sealed class CancelOrderForManagement_UCHandlerTests
             CancellationToken.None);
 
         Assert.Equal(nameof(OrderStatus.CANCELLED), output.Status);
+        Assert.False(output.Changed);
         AssertNoSideEffects(context);
         Assert.Equal(0, context.Repository.UpdateCallCount);
     }

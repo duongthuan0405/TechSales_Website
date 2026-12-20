@@ -9,10 +9,11 @@ import { Button, Choice, Panel, Pager, QueryState, StatusBadge, dateText, useOpe
 export function PaymentPanel({ type, refId, management = false, canCreate = true }: { type: PaymentReference; refId: string; management?: boolean; canCreate?: boolean }) {
   const [method, setMethod] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const task = useOperation();
   const methods = useQuery({ queryKey: ['payment-methods'], queryFn: paymentService.getPaymentMethods });
-  const payments = useQuery({ queryKey: ['payments', management, type, refId, page],
-    queryFn: () => financeApi.payments(management, { type, refId, pageNumber: page, pageSize: 20 }), refetchInterval: 15000 });
+  const payments = useQuery({ queryKey: ['payments', management, type, refId, page, pageSize],
+    queryFn: () => financeApi.payments(management, { type, refId, pageNumber: page, pageSize }), refetchInterval: 15000 });
   const selected = methods.data?.find(item => item.id === method);
   const pending = payments.data?.items.some(item => item.status === 'PENDING');
   const sameMethod = payments.data?.items.some(item => item.status === 'PENDING' && item.transactionMethodId === method);
@@ -50,6 +51,7 @@ export function PaymentPanel({ type, refId, management = false, canCreate = true
       {management && payment.status === 'PENDING' && methods.data?.find(item => item.id === payment.transactionMethodId)?.type === 'CASH' &&
         <Button variant="success" disabled={task.busy} onClick={() => { if (window.confirm(`Xác nhận đã thực thu ${formatCurrency(payment.amount)} cho giao dịch này?`)) task.run(() => financeApi.confirmCash(payment.id)); }}>Đã thu tiền mặt</Button>}
     </div>)}</div>
-    {payments.data && <Pager page={page} total={payments.data.totalCount} change={setPage} busy={payments.isFetching} />}
+    {payments.data && <Pager page={page} size={pageSize} total={payments.data.totalCount} change={setPage}
+      changeSize={size => { setPageSize(size); setPage(1); }} busy={payments.isFetching} />}
   </Panel>;
 }

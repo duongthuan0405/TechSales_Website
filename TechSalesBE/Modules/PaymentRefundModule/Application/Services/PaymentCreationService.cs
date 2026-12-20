@@ -6,6 +6,9 @@ using PaymentRefundModule.Application.Services.Payments;
 using PaymentRefundModule.Domain.Entities;
 using PaymentRefundModule.Domain.Enums;
 using PaymentRefundModule.Domain.Rules;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using System.Text.Json;
 
 namespace PaymentRefundModule.Application.Services;
 
@@ -18,10 +21,13 @@ internal sealed class PaymentCreationService
     private readonly IExecuteAtomically _transaction;
     private readonly IPaymentLockService _paymentLock;
     private readonly IPaymentGatewayFactory _gateways;
+    private readonly IPaymentActivityLog? _activityLog;
+    private readonly ILogger<PaymentCreationService> _logger;
 
     public PaymentCreationService(IPaymentRepository payments, ITransactionMethodRepository methods,
         PaymentOwnershipService ownership, IPaymentAmountPort amounts, IExecuteAtomically transaction,
-        IPaymentLockService paymentLock, IPaymentGatewayFactory gateways)
+        IPaymentLockService paymentLock, IPaymentGatewayFactory gateways,
+        IPaymentActivityLog? activityLog = null, ILogger<PaymentCreationService>? logger = null)
     {
         _payments = payments;
         _methods = methods;
@@ -30,6 +36,8 @@ internal sealed class PaymentCreationService
         _transaction = transaction;
         _paymentLock = paymentLock;
         _gateways = gateways;
+        _activityLog = activityLog;
+        _logger = logger ?? NullLogger<PaymentCreationService>.Instance;
     }
 
     public async Task<(Guid PaymentId, Guid? ReplacedPaymentId)> ExecuteAsync(Guid customerId, string? paymentType,
@@ -113,15 +121,18 @@ internal sealed class PaymentCreationService
             pending = currentRows.Where(item => PaymentRules.IsPending(item.Status)).ToList();
             EnsurePendingCount(pending, replace);
             Guid? replacedId = null;
+            string? gatewayAction = null;
+            Guid? gatewayPaymentId = null;
             if (original != null && result != null)
             {
                 Payment current = currentRows.Single(item => item.Id == original.Id);
                 if (result.Status == GatewayPaymentStatus.Success)
                 {
-                    current.ConfirmVerifiedOnline(result.TransactionRef);
-                    await _payments.UpdateAsync(current, cancellationToken);
+                    bool changed = current.ConfirmVerifiedOnline(result.TransactionRef);
+                    if (changed) await _payments.UpdateAsync(current, cancellationToken);
                     // Return an outcome so SUCCESS commits before the caller receives HTTP 409.
-                    return new CreationOutcome(null, null, BusinessExceptionMessage.PaymentAlreadyPaid);
+                    return new CreationOutcome(null, null, BusinessExceptionMessage.PaymentAlreadyPaid,
+                        changed ? "PAYMENT_GATEWAY_SUCCEEDED" : null, changed ? current.Id : null);
                 }
                 if (result.Status != GatewayPaymentStatus.Failed)
                 {
@@ -133,8 +144,12 @@ internal sealed class PaymentCreationService
                 }
                 if (current.Status == TransactionStatus.PENDING)
                 {
-                    current.FailOnline(result.TransactionRef);
-                    await _payments.UpdateAsync(current, cancellationToken);
+                    if (current.FailOnline(result.TransactionRef))
+                    {
+                        await _payments.UpdateAsync(current, cancellationToken);
+                        gatewayAction = "PAYMENT_GATEWAY_FAILED";
+                        gatewayPaymentId = current.Id;
+                    }
                 }
                 replacedId = current.Id;
             }
@@ -156,14 +171,43 @@ internal sealed class PaymentCreationService
             }
             Payment payment = new Payment(type, refId, method.Id, amount, method);
             await _payments.AddAsync(payment, cancellationToken);
-            return new CreationOutcome(payment.Id, replacedId, null);
+            return new CreationOutcome(payment.Id, replacedId, null, gatewayAction, gatewayPaymentId,
+                replacedId.HasValue && result is null);
         }, cancellationToken);
 
+        if (outcome.GatewayAction is not null && outcome.GatewayPaymentId.HasValue)
+            await TryAuditAsync(outcome.GatewayAction, outcome.GatewayPaymentId.Value, "GATEWAY", null, cancellationToken);
         if (outcome.Error != null)
         {
             throw new BusinessException(BusinessExceptionCode.CONFLICT, outcome.Error);
         }
-        return (outcome.PaymentId!.Value, outcome.ReplacedPaymentId);
+        Guid createdId = outcome.PaymentId!.Value;
+        await TryAuditAsync("PAYMENT_CREATED", createdId, "USER",
+            JsonSerializer.Serialize(new { type = type.ToString(), refId, transactionMethodId }), cancellationToken);
+        if (outcome.ReplacedPaymentId.HasValue)
+        {
+            await TryAuditAsync("PAYMENT_METHOD_CHANGED", createdId, "USER",
+                JsonSerializer.Serialize(new { type = type.ToString(), refId, transactionMethodId,
+                    replacedPaymentId = outcome.ReplacedPaymentId.Value }), cancellationToken);
+            if (outcome.ReplacedWasCancelled)
+                await TryAuditAsync("PAYMENT_CANCELLED", outcome.ReplacedPaymentId.Value, "USER",
+                    JsonSerializer.Serialize(new { replacementPaymentId = createdId }), cancellationToken);
+        }
+        return (createdId, outcome.ReplacedPaymentId);
+    }
+
+    private async Task TryAuditAsync(string action, Guid paymentId, string source, string? changes,
+        CancellationToken cancellationToken)
+    {
+        if (_activityLog is null) return;
+        try
+        {
+            await _activityLog.WriteAsync(action, "Payment", paymentId, source, changes, cancellationToken);
+        }
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogError(error, "Payment creation audit failed for {Action} {PaymentId}", action, paymentId);
+        }
     }
 
     private static void EnsurePendingCount(List<Payment> pending, bool replace)
@@ -178,5 +222,6 @@ internal sealed class PaymentCreationService
         }
     }
 
-    private sealed record CreationOutcome(Guid? PaymentId, Guid? ReplacedPaymentId, string? Error);
+    private sealed record CreationOutcome(Guid? PaymentId, Guid? ReplacedPaymentId, string? Error,
+        string? GatewayAction = null, Guid? GatewayPaymentId = null, bool ReplacedWasCancelled = false);
 }

@@ -91,7 +91,7 @@ internal sealed class DeliverCancelledRepairItems_UCHandler
                 .ToList();
 
             return new DeliverCancelledRepairItems_UCOutput(ticket.Id, ticket.Status.ToString(),
-                deliveredOutputs, itemsStillAtShop, ticket.CompletedAt);
+                deliveredOutputs, itemsStillAtShop, ticket.CompletedAt, itemChanged || completionChanged);
         }, cancellationToken);
     }
 }

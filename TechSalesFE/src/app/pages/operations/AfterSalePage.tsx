@@ -14,16 +14,16 @@ import { ProductName } from './OrdersPage';
 export function AfterSalePage({ kind, management = false, base = '/customer' }: { kind: TicketKind; management?: boolean; base?: string }) {
   const { id } = useParams();
   const [params] = useSearchParams();
-  const [page, setPage] = useState(1); const [create, setCreate] = useState(false);
+  const [page, setPage] = useState(1); const [pageSize, setPageSize] = useState(20); const [create, setCreate] = useState(false);
   const [filters, setFilters] = useState({ status: params.get('status') ?? '', itemStatus: '', contactPhone: '', serialNumber: '', orderId: '', customerId: '', from: '', to: '' });
   const change = (key: string, value: string) => { setFilters(current => ({ ...current, [key]: value })); setPage(1); };
-  const query = useQuery({ queryKey: ['tickets-live', kind, management, filters, page], enabled: !id,
+  const query = useQuery({ queryKey: ['tickets-live', kind, management, filters, page, pageSize], enabled: !id,
     queryFn: () => afterSaleApi.list(kind, management, { status: filters.status,
       ...(management ? { customerId: filters.customerId } : {}),
       contactPhone: management || kind === 'returns' ? filters.contactPhone : undefined,
       ...(kind === 'repairs' ? { serialNumber: filters.serialNumber, itemStatus: filters.itemStatus } : { orderId: filters.orderId }),
       from: filters.from ? new Date(filters.from).toISOString() : undefined, to: filters.to ? new Date(`${filters.to}T23:59:59`).toISOString() : undefined,
-      pageNumber: page, pageSize: 20 }) });
+      pageNumber: page, pageSize }) });
   const title = kind === 'returns' ? 'Trả hàng' : 'Sửa chữa và bảo hành';
   if (id) return <TicketDetail key={`${kind}-${id}`} id={id} kind={kind} management={management} base={base} />;
   return <div className="mx-auto max-w-6xl space-y-5"><OperationHeading icon={kind === 'returns' ? PackageOpen : Wrench} title={title} description="Theo dõi tiếp nhận và tiến độ xử lý từng thiết bị." actions={management && <Button variant={create ? 'outline' : 'info'} onClick={() => setCreate(value => !value)}><ClipboardList className="size-4" aria-hidden="true" />{create ? 'Đóng tiếp nhận' : 'Tiếp nhận theo serial'}</Button>} />
@@ -40,7 +40,8 @@ export function AfterSalePage({ kind, management = false, base = '/customer' }: 
     {query.data?.items.map(ticket => <Panel key={ticket.id} icon={kind === 'returns' ? PackageOpen : Wrench} title={ticket.contactName} action={<StatusBadge status={ticket.status} context={kind === 'returns' ? 'return' : 'repair'} />}><p className="break-all font-mono text-xs text-muted-foreground">{ticket.id}</p>
       <div className="flex flex-wrap gap-x-6 gap-y-3 rounded-xl bg-muted/30 p-4 text-sm"><span className="flex items-center gap-2"><Phone className="size-4 text-muted-foreground" aria-hidden="true" />{ticket.contactPhone}</span><span className="flex items-center gap-2"><CalendarDays className="size-4 text-muted-foreground" aria-hidden="true" />{dateText(ticket.createdAt)}</span><span className="flex items-center gap-2"><Package className="size-4 text-muted-foreground" aria-hidden="true" />{ticket.itemCount ?? '—'} thiết bị</span></div>
       <div className="flex justify-end"><Button asChild variant="info"><Link to={`${base}/${kind}/${ticket.id}`}>Xem phiếu<ArrowUpRight className="size-4" aria-hidden="true" /></Link></Button></div></Panel>)}
-    {query.data && <Pager page={page} total={query.data.totalCount} change={setPage} busy={query.isFetching} />}
+    {query.data && <Pager page={page} size={pageSize} total={query.data.totalCount} change={setPage}
+      changeSize={size => { setPageSize(size); setPage(1); }} busy={query.isFetching} />}
   </div>;
 }
 function IntakeForm({ kind, saved }: { kind: TicketKind; saved: () => void }) {

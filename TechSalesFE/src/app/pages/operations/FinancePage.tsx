@@ -10,12 +10,13 @@ import { Button, Choice, DetailField, EmptyState, Field, Input, OperationHeading
 export function FinancePage({ refunds = false, base = '/sales' }: { refunds?: boolean; base?: string }) {
   const [search] = useSearchParams(); const [source, setSource] = useState(search.get('orderId') ?? '');
   const [status, setStatus] = useState(search.get('status') ?? ''); const [type, setType] = useState(''); const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [references, setReferences] = useState<Record<string, string>>({}); const task = useOperation();
   const methods = useQuery({ queryKey: ['payment-methods'], queryFn: paymentService.getPaymentMethods, enabled: !refunds });
-  const payments = useQuery({ queryKey: ['finance-payments-live', source, status, type, page], enabled: !refunds,
-    queryFn: () => financeApi.payments(true, { refId: source, type, status, pageNumber: page, pageSize: 20 }) });
-  const refundQuery = useQuery({ queryKey: ['finance-refunds-live', source, status, page], enabled: refunds,
-    queryFn: () => financeApi.refunds({ orderId: source, status, pageNumber: page, pageSize: 20 }) });
+  const payments = useQuery({ queryKey: ['finance-payments-live', source, status, type, page, pageSize], enabled: !refunds,
+    queryFn: () => financeApi.payments(true, { refId: source, type, status, pageNumber: page, pageSize }) });
+  const refundQuery = useQuery({ queryKey: ['finance-refunds-live', source, status, page, pageSize], enabled: refunds,
+    queryFn: () => financeApi.refunds({ orderId: source, status, pageNumber: page, pageSize }) });
   const data = refunds ? refundQuery.data : payments.data;
   const filter = (set: (value: string) => void, value: string) => { set(value); setPage(1); };
   return <div className="mx-auto max-w-6xl space-y-5"><OperationHeading icon={refunds ? Banknote : CreditCard} title={refunds ? 'Hoàn tiền' : 'Giao dịch thu tiền'} description={refunds ? 'Theo dõi các khoản hoàn và xác nhận thực chi cho khách hàng.' : 'Theo dõi giao dịch và xác nhận các khoản đã thu.'} actions={<Button variant="outline" disabled={refundQuery.isFetching || payments.isFetching} onClick={() => refunds ? refundQuery.refetch() : payments.refetch()}><RefreshCw className="size-4" aria-hidden="true" />Tải lại giao dịch</Button>} />
@@ -51,6 +52,7 @@ export function FinancePage({ refunds = false, base = '/sales' }: { refunds?: bo
       {refund.returnTicketId && refund.status === 'SUCCESS' && <Button asChild variant="info"><Link to={`${base}/returns/${refund.returnTicketId}`}>Quay lại hoàn tất phiếu trả hàng<ArrowUpRight className="size-4" aria-hidden="true" /></Link></Button>}
       </WorkflowStep>
     </Panel>)}
-    {data && <Pager page={page} total={data.totalCount} change={setPage} busy={payments.isFetching || refundQuery.isFetching} />}
+    {data && <Pager page={page} size={pageSize} total={data.totalCount} change={setPage}
+      changeSize={size => { setPageSize(size); setPage(1); }} busy={payments.isFetching || refundQuery.isFetching} />}
   </div>;
 }

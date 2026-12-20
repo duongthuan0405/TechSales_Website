@@ -99,7 +99,7 @@ internal sealed class RefundManagementService : IRefundManagementService
             row.ConfirmedBy = actorId;
             row.CompletedAt = DateTimeOffset.UtcNow;
             row.UpdatedAt = row.CompletedAt.Value;
-            return Map(row);
+            return Map(row) with { ConfirmedNow = true };
         }, cancellationToken);
     }
 

@@ -78,7 +78,7 @@ internal sealed class CancelRepairItem_UCHandler
             return new CancelRepairItem_UCOutput(ticket.Id, cancelledItem.Id,
                 cancellationReason, cancelledBy, cancelledAt, cancelledItem.DeliveredToCustomerAt,
                 cancelledItem.TotalAmount, cancelledItem.Status.ToString(), ticket.Status.ToString(),
-                ticket.CompletedAt);
+                ticket.CompletedAt, !ReferenceEquals(existingItem, cancelledItem));
         }, cancellationToken);
     }
 }

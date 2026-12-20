@@ -23,7 +23,9 @@ public sealed class ConfirmCashPaymentTests
         Assert.Equal("SUCCESS", first.Status);
         Assert.NotNull(first.CompletedAt);
         Assert.Equal(first.CompletedAt, first.UpdatedAt);
-        Assert.Equal(first, second);
+        Assert.True(first.Changed);
+        Assert.False(second.Changed);
+        Assert.Equal(first with { Changed = false }, second);
         Assert.Equal(1, repository.UpdateCount);
     }
 
